@@ -31,9 +31,8 @@ class Resolution(StrEnum):
     NONE = ""; FIRST = "1"; SECOND = "2"
 
 class Feature(StrEnum):
-    SYNIZESIS = "synizesis"; HIATUS = "hiatus"; DIAERESIS = "diaeresis"
-    BREVIS_BREVIANS = "brevis_brevians"; SYSTOLE = "systole"; DIASTOLE = "diastole"
-    CORREPTION = "correption"
+    SYNIZESIS = "synizesis"; HIATUS = "hiatus"; BREVIS_BREVIANS = "brevis_brevians"
+    SYSTOLE = "systole"; DIASTOLE = "diastole"; CORREPTION = "correption"
 
 class LineFlag(StrEnum):
     PARTIAL = "partial"; INCERTUM = "incertum"; WRONG = "wrong"; FIXME = "fixme"
@@ -127,17 +126,23 @@ reader error (none observed; if one appears we want to know).
 syllable carries the weight it does (`icorr`, `orlong`, `mcl`, `locjac`, `caesura`, `oq`,
 `bil`, and a long tail of one-offs and typos). The engine needs to know three things: what
 the syllable weighs, whether it is present, and whether its weight departs from the expected.
-The reader therefore models seven marks and leaves the rest alone:
+The reader therefore models six marks and leaves the rest alone:
 
 | source tokens | member | what it records |
 |---|---|---|
 | `synizesis` | `SYNIZESIS` | two vowels in one syllable |
 | `hiatus`, `semihiatus` | `HIATUS` | a vowel left unelided before another |
-| `dihaeresis` | `DIAERESIS` | a short syllable not lengthened at a boundary |
 | `bb` | `BREVIS_BREVIANS` | a long syllable shortened by its iambic environment |
 | `systole` | `SYSTOLE` | a long vowel scanned short |
 | `diastole` | `DIASTOLE` | a short vowel scanned long |
 | `correption`, `icorr` | `CORREPTION` | a vowel shortened before another vowel |
+
+`dihaeresis` is **not** modelled. It sits on the last syllable of a word in 98% of its 11,749
+occurrences, three-quarters of them long and before a consonant, and the remainder are short
+finals at a unit boundary — which is to say it marks a word end coinciding with a metrical
+boundary, not an event at the syllable. That is computable from our own parse, like `caesura`,
+so it stays in `raw_features` and earns its keep as a check on foot assignment rather than as
+model input.
 
 Everything else is preserved verbatim in `raw_features` and counted by `label-inventory`,
 and never raises an error. The enumeration uses the project's own spellings, so the
@@ -264,11 +269,12 @@ Flag any of these that are wrong before implementation:
 5. Segments, speakers and structural markers are kept in the artefact; nothing about drama
    or lyric is flattened away.
 6. Weight, resolution and features keep their raw source forms alongside the parsed ones.
-7. The feature field models seven marks — the four structural ones, plus `SYSTOLE`,
-   `DIASTOLE` and `CORREPTION` for weight that departs from the expected — because those are
-   what the engine must reproduce. The remaining tokens explain the mechanism, which the
-   engine never needs; a non-standard weight and its direction are modelled, its cause is not.
-   `semihiatus` is read as hiatus. `orlong` and `orshort` stay in `raw_features` until their
+7. The feature field models six marks — the four structural ones, plus `SYSTOLE`, `DIASTOLE`
+   and `CORREPTION` for weight that departs from the expected — because those are what the
+   engine must reproduce. The remaining tokens explain the mechanism, which the engine never
+   needs; a non-standard weight and its direction are modelled, its cause is not.
+   `semihiatus` is read as hiatus. `dihaeresis` is a structural annotation, checked against our
+   own parse rather than modelled. `orlong` and `orshort` stay in `raw_features` until their
    intent is ruled on.
 8. `hypermetric` is a line flag, not a syllable feature, since it always marks the line's
    elided final syllable.

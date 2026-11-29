@@ -105,10 +105,11 @@ provision is made for it in v1.
 **Canonical gold** is the 2026 hypotactic JSON export, per author, with `segments`,
 `speakers`, per-syllable `length`, `resolution` and `features`. The feature field is noisy:
 52 distinct tokens occur, most of them explaining why a syllable carries the weight it does.
-Seven marks are modelled — synizesis, hiatus, diaeresis (spelled `dihaeresis` in the source),
-brevis brevians, systole, diastole and correption — with the remainder preserved verbatim for
-auditing. `hypermetric` is recorded as a line flag, since it always marks the line's elided
-final syllable. The older HTML export is not read.
+Six marks are modelled — synizesis, hiatus, brevis brevians, systole, diastole and correption —
+with the remainder preserved verbatim for auditing. `hypermetric` is recorded as a line flag,
+since it always marks the line's elided final syllable, and `dihaeresis` (94% of whose
+occurrences sit on a word-final syllable at a metrical boundary) is treated as a structural
+check rather than a syllable feature. The older HTML export is not read.
 
 Volumes: classical 140,526 lines, drama 42,634 lines. Drama carries 94,658 resolution
 marks, 11,749 diaeresis, 4,905 brevis brevians, 2,675 synizesis and 2,575 hiatus marks,
