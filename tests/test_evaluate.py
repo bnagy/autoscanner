@@ -17,6 +17,7 @@ def test_the_metric_names_are_fixed() -> None:
     assert 'line_strict' in METRICS
     assert 'line_legal_declared_meter' in METRICS
     assert 'meter_agreement' in METRICS
+    assert 'syllable_count_accuracy' in METRICS
     assert 'unscannable_rate' in METRICS
     assert ORACLE_STAGES == ('syllabification', 'quantity', 'elision')
 

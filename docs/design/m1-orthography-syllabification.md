@@ -396,10 +396,13 @@ no syllable, the 132 Greek-script words, the 13 words whose letters do not spell
 the 30 words of eight syllables or more, which are mostly several words run together and are the
 likeliest place for a division to fail.
 
-Two figures are reported. **Coverage** is the share of gold words covered. **Top-1** is the share
-where the cheapest candidate equals the gold division, which measures ranking rather than
-generation and is the number that predicts M3's accuracy. Reporting coverage without top-1 would
-hide a lattice that covers everything by offering everything.
+Three figures are reported, always together. **Coverage** is the share of gold words whose
+division appears among the candidates. **Syllable count** is the share whose gold syllable count is
+among them, which is the figure the metre actually depends on and the one that stays high when only
+a boundary moves. **Top-1** is the share where the cheapest candidate equals the gold division,
+which measures ranking rather than generation and predicts M3's accuracy. Coverage without top-1
+would hide a lattice that covers everything by offering everything; top-1 without count would make
+a ranking failure look like a division failure, when the count is usually intact.
 
 
 ## 7. Scope: the word lattice, not the line lattice
@@ -519,7 +522,7 @@ date and the artefact digest. A gate number quoted without those two is not a ga
 **Measured 2026-11-29** against the artefact whose `gold.jsonl` digests to `5b443da823ef4bb7`,
 with the classical profile and the rules as committed:
 
-| run | words | coverage | count | top-1 |
+| run | words | coverage | syllable count | top-1 |
 |---|---|---|---|---|
 | classical | 1,177,558 | **99.9447%** | 99.9767% | 86.8048% |
 | medievalised | 1,087,773 | **99.9457%** | 99.9910% | 80.6031% |

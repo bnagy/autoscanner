@@ -28,6 +28,7 @@ METRICS: tuple[str, ...] = (
     'line_strict',
     'line_legal_declared_meter',
     'meter_agreement',
+    'syllable_count_accuracy',
     'weight_accuracy',
     'elision_precision',
     'elision_recall',
@@ -159,7 +160,7 @@ class CoverageReport:
         return self.covered / self.words if self.words else 0.0
 
     @property
-    def count_rate(self) -> float:
+    def syllable_count_rate(self) -> float:
         """Return the share of words whose gold syllable count is among the candidates.
 
         Returns:
@@ -189,7 +190,7 @@ class CoverageReport:
             'count_present': self.count_present,
             'top1': self.top1,
             'coverage': self.coverage,
-            'count_rate': self.count_rate,
+            'syllable_count_rate': self.syllable_count_rate,
             'top1_rate': self.top1_rate,
             'lattice_sizes': dict(self.lattice_sizes),
             'skipped': dict(self.skipped),

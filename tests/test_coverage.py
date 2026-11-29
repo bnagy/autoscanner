@@ -60,7 +60,7 @@ def test_coverage_counts_a_word_whose_division_is_present() -> None:
     assert report.words == 1
     assert report.covered == 1
     assert report.top1 == 1
-    assert report.count_rate == 1.0
+    assert report.syllable_count_rate == 1.0
 
 
 def test_coverage_counts_the_syllable_count_separately() -> None:
@@ -68,7 +68,7 @@ def test_coverage_counts_the_syllable_count_separately() -> None:
     report = _measure([_line('siluae', ('si', 'lu', 'ae'))])
     assert report.words == 1
     assert report.covered == 1
-    assert report.count_rate == 1.0
+    assert report.syllable_count_rate == 1.0
     assert report.top1 == 0
 
 

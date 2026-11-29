@@ -176,6 +176,10 @@ flagged, excluded from headline metrics, and reported as a separate stratum.
   make any line legal by relabelling it;
 - `meter_agreement` — how often our chosen meter equals the declared one, reported so that
   relabelling cannot inflate the legality figure unnoticed;
+- `syllable_count_accuracy` — share of words whose gold syllable count the analysis reproduces.
+  Always reported beside the word-level figures, because a division that moves a boundary without
+  changing the count still scans, so the count and the division measure different things and a
+  fall in one is not a fall in the other;
 - weight accuracy, aligned on gold syllable boundaries;
 - elision precision and recall;
 - unscannable rate (lines with no legal parse) — always reported, never hidden;

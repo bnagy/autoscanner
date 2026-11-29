@@ -106,7 +106,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         print(
             f'words={report.words} coverage={report.coverage:.4%} '
-            f'count={report.count_rate:.4%} top1={report.top1_rate:.4%}'
+            f'syllable_count={report.syllable_count_rate:.4%} top1={report.top1_rate:.4%}'
         )
         print('skipped: ' + ', '.join(f'{name}={count}' for name, count in report.skipped))
         print(
