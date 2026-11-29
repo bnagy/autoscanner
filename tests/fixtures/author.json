@@ -1,0 +1,102 @@
+{
+  "licence": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "scansion credit": "fixture",
+  "Testius": {
+    "Carmina": {
+      "poems": [
+        {
+          "poem number": 1,
+          "poem title": "Arma",
+          "poem metre": "hexameter",
+          "poem content": [
+            {
+              "line number": "1",
+              "metre": "hexameter",
+              "segments": [
+                {
+                  "speaker": "",
+                  "words": [
+                    {"text": "Arma", "syllables": [{"text": "Ar", "length": "long", "resolution": "", "features": ""}, {"text": "ma", "length": "short", "resolution": "", "features": ""}]},
+                    {"text": "uirumque", "syllables": [{"text": "ui", "length": "short", "resolution": "", "features": ""}, {"text": "rum", "length": "long", "resolution": "", "features": ""}, {"text": "que", "length": "short", "resolution": "", "features": ""}]}
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "poem number": 2,
+          "poem title": "Elegia",
+          "poem metre": "elegy",
+          "poem content": [
+            {
+              "line number": "1",
+              "metre": "hexameter",
+              "segments": [
+                {"speaker": "", "words": [{"text": "nox", "syllables": [{"text": "nox", "length": "long", "resolution": "", "features": ""}]}]}
+              ]
+            },
+            {
+              "line number": "2",
+              "metre": "pentameter",
+              "segments": [
+                {"speaker": "", "words": [{"text": "et", "syllables": [{"text": "et", "length": "long", "resolution": "", "features": ""}]}, {"text": "tua", "syllables": [{"text": "tu", "length": "short", "resolution": "", "features": ""}, {"text": "a", "length": "elided", "resolution": "", "features": ""}]}]}
+              ]
+            }
+          ]
+        },
+        {
+          "poem number": 3,
+          "poem title": "Nugae",
+          "poem metre": "hendecasyllables",
+          "poem content": [
+            {
+              "line number": "1",
+              "metre": "hendecasyllables",
+              "stanza": "1",
+              "segments": [
+                {"speaker": "", "words": [{"text": "Cui", "syllables": [{"text": "Cui", "length": "long", "resolution": "", "features": ""}]}, {"text": "dono", "syllables": [{"text": "do", "length": "long", "resolution": "", "features": "hiatus, ph"}, {"text": "no", "length": "short", "resolution": "", "features": ""}]}]}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "Fabula": {
+      "Fabula 1": {
+        "poems": [
+          {
+            "poem number": 1,
+            "poem title": "",
+            "poem metre": "ia6",
+            "poem content": [
+              {
+                "line number": "a1",
+                "metre": "ia6",
+                "scene": "1",
+                "segments": [
+                  {"speaker": "SOS", "words": [{"text": "In", "syllables": [{"text": "In", "length": "long", "resolution": "", "features": ""}]}, {"text": "faciem", "syllables": [{"text": "fa", "length": "short", "resolution": "1", "features": ""}, {"text": "ci", "length": "short", "resolution": "2", "features": ""}, {"text": "em", "length": "long", "resolution": "", "features": ""}]}]},
+                  {"speaker": "MERC", "words": [{"text": "Mī", "syllables": [{"text": "Mī", "length": "elided", "resolution": "", "features": ""}]}]}
+                ]
+              },
+              {
+                "line number": "a2",
+                "metre": "incertum",
+                "segments": [
+                  {"speaker": "SOS", "words": [{"text": "dum", "syllables": [{"text": "dum", "length": "unk", "resolution": "", "features": ""}]}]}
+                ]
+              },
+              {
+                "line number": "a3",
+                "metre": "ia6",
+                "segments": [
+                  {"speaker": "SOS", "words": [{"text": "aeternum", "syllables": [{"text": "ae", "length": "long", "resolution": "", "features": ""}, {"text": "ter", "length": "long", "resolution": "", "features": ""}, {"text": "num", "length": "elided", "resolution": "", "features": "hypermetric"}]}]}
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

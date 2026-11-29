@@ -1,0 +1,229 @@
+"""Typed domain model for gold scansion data.
+
+The model is immutable and lossless. Every field the project uses is represented
+explicitly, and anything the project does not model is preserved verbatim, so that a
+reader can be corrected without going back to the corpus.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Any
+
+
+class Weight(StrEnum):
+    """How a syllable is scanned."""
+
+    LONG = "long"
+    SHORT = "short"
+    ELIDED = "elided"
+    UNKNOWN = "unk"
+
+
+class Resolution(StrEnum):
+    """Whether a syllable is one half of a resolved pair."""
+
+    NONE = ""
+    FIRST = "1"
+    SECOND = "2"
+
+
+class Feature(StrEnum):
+    """Marked departures from the expected treatment of a syllable.
+
+    Only marks that change the analysis are modelled. Tokens that explain *why* a
+    syllable has its weight are kept in ``Syllable.raw_features`` instead.
+    """
+
+    SYNIZESIS = "synizesis"
+    HIATUS = "hiatus"
+    BREVIS_BREVIANS = "brevis_brevians"
+    SYSTOLE = "systole"
+    DIASTOLE = "diastole"
+    CORREPTION = "correption"
+
+
+class LineFlag(StrEnum):
+    """Verse-level conditions separated out in evaluation."""
+
+    INCERTUM = "incertum"
+    HYPERMETRIC = "hypermetric"
+
+
+@dataclass(frozen=True, slots=True)
+class Syllable:
+    """One syllable of a word, with its weight and its marks."""
+
+    text: str
+    weight: Weight
+    resolution: Resolution = Resolution.NONE
+    features: tuple[Feature, ...] = ()
+    raw_features: str = ""
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return a JSON-ready mapping of this syllable."""
+        return {
+            "text": self.text,
+            "weight": self.weight.value,
+            "resolution": self.resolution.value,
+            "features": [feature.value for feature in self.features],
+            "raw_features": self.raw_features,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Syllable:
+        """Build a syllable from its mapping form."""
+        return cls(
+            text=data["text"],
+            weight=Weight(data["weight"]),
+            resolution=Resolution(data["resolution"]),
+            features=tuple(Feature(name) for name in data["features"]),
+            raw_features=data["raw_features"],
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Word:
+    """A word as the source spells it, with its syllables."""
+
+    text: str
+    syllables: tuple[Syllable, ...]
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return a JSON-ready mapping of this word."""
+        return {"text": self.text, "syllables": [s.as_dict() for s in self.syllables]}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Word:
+        """Build a word from its mapping form."""
+        return cls(
+            text=data["text"],
+            syllables=tuple(Syllable.from_dict(s) for s in data["syllables"]),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Segment:
+    """A stretch of verse attributed to one speaker within a line."""
+
+    speaker: str
+    words: tuple[Word, ...]
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return a JSON-ready mapping of this segment."""
+        return {"speaker": self.speaker, "words": [w.as_dict() for w in self.words]}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Segment:
+        """Build a segment from its mapping form."""
+        return cls(
+            speaker=data["speaker"],
+            words=tuple(Word.from_dict(w) for w in data["words"]),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Line:
+    """One verse.
+
+    ``index`` is the identity: source line numbers repeat within a poem and may carry
+    letters, so they are labels rather than keys.
+    """
+
+    index: int
+    number: str
+    meter: str
+    segments: tuple[Segment, ...]
+    structure: tuple[tuple[str, str], ...] = ()
+    flags: tuple[LineFlag, ...] = ()
+
+    @property
+    def words(self) -> tuple[Word, ...]:
+        """Return every word of the line, in order, across its segments."""
+        return tuple(word for segment in self.segments for word in segment.words)
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return a JSON-ready mapping of this line."""
+        return {
+            "index": self.index,
+            "number": self.number,
+            "meter": self.meter,
+            "segments": [s.as_dict() for s in self.segments],
+            "structure": [[name, value] for name, value in self.structure],
+            "flags": [flag.value for flag in self.flags],
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Line:
+        """Build a line from its mapping form."""
+        return cls(
+            index=int(data["index"]),
+            number=str(data["number"]),
+            meter=str(data["meter"]),
+            segments=tuple(Segment.from_dict(s) for s in data["segments"]),
+            structure=tuple((str(name), str(value)) for name, value in data["structure"]),
+            flags=tuple(LineFlag(name) for name in data["flags"]),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Poem:
+    """A poem, or the whole of a short work.
+
+    ``meter`` is the label the poem carries, which may be a group label such as
+    ``elegy``; ``Line.meter`` is the label for an individual verse.
+    """
+
+    author: str
+    work: str
+    number: str
+    title: str
+    meter: str
+    lines: tuple[Line, ...]
+    subwork: str | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return a JSON-ready mapping of this poem."""
+        return {
+            "author": self.author,
+            "work": self.work,
+            "subwork": self.subwork,
+            "number": self.number,
+            "title": self.title,
+            "meter": self.meter,
+            "lines": [line.as_dict() for line in self.lines],
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Poem:
+        """Build a poem from its mapping form."""
+        return cls(
+            author=str(data["author"]),
+            work=str(data["work"]),
+            subwork=data.get("subwork"),
+            number=str(data["number"]),
+            title=str(data["title"]),
+            meter=str(data["meter"]),
+            lines=tuple(Line.from_dict(line) for line in data["lines"]),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Provenance:
+    """Where a poem came from, so that an artefact can be audited."""
+
+    source_file: str
+    source_sha256: str
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return a JSON-ready mapping of this provenance record."""
+        return {"source_file": self.source_file, "source_sha256": self.source_sha256}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Provenance:
+        """Build a provenance record from its mapping form."""
+        return cls(
+            source_file=str(data["source_file"]),
+            source_sha256=str(data["source_sha256"]),
+        )
