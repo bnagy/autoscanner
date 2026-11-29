@@ -86,12 +86,20 @@ four letters stands between two vowels, gold reads it as a consonant or as a vow
 consonantal `u` and `i` as `v` and `j` almost without exception, and a written `u` or `i` standing
 between vowels is genuinely undetermined — it is the one place where the *number* of syllables in
 a word is not fixed by its letters. `silvae` is divided `sil|vae` in all 107 places it occurs,
-while `siluae`, written with `u`, occurs twice and is scanned with three syllables both times —
-`si|lu|ae` at Epodes 13.2 and `sil|u|ae` at Odes 1.23.4 — and the second of those contradicts the
-weight the corpus gives the syllable, which it marks short: a syllable closed by `l` cannot be
-short. 2,745 words (0.23%), over 445 distinct spellings, contain such a site; they are the words
-on which the lattice has to branch over syllable count rather than only over placement, and within
-them the corpus contains its own division errors.
+while `siluae`, written with `u`, occurs twice and is scanned with three syllables both times:
+`si|lu|ae` at Epodes 13.2 and `sil|u|ae` at Odes 1.23.4. The two differ in where the `l` goes, which
+is a disagreement about division and not about syllable count, and both are marked with the first
+syllable short. 2,745 words (0.23%), over 445 distinct spellings, contain such a site; they are the
+words on which the lattice has to branch over syllable count rather than only over placement.
+
+**What length by position actually requires.** A syllable is long by position when a short vowel is
+followed by two consonants, other than a mute before a liquid, or by a double consonant; the length
+is due in part to the first of the consonants standing in the same syllable as the vowel. A single
+consonant closing a syllable does not lengthen it, and in a final syllable the consonant belongs to
+the next word if that word begins with a vowel (Allen and Greenough §11.b and notes). This matters
+here because it is the rule M2 will implement, and it is easy to state wrongly: "closed syllable"
+is not the criterion, and neither is "a consonant follows the vowel".
+
 In a text that does not distinguish `u` from `v` — medieval spelling, or any unnormalised source —
 the distinction is not available at all, every such site yields both readings, and the choice is
 left to the decoder. The classical profile is the easy case; it is the only one where the
@@ -282,12 +290,13 @@ this is what separates `āera` from `aestās`. A letter whose role is `UNDETERMI
 stands between vowels gives both readings, vocalic first, that being the corpus's own preference
 1,966 to 688 for `i` and 92 to 1 for `u`, so `siluae` yields `si|lu|ae` before `sil|vae`, the
 single consonant going with the following vowel. Gold divides `siluae` as `si|lu|ae` at Epodes
-13.2, which agrees, and as `sil|u|ae` at Odes 1.23.4, which does not: it marks that first syllable
-short, and a syllable closed by `l` is long by position, so the division contradicts the weight the
-same annotation gives it. The rule yields `si|lu|ae` in both places, and the Odes instance must
-therefore fail top-1 — gold noise measured rather than explained away. What the lattice guarantees
-is completeness: gold marks 2,675 synizesis and keeps most vowel pairs apart, and both analyses
-stay reachable without either being assumed.
+13.2, agreeing with the rule, and as `sil|u|ae` at Odes 1.23.4, closing the first syllable with
+`l`; both carry three syllables and both mark the first syllable short, which length by position
+does not contradict, since a single consonant is not enough for position either way (§2). Our rule
+yields `si|lu|ae` in both places, so the Odes occurrence will cost top-1: a division disagreement
+counted rather than explained away. What the lattice guarantees is completeness: gold marks 2,675
+synizesis and keeps most vowel pairs apart, and both analyses stay reachable without either being
+assumed.
 
 **Boundaries.** Between two nuclei a single consonant begins the second syllable. A cluster is
 divided so that the longest suffix that is a legal onset begins the second syllable, and the
@@ -393,8 +402,9 @@ and the reason it is hard: `Aenēās` → `Ae|nē|ās,` (digraph at the start of
 second element, capital); `caelum` → `cae|lum,` (digraph before a closed syllable); `praesidium` →
 `prae|si|di|um` (digraph, then hiatus); `silvae` → `sil|vae` against `siluae` → `si|lu|ae` (the
 same word printed with `v` and with `u`, two syllables against three: the pair is the test that
-folding does not lose the distinction, and the corpus's `sil|u|ae` at Odes 1.23.4 is the case where
-gold contradicts itself); `cuius` → `cu|ius` against
+folding does not lose the distinction, and the corpus's other occurrence, `sil|u|ae` at Odes
+1.23.4, is the test that a division disagreement is counted instead of hidden); `cuius` → `cu|ius`
+against
 `cujus` → `cu|jus` (the same for `i` and `j`); `pinguis` → `pin|guis` (`gu` indivisible);
 `Amphitryōniadēs` → `Am|phi|try|ō|ni|a|dēs,` (seven syllables, `ph` and `tr` onsets, `y`, and a
 hiatus); `flāgitia` → `flā|gi|ti|a,` (a vowel run of two); `cōnsequē` → `cōn|se|qu|` and `Aegaeō` →
