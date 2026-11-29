@@ -198,7 +198,9 @@ differs from the annotation only in ways that are legitimate rather than wrong, 
 placement of resolution or of iambic shortening — is deferred until there is something to
 measure it on. The definition has to be precise enough to code, and it is the project lead's
 to write. Until then the pair that is always reported is strict agreement and legality under
-the declared meter, and the gap between the two is where the deferred decision will land.
+the declared meter, and the gap between the two is where the deferred decision will land. The
+source supplies a seed for it: `orlong`, `orshort` and `orHiatus` mark a syllable where gold
+itself declares more than one scansion legal (ADR 0001).
 
 **Baselines.** Three, on the same splits and metrics. Trivial: all-long and all-short.
 Rule-based: Anceps run locally on the meters it supports (hexameter, pentameter, elegiacs,
@@ -369,6 +371,7 @@ Rulings taken from `questions.md`, with status. Full answers remain in that file
 | C4 | Variant rates as KB data, cited where possible, project-lead judgement where not, marked provisional | settled |
 | C5 | No stress model in v1 | settled |
 | C6 | Quantitative only; meter detection reports fit among quantitative meters | settled (revised) |
+| C7 | `orlong`/`orshort`/`orHiatus` record licensed optionality: kept raw, not modelled, reserved for the legality metrics (ADR 0001) | settled |
 | D1 | Both splits (seeded interpolation and author-held-out transfer) | settled; membership pending |
 | D2 | Equivalence definition to be written before the metrics module | open |
 | D3 | Gold-noise estimate plus stratified hand audit | settled |

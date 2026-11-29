@@ -50,6 +50,9 @@ Decisions that shape the project are recorded as ADRs under `docs/decisions/`, o
 decision, with the alternatives that were rejected and the reason. When a ruling changes, a new
 ADR supersedes the old one; the originals are not rewritten.
 
+Contact with the maintainers and data providers is the project lead's to raise. Do not propose
+reaching out to them, and do not draft correspondence to them.
+
 ## Data
 
 No corpus material is committed to this repository. The input corpora, their provenance,

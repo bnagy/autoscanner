@@ -147,10 +147,16 @@ Everything else is preserved verbatim in `raw_features` and counted by `label-in
 and never raises an error. The enumeration uses the project's own spellings, so the
 misspelling in the source appears in exactly one place: the mapping.
 
-Two boundary cases are left in `raw_features` pending a ruling: `orlong` and `orshort`, which
-say that a syllable's natural quantity is long or short without saying what was done to it.
-They occur 8 and 5 times respectively, and both read like annotations of a licence rather than
-of a weight, so mapping them onto `SYSTOLE` and `DIASTOLE` would be a guess.
+Two token families read like notes on the annotation rather than on the syllable: `orlong` (8),
+`orshort` (5), and the singleton `orHiatus`. They are the source saying that the scansion it
+recorded is one of at least two legal ones — `orlong` on a syllable it scanned short, `orshort`
+on one it scanned long, `orHiatus` on one it elided. The token always names the weight *not*
+used, and all thirteen sit where the metre is permissive: at a `dihaeresis`, at a `locjac1`, at
+a line end, or on an elided syllable. They are therefore not modelled and not mapped onto
+`SYSTOLE` and `DIASTOLE`, which would assert a departure from expectation that the source has
+not asserted. They stay in `raw_features` and are reserved as evidence for the equivalence and
+legality metrics, where a differing scansion at a flagged syllable is licensed rather than
+wrong. See [`docs/decisions/0001-optional-scansion-marks.md`](../decisions/0001-optional-scansion-marks.md).
 
 `semihiatus` maps to `HIATUS`. All 21 occurrences are a word-final syllable standing before a
 vowel- or h-initial word, marked short and not elided, so the phenomenon is hiatus and the
@@ -287,8 +293,8 @@ Flag any of these that are wrong before implementation:
    engine must reproduce. The remaining tokens explain the mechanism, which the engine never
    needs; a non-standard weight and its direction are modelled, its cause is not.
    `semihiatus` is read as hiatus. `dihaeresis` is a structural annotation, checked against our
-   own parse rather than modelled. `orlong` and `orshort` stay in `raw_features` until their
-   intent is ruled on.
+   own parse rather than modelled. `orlong`, `orshort` and `orHiatus` record licensed optionality
+   and are kept in `raw_features` for the legality metrics (ADR 0001).
 8. `hypermetric` is a line flag, not a syllable feature, since it always marks the line's
    elided final syllable.
 9. A line is flagged `SOURCE_DEFECT` when a word's syllables do not spell the word. The flag
