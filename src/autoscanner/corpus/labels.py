@@ -45,13 +45,30 @@ KNOWN_LABELS: frozenset[str] = frozenset(
 
 
 def normalise_label(raw: str) -> str:
-    """Return the mechanical normalisation of a meter label."""
+    """Return the mechanical normalisation of a meter label.
+
+    Args:
+        raw: The label as the corpus spells it.
+
+    Returns:
+        The label case-folded, space-free and with known equivalences applied.
+    """
     label = ' '.join(str(raw).split()).casefold().replace(' ', '_')
     return LABEL_EQUIVALENTS.get(label, label)
 
 
 def parse_weight(raw: str) -> Weight:
-    """Return the weight a source token denotes, or raise if it is unknown."""
+    """Return the weight a source token denotes.
+
+    Args:
+        raw: A weight token from the corpus.
+
+    Returns:
+        The matching member of :class:`~autoscanner.model.Weight`.
+
+    Raises:
+        ValueError: If the token is not a known weight.
+    """
     try:
         return Weight(str(raw).strip())
     except ValueError as exc:
@@ -59,7 +76,17 @@ def parse_weight(raw: str) -> Weight:
 
 
 def parse_resolution(raw: object) -> Resolution:
-    """Return the resolution a source value denotes, or raise if it is unknown."""
+    """Return the resolution a source value denotes.
+
+    Args:
+        raw: A resolution value from the corpus, possibly empty or missing.
+
+    Returns:
+        The matching member of :class:`~autoscanner.model.Resolution`.
+
+    Raises:
+        ValueError: If the value is not a known resolution.
+    """
     value = '' if raw is None else str(raw).strip()
     try:
         return Resolution(value)
@@ -71,6 +98,12 @@ def parse_features(raw: object) -> tuple[Feature, ...]:
     """Return the modelled features present in a raw feature string.
 
     Tokens that are not modelled are ignored here; callers keep the raw string.
+
+    Args:
+        raw: The feature string as the corpus gives it, possibly empty or missing.
+
+    Returns:
+        The modelled features it contains, in source order and without duplicates.
     """
     found: list[Feature] = []
     for token in str(raw or '').split(','):
@@ -88,12 +121,27 @@ class LabelInventory:
     normalised: Counter[str] = field(default_factory=Counter)
 
     def add(self, raw_label: str, count: int = 1) -> None:
-        """Record one or more occurrences of a label."""
+        """Record occurrences of a label.
+
+        Args:
+            raw_label: The label as the corpus spells it.
+            count: How many times it occurred.
+
+        Returns:
+            None.
+        """
         self.raw[str(raw_label)] += count
         self.normalised[normalise_label(raw_label)] += count
 
     def unmapped(self, known: Iterable[str] = KNOWN_LABELS) -> list[tuple[str, int]]:
-        """Return normalised labels with no description in the reference glossary."""
+        """Return normalised labels with no description in the reference glossary.
+
+        Args:
+            known: The labels the glossary describes.
+
+        Returns:
+            ``(label, count)`` pairs, most frequent first.
+        """
         described = set(known)
         return sorted(
             ((label, count) for label, count in self.normalised.items() if label not in described),

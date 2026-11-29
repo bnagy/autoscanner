@@ -62,7 +62,11 @@ class Syllable:
     raw_features: str = ""
 
     def as_dict(self) -> dict[str, Any]:
-        """Return a JSON-ready mapping of this syllable."""
+        """Return a JSON-ready mapping of this syllable.
+
+        Returns:
+            A mapping with string keys, ready to serialise.
+        """
         return {
             "text": self.text,
             "weight": self.weight.value,
@@ -73,7 +77,14 @@ class Syllable:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Syllable:
-        """Build a syllable from its mapping form."""
+        """Build a syllable from its mapping form.
+
+        Args:
+            data: A mapping in the form produced by :meth:`as_dict`.
+
+        Returns:
+            The syllable that mapping describes.
+        """
         return cls(
             text=data["text"],
             weight=Weight(data["weight"]),
@@ -91,12 +102,23 @@ class Word:
     syllables: tuple[Syllable, ...]
 
     def as_dict(self) -> dict[str, Any]:
-        """Return a JSON-ready mapping of this word."""
+        """Return a JSON-ready mapping of this word.
+
+        Returns:
+            A mapping with string keys, ready to serialise.
+        """
         return {"text": self.text, "syllables": [s.as_dict() for s in self.syllables]}
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Word:
-        """Build a word from its mapping form."""
+        """Build a word from its mapping form.
+
+        Args:
+            data: A mapping in the form produced by :meth:`as_dict`.
+
+        Returns:
+            The word that mapping describes.
+        """
         return cls(
             text=data["text"],
             syllables=tuple(Syllable.from_dict(s) for s in data["syllables"]),
@@ -111,12 +133,23 @@ class Segment:
     words: tuple[Word, ...]
 
     def as_dict(self) -> dict[str, Any]:
-        """Return a JSON-ready mapping of this segment."""
+        """Return a JSON-ready mapping of this segment.
+
+        Returns:
+            A mapping with string keys, ready to serialise.
+        """
         return {"speaker": self.speaker, "words": [w.as_dict() for w in self.words]}
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Segment:
-        """Build a segment from its mapping form."""
+        """Build a segment from its mapping form.
+
+        Args:
+            data: A mapping in the form produced by :meth:`as_dict`.
+
+        Returns:
+            The segment that mapping describes.
+        """
         return cls(
             speaker=data["speaker"],
             words=tuple(Word.from_dict(w) for w in data["words"]),
@@ -140,11 +173,19 @@ class Line:
 
     @property
     def words(self) -> tuple[Word, ...]:
-        """Return every word of the line, in order, across its segments."""
+        """Return every word of the line, in order, across its segments.
+
+        Returns:
+            The words of all segments, concatenated.
+        """
         return tuple(word for segment in self.segments for word in segment.words)
 
     def as_dict(self) -> dict[str, Any]:
-        """Return a JSON-ready mapping of this line."""
+        """Return a JSON-ready mapping of this line.
+
+        Returns:
+            A mapping with string keys, ready to serialise.
+        """
         return {
             "index": self.index,
             "number": self.number,
@@ -156,7 +197,14 @@ class Line:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Line:
-        """Build a line from its mapping form."""
+        """Build a line from its mapping form.
+
+        Args:
+            data: A mapping in the form produced by :meth:`as_dict`.
+
+        Returns:
+            The line that mapping describes.
+        """
         return cls(
             index=int(data["index"]),
             number=str(data["number"]),
@@ -184,7 +232,11 @@ class Poem:
     subwork: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
-        """Return a JSON-ready mapping of this poem."""
+        """Return a JSON-ready mapping of this poem.
+
+        Returns:
+            A mapping with string keys, ready to serialise.
+        """
         return {
             "author": self.author,
             "work": self.work,
@@ -197,7 +249,14 @@ class Poem:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Poem:
-        """Build a poem from its mapping form."""
+        """Build a poem from its mapping form.
+
+        Args:
+            data: A mapping in the form produced by :meth:`as_dict`.
+
+        Returns:
+            The poem that mapping describes.
+        """
         return cls(
             author=str(data["author"]),
             work=str(data["work"]),
@@ -217,12 +276,23 @@ class Provenance:
     source_sha256: str
 
     def as_dict(self) -> dict[str, Any]:
-        """Return a JSON-ready mapping of this provenance record."""
+        """Return a JSON-ready mapping of this provenance record.
+
+        Returns:
+            A mapping with the source file name and its digest.
+        """
         return {"source_file": self.source_file, "source_sha256": self.source_sha256}
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Provenance:
-        """Build a provenance record from its mapping form."""
+        """Build a provenance record from its mapping form.
+
+        Args:
+            data: A mapping in the form produced by :meth:`as_dict`.
+
+        Returns:
+            The provenance record that mapping describes.
+        """
         return cls(
             source_file=str(data["source_file"]),
             source_sha256=str(data["source_sha256"]),

@@ -53,7 +53,14 @@ class Document:
 
 
 def sha256_of(path: Path) -> str:
-    """Return the SHA-256 digest of a file."""
+    """Return the SHA-256 digest of a file.
+
+    Args:
+        path: The file to digest.
+
+    Returns:
+        The digest as lowercase hexadecimal.
+    """
     digest = hashlib.sha256()
     with path.open('rb') as handle:
         for chunk in iter(lambda: handle.read(1 << 20), b''):
@@ -62,7 +69,17 @@ def sha256_of(path: Path) -> str:
 
 
 def read_document(path: Path) -> Document:
-    """Read one author file into a document."""
+    """Read one author file into a document.
+
+    Args:
+        path: A JSON file from the hypotactic export.
+
+    Returns:
+        The author, their poems, and the file's provenance.
+
+    Raises:
+        ValueError: If the file does not describe exactly one author.
+    """
     data = json.loads(path.read_text(encoding='utf-8'))
     authors = [key for key, value in data.items() if isinstance(value, dict)]
     if len(authors) != 1:

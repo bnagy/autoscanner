@@ -43,7 +43,11 @@ class Counts:
     by_author: dict[str, dict[str, int]] = field(default_factory=lambda: defaultdict(dict))
 
     def as_dict(self) -> dict[str, Any]:
-        """Return the counts as a JSON-ready mapping."""
+        """Return the counts as a JSON-ready mapping.
+
+        Returns:
+            A mapping of counter names to values, with per-author counts nested.
+        """
         data: dict[str, Any] = {
             name: getattr(self, name)
             for name in (
@@ -66,7 +70,11 @@ class Manifest:
     artefact: dict[str, Any]
 
     def as_dict(self) -> dict[str, Any]:
-        """Return the manifest as a JSON-ready mapping, with the schema and generator."""
+        """Return the manifest as a JSON-ready mapping.
+
+        Returns:
+            A mapping carrying the schema version, generator, sources and counts.
+        """
         return {
             'schema': SCHEMA_VERSION,
             'generator': f'autoscanner {autoscanner.__version__}',
@@ -78,7 +86,15 @@ class Manifest:
 
 
 def record_for(poem: Poem, document: Document) -> list[dict[str, Any]]:
-    """Return the artefact records for one poem, one per verse."""
+    """Return the artefact records for one poem, one per verse.
+
+    Args:
+        poem: The poem to serialise.
+        document: The document it came from, for provenance.
+
+    Returns:
+        One record per verse, each carrying poem identity, line and provenance.
+    """
     identity = {
         'author': poem.author,
         'work': poem.work,
@@ -99,7 +115,16 @@ def record_for(poem: Poem, document: Document) -> list[dict[str, Any]]:
 
 
 def build_artefact(source: Path, out: Path, limit: int | None = None) -> Manifest:
-    """Read every author file in *source* and write the artefact and manifest to *out*."""
+    """Build the artefact and manifest from a directory of author files.
+
+    Args:
+        source: Directory holding the author JSON files.
+        out: Directory to write ``gold.jsonl`` and ``manifest.json`` into.
+        limit: Read at most this many author files, for quick runs.
+
+    Returns:
+        The manifest describing what was read and written.
+    """
     out.mkdir(parents=True, exist_ok=True)
     counts = Counts()
     labels = LabelInventory()

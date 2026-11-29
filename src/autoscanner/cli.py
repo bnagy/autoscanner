@@ -13,7 +13,14 @@ from autoscanner.corpus.labels import LabelInventory
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run the command line interface."""
+    """Run the command line interface.
+
+    Args:
+        argv: Arguments to parse, defaulting to the process arguments.
+
+    Returns:
+        The process exit status.
+    """
     parser = argparse.ArgumentParser(
         prog='autoscanner',
         description='Build and inspect the gold corpus artefact.',

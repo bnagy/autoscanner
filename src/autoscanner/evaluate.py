@@ -33,5 +33,9 @@ class Report:
     oracle: dict[str, dict[str, float]] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
-        """Return the report as a JSON-ready mapping."""
+        """Return the report as a JSON-ready mapping.
+
+        Returns:
+            A mapping with the metric values and the oracle stages measured so far.
+        """
         return {'metrics': dict(self.metrics), 'oracle': dict(self.oracle)}

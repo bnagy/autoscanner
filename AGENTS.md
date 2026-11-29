@@ -21,10 +21,17 @@ mypy
 pytest
 ```
 
-Linting uses a broad rule set at a line length of 100, static typing is `mypy --strict`, and
-public objects carry Google-style docstrings. Tests run against `src` through
-`pythonpath = ["src"]` in the project configuration, so no installation step is needed to run
-them.
+Linting uses a broad rule set at a line length of 100, and static typing is
+`mypy --strict`. Tests run against `src` through `pythonpath = ["src"]` in the project
+configuration, so no installation step is needed to run them.
+
+Docstrings follow Google style, and every public function, method and class carries one: a
+one-line summary in the imperative mood, then `Args`, `Returns` and `Raises` sections
+documenting each parameter, what comes back, and each exception the function raises
+deliberately. A public function that takes no arguments still documents its return, because
+the shape of the returned value is the part a caller needs. Private helpers carry a
+docstring where their purpose is not obvious from the name, and are exempt from the section
+requirement.
 
 ## How changes are made
 
