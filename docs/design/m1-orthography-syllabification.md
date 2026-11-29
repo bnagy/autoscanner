@@ -1,7 +1,7 @@
 # M1 — orthography and syllabification
 
-**Status:** design note for sign-off. No code until this is approved.
-Implements milestone M1 of [`docs/plan.md`](../plan.md) §6.
+**Status:** approved 2026-11-29 by the project lead, with the three rulings in §11 taken as
+recommended. Implements milestone M1 of [`docs/plan.md`](../plan.md) §6.
 
 ## 1. What M1 delivers
 
@@ -473,22 +473,21 @@ The milestone gate from [`docs/plan.md`](../plan.md) §6, made measurable:
 The gate is signed off on numbers produced by the command in §9, entered into this note with the
 date and the artefact digest. A gate number quoted without those two is not a gate number.
 
-## 11. Rulings requested
+## 11. Rulings taken
 
-1. **Coverage compared by letters rather than offsets** (§6). Recommended, and the measurements
-   make the choice nearly empty: the two agree on 99.95% of words, and the remainder are
-   punctuation, which agrees once stripped, or the 13 flagged defects.
+1. **Coverage compared by letters rather than offsets** (§6). Taken as recommended, and the
+   measurements make the choice nearly empty: the two agree on 99.95% of words, and the remainder
+   are punctuation, which agrees once stripped, or the 13 flagged defects.
 2. **The word lattice as M1's unit, boundary phenomena deferred to `phonology` and `lattice`**
-   (§7). Recommended on the strength of the elision measurement. The alternative is to compose
-   across word boundaries now, which puts a decoder-shaped problem in a milestone that has no
-   decoder.
-3. **`-que` not split from its host** (§7). Recommended, since the corpus keeps it attached and
-   division is unaffected. The alternative treats enclisis as a boundary phenomenon, which needs a
-   segmenter and changes the coverage denominator.
+   (§7). Taken as recommended, on the strength of the elision measurement. The alternative was to
+   compose across word boundaries now, which would have put a decoder-shaped problem in a milestone
+   that has no decoder.
+3. **`-que` not split from its host** (§7). Taken as recommended, since the corpus keeps it
+   attached and division is unaffected. The alternative, treating enclisis as a boundary
+   phenomenon, would need a segmenter and would change the coverage denominator.
 
-If any of the three is ruled the other way, the affected section is rewritten and the gate's
-denominator changes with it. The rulings therefore need to be taken before tests are written,
-not after the first measurement.
+All three were taken on 2026-11-29, before any test was written, so the sections above stand as
+written and the gate's denominator is fixed.
 
 ## 12. Decisions taken in this note
 

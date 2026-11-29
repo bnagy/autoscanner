@@ -1,0 +1,270 @@
+"""Orthographic profiles, and the reduction of a printed word to the letters that matter.
+
+A profile is a description of how one text writes Latin: which characters stand for which,
+and which vowel pairs it treats as one nucleus. The rules are data, in ``knowledge/``, and
+every entry carries the evidence for itself.
+
+The reduction is reversible. Each letter keeps the character it was printed as, so a result
+can always be traced back to the text, and the printed character is never read in the
+analysis itself: a word is analysed the same way whether it is written ``silvae`` or
+``siluae``, ``cuius`` or ``cujus``.
+"""
+
+from __future__ import annotations
+
+import tomllib
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+
+from autoscanner.text import fold, is_letter
+
+#: The repository's knowledge base, resolved from this file's location.
+KB_ROOT = Path(__file__).resolve().parents[2] / 'knowledge'
+
+
+class ProfileError(Exception):
+    """A profile omits something the loader refuses to guess."""
+
+
+@dataclass(frozen=True, slots=True)
+class Fold:
+    """One spelling equivalence, with the evidence for it."""
+
+    printed: str
+    folded: str
+    evidence: str
+    provisional: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class Nucleus:
+    """One vowel pair, and what it costs to read it as a single nucleus."""
+
+    letters: str
+    join_cost: int
+    evidence: str
+    provisional: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class OrthographyProfile:
+    """How one text writes Latin."""
+
+    name: str
+    description: str
+    folds: tuple[Fold, ...]
+    nuclei: tuple[Nucleus, ...]
+
+    def fold(self, letters: str) -> str:
+        """Apply every fold in the profile to *letters*.
+
+        Args:
+            letters: Lowercase letters without macra.
+
+        Returns:
+            The letters with every equivalence applied.
+        """
+        table = {entry.printed: entry.folded for entry in self.folds}
+        return ''.join(table.get(char, char) for char in letters)
+
+    def join_cost(self, pair: str) -> int:
+        """Return what it costs to read *pair* as one nucleus.
+
+        A pair the profile says nothing about costs 1, which is to say its reading for it is
+        two nuclei: silence is not evidence for a diphthong.
+
+        Args:
+            pair: Two letters, folded and without macra.
+
+        Returns:
+            The cost of the joined reading; 0 is the profile's preferred analysis.
+        """
+        for nucleus in self.nuclei:
+            if nucleus.letters == pair:
+                return nucleus.join_cost
+        return 1
+
+
+@dataclass(frozen=True, slots=True)
+class Letter:
+    """One letter of a word, with where it came from.
+
+    ``source`` records the character as printed, which the orthography report needs and
+    which makes the fold reversible. Nothing in the analysis reads it, so ``u`` and ``v``
+    behave alike and so do ``i`` and ``j``.
+    """
+
+    char: str
+    long: bool
+    source: str
+    start: int
+    end: int
+
+
+@dataclass(frozen=True, slots=True)
+class NormalisedWord:
+    """A word reduced to the letters that carry syllable structure."""
+
+    surface: str
+    letters: tuple[Letter, ...]
+    dropped: tuple[tuple[str, int], ...]
+    profile: str
+
+    @property
+    def folded(self) -> str:
+        """Return the letters as one string, folded and without macra.
+
+        Returns:
+            The word's letters, which is also the key on which two spellings of one word
+            compare equal.
+        """
+        return ''.join(letter.char for letter in self.letters)
+
+
+def _text(entry: Mapping[str, object], key: str, where: str) -> str:
+    """Return *entry[key]* as text, or raise when the profile omits it.
+
+    Args:
+        entry: One table from the profile.
+        key: The field that must be present.
+        where: A description of the table, for the error message.
+
+    Returns:
+        The value of the field.
+
+    Raises:
+        ProfileError: If the field is missing.
+    """
+    if key not in entry:
+        raise ProfileError(f'{where} has no {key!r}')
+    return str(entry[key])
+
+
+def _integer(entry: Mapping[str, object], key: str, where: str) -> int:
+    """Return *entry[key]* as an integer, or raise.
+
+    Args:
+        entry: One table from the profile.
+        key: The field that must be present and integral.
+        where: A description of the table, for the error message.
+
+    Returns:
+        The value of the field.
+
+    Raises:
+        ProfileError: If the field is missing or is not an integer.
+    """
+    if key not in entry:
+        raise ProfileError(f'{where} has no {key!r}')
+    value = entry[key]
+    if not isinstance(value, int) or isinstance(value, bool):
+        raise ProfileError(f'{where} has a non-integer {key!r}: {value!r}')
+    return value
+
+
+def _flag(entry: Mapping[str, object], key: str) -> bool:
+    """Return *entry[key]* as a flag, false when absent.
+
+    Args:
+        entry: One table from the profile.
+        key: The field to read.
+
+    Returns:
+        The flag, defaulting to False.
+    """
+    return bool(entry.get(key, False))
+
+
+def load_profile(path: Path) -> OrthographyProfile:
+    """Read a profile from a TOML file.
+
+    Every fold and every nucleus must carry a ``source``; an entry whose justification is a
+    judgement rather than a published statement may set ``provisional = true``, and is then
+    counted by the orthography report rather than silently trusted.
+
+    Args:
+        path: The TOML file to read.
+
+    Returns:
+        The profile it describes.
+
+    Raises:
+        ProfileError: If a table is missing a required field.
+    """
+    data = tomllib.loads(path.read_text(encoding='utf-8'))
+    if 'profile' not in data:
+        raise ProfileError(f'{path} has no [profile] table')
+    head: Mapping[str, object] = data['profile']
+    folds = tuple(
+        Fold(
+            printed=_text(entry, 'from', 'a fold'),
+            folded=_text(entry, 'to', 'a fold'),
+            evidence=_text(entry, 'source', 'a fold'),
+            provisional=_flag(entry, 'provisional'),
+        )
+        for entry in data.get('fold', [])
+    )
+    nuclei = tuple(
+        Nucleus(
+            letters=_text(entry, 'letters', 'a nucleus'),
+            join_cost=_integer(entry, 'join_cost', 'a nucleus'),
+            evidence=_text(entry, 'source', 'a nucleus'),
+            provisional=_flag(entry, 'provisional'),
+        )
+        for entry in data.get('nucleus', [])
+    )
+    return OrthographyProfile(
+        name=_text(head, 'name', 'the profile'),
+        description=str(head.get('description', '')),
+        folds=folds,
+        nuclei=nuclei,
+    )
+
+
+def normalise(text: str, profile: OrthographyProfile) -> NormalisedWord:
+    """Reduce *text* to the letters that carry syllable structure.
+
+    Case and macra are set aside, the profile's folds are applied, and everything that is not
+    a Latin letter is recorded as dropped with its offset. A fold may expand one character
+    into several letters, in which case the letters share the span of the character they came
+    from.
+
+    Args:
+        text: A word exactly as the text prints it.
+        profile: The orthography the text is written in.
+
+    Returns:
+        The normalised word, with spans into *text*.
+    """
+    letters: list[Letter] = []
+    dropped: list[tuple[str, int]] = []
+    for index, char in enumerate(text):
+        plain, marked = fold(char)
+        expanded = profile.fold(plain)
+        if not expanded:
+            dropped.append((char, index))
+            continue
+        if not all(piece.isalpha() for piece in expanded):
+            dropped.append((char, index))
+            continue
+        if not (is_letter(char) or expanded != plain):
+            dropped.append((char, index))
+            continue
+        for piece in expanded:
+            letters.append(
+                Letter(
+                    char=piece,
+                    long=marked and len(expanded) == 1,
+                    source=char,
+                    start=index,
+                    end=index + 1,
+                )
+            )
+    return NormalisedWord(
+        surface=text,
+        letters=tuple(letters),
+        dropped=tuple(dropped),
+        profile=profile.name,
+    )
+

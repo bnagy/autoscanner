@@ -367,6 +367,7 @@ Rulings taken from `questions.md`, with status. Full answers remain in that file
 | B3 | Decided by the Mσ spike, not now | open — §7 |
 | B4 | Exact k-best output | settled |
 | B5 | No performance target; correctness first | settled |
+| B6 | M1 emits one lattice per word; boundary phenomena belong to `phonology` and `lattice` | settled |
 | C1 | TOML for hand-authored KB; JSON for generated artefacts | settled |
 | C2 | KB loader fails on missing citation or weight | settled |
 | C3 | Profiles compose by ordered override | settled |
@@ -374,12 +375,14 @@ Rulings taken from `questions.md`, with status. Full answers remain in that file
 | C5 | No stress model in v1 | settled |
 | C6 | Quantitative only; meter detection reports fit among quantitative meters | settled (revised) |
 | C7 | `orlong`/`orshort`/`orHiatus` record licensed optionality: kept raw, not modelled, reserved for the legality metrics (ADR 0001) | settled |
+| C8 | An enclitic is not split from its host; `-que` words are divided as words | settled |
 | D1 | Both splits (seeded interpolation and author-held-out transfer) | settled; membership pending |
 | D2 | Equivalence definition to be written before the metrics module | open |
 | D3 | Gold-noise estimate plus stratified hand audit | settled |
 | D4 | Synthetic medievalisation and macron ablation; medieval corpora being sought | settled |
 | D5 | Medieval seed set deferred until material exists | deferred |
 | D6 | Error-budget harness built from the start | settled |
+| D7 | Coverage is compared on letters, not character offsets | settled |
 | E1 | Python 3.11 floor; dependencies permitted as needed | settled |
 | E2 | `argparse` | settled |
 | E3 | Flask + Jinja2 | settled |
@@ -395,8 +398,9 @@ Rulings taken from `questions.md`, with status. Full answers remain in that file
 
 ## 10. Pending before code
 
-1. Sign-off on [`docs/design/m1-orthography-syllabification.md`](design/m1-orthography-syllabification.md),
-   including the three rulings it requests in §11. No M1 code until that is done.
+Nothing. [`docs/design/m1-orthography-syllabification.md`](design/m1-orthography-syllabification.md)
+is approved and its three rulings are taken, so M1 implementation proceeds under the working rules
+in `AGENTS.md`: tests and implementation reviewed together, gates green at every push.
 
 M0 is complete and its gate met; the note that specifies it is
 [`docs/design/m0-data-foundation.md`](design/m0-data-foundation.md).

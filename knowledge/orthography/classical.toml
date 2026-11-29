@@ -1,0 +1,44 @@
+# Classical Latin as the canonical corpus prints it: `u` and `v`, `i` and `j` distinguished,
+# digraphs written out rather than as ligatures, and macra on half the words.
+#
+# The folds below are spelling equivalences, not analyses. Both spellings of `siluae` and
+# `cuius` reach the same letters, so nothing downstream can tell which one the text used.
+
+[profile]
+name = "classical"
+description = "u/v and i/j distinguished in print; digraphs written out; macra frequent."
+
+[[fold]]
+from = "v"
+to = "u"
+source = "the corpus spells consonantal u as v, 96,397 occurrences, 2026-11-29"
+
+[[fold]]
+from = "j"
+to = "i"
+source = "the corpus spells consonantal i as j, 19,594 occurrences, 2026-11-29"
+
+[[nucleus]]
+letters = "ae"
+join_cost = 0
+source = "stands inside one syllable 57,334 times against 731 boundaries inside it, 2026-11-29"
+
+[[nucleus]]
+letters = "au"
+join_cost = 0
+source = "stands inside one syllable 19,945 times against 107 boundaries inside it, 2026-11-29"
+
+[[nucleus]]
+letters = "oe"
+join_cost = 0
+source = "stands inside one syllable 4,499 times against 625 boundaries inside it, 2026-11-29"
+
+[[nucleus]]
+letters = "eu"
+join_cost = 1
+source = "is divided 4,148 times against 3,701 times standing inside one syllable, 2026-11-29"
+
+[[nucleus]]
+letters = "ei"
+join_cost = 1
+source = "is divided 3,157 times against 475 times standing inside one syllable, 2026-11-29"
