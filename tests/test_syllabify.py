@@ -146,7 +146,16 @@ def test_qu_is_never_divided(profile: OrthographyProfile, rules: SyllableRules) 
             assert word.folded[cut - 1 : cut + 1] != 'qu'
 
 
-def test_roles_mark_only_the_open_letters(profile: OrthographyProfile) -> None:
+def test_a_letter_standing_for_two_consonants_closes_the_syllable(
+    profile: OrthographyProfile, rules: SyllableRules
+) -> None:
+    """`x` and `z` divide as `cs` and `dz` while staying one letter in the text."""
+    lattice = divisions(normalise('axis', profile), profile, rules)
+    readings = [(syllables(lattice.word, d), d.cost) for d in lattice.divisions]
+    assert readings[0] == (('ax', 'is'), 0)
+    assert (('a', 'xis'), 1) in readings
+    assert syllables(lattice.word, lattice.divisions[0]) == ('ax', 'is')
+    assert spans(lattice.word, lattice.divisions[0]) == ((0, 2), (2, 4))
     """`u` and `i` before a vowel are open; everything else is settled."""
     assert roles(normalise('siluae', profile)) == (
         'consonant',

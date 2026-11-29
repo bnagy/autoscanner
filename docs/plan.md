@@ -377,7 +377,7 @@ Rulings taken from `questions.md`, with status. Full answers remain in that file
 | C7 | `orlong`/`orshort`/`orHiatus` record licensed optionality: kept raw, not modelled, reserved for the legality metrics (ADR 0001) | settled |
 | C8 | An enclitic is not split from its host; `-que` words are divided as words | settled |
 | C9 | `gn` and `mn` head a syllable as one unit, following the corpus and Allen's [ŋn] rather than his first rule; the closing reading stays at cost 1 | settled |
-| C10 | `x` and `z` are single letters until `phonology` rewrites them as `cs` and `dz`, where the cluster rule closes the preceding syllable | settled |
+| C10 | `x` and `z` divide as the two consonants they stand for, closing the preceding syllable, with the spelling untouched; the rewrite to `cs`/`dz` is `phonology`'s own stage | settled |
 | D1 | Both splits (seeded interpolation and author-held-out transfer) | settled; membership pending |
 | D2 | Equivalence definition to be written before the metrics module | open |
 | D3 | Gold-noise estimate plus stratified hand audit | settled |

@@ -46,6 +46,7 @@ class SyllableRules:
     name: str
     onsets: frozenset[str]
     indivisible: tuple[str, ...]
+    doubles: frozenset[str]
     muta_cum_liquida: str
     consonantal_cost: int
     vocalic_cost: int
@@ -148,6 +149,9 @@ def load_rules(path: Path) -> SyllableRules:
     indivisible = tuple(
         _text(entry, 'letters', 'an indivisible cluster') for entry in data.get('indivisible', [])
     )
+    doubles = frozenset(
+        _text(entry, 'letters', 'a double consonant') for entry in data.get('double', [])
+    )
     clusters = {
         _text(entry, 'letters', 'a cluster'): (
             _integer(entry, 'coda', 'a cluster'),
@@ -159,6 +163,7 @@ def load_rules(path: Path) -> SyllableRules:
         name=str(boundary.get('name', path.stem)),
         onsets=onsets | frozenset(indivisible),
         indivisible=indivisible,
+        doubles=doubles,
         muta_cum_liquida=_text(boundary, 'muta_cum_liquida', 'the boundary table'),
         consonantal_cost=_integer(ambiguous, 'consonantal_cost', 'the ambiguity table'),
         vocalic_cost=_integer(ambiguous, 'vocalic_cost', 'the ambiguity table'),
@@ -287,6 +292,9 @@ def _boundary_options(span: str, rules: SyllableRules) -> list[tuple[int, int, s
     Returns:
         Each option as onset length, cost and a tag.
     """
+    if len(span) == 1 and span in rules.doubles:
+        # Two consonants written as one: the first closes the syllable, as if expanded.
+        return [(0, 0, f'double:{span}'), (1, 1, f'onset:{span}')]
     if span and span in rules.clusters:
         return [
             (len(span) - coda, 0 if rank == 0 else 1, f'split:{span}={coda}')

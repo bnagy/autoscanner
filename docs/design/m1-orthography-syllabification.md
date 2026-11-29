@@ -344,10 +344,11 @@ entries carry both readings without a strong default.
 syllable before it, and the corpus does not: it divides `ma|gnus` 11,809 times against 87 for
 `mag|nus`, and `mn` likewise. The corpus is followed here, because a nasal plus nasal is one onset
 in the phonology Allen describes, and the reading that closes the syllable stays in the lattice at
-cost 1 for the quantity module to use. `x` and `z` are another matter: they stand for `cs` and `dz`
-(Allen, p. 45), so the syllable before them is closed, but the right place to say so is the phonetic
-rewrite that will turn them into those clusters, after which the ordinary rule applies. Until then
-they are single letters, and the deferred work is recorded in §7.
+cost 1 for the quantity module to use. `x` and `z` are the opposite case: they stand for `cs` and
+`dz` (Allen, p. 45), so the syllable before them is closed, and they are divided as the two
+consonants they stand for without the spelling being touched — `lax|is`, `gāz|a`. Gold reads them
+letter-wise and mostly open, 8,940 against 3,331, so this is where the analyser departs from the
+annotation on purpose; §7 records the departure and §10 what it costs.
 
 **Ranking.** Cost is the number of departures from the corpus's preferred reading, so the corpus
 convention costs 0, the alternative costs 1, and a division needing two alternatives costs 2. Cost
@@ -419,11 +420,13 @@ about Latin; it produces a lattice with a note and is counted in its own stratum
 This is only safe because the corpus was measured. Had elision changed divisions, the word
 lattice would have been the wrong unit and M1 would have had to compose across boundaries now.
 
-**Deferred within the scope of division.** `x` and `z` are single letters here; they stand for the
-clusters `cs` and `dz` (Allen, p. 45), and once `phonology` rewrites them as such the ordinary
-cluster rule divides them and the syllable before them is closed. Doing it there rather than here
-keeps one statement of the fact instead of two, and it costs nothing meanwhile: gold's own reading
-of a syllable before `x` is already reachable at cost 1.
+**Deferred within the scope of division.** Nothing. `x` and `z` stand for two consonants each,
+`cs` and `dz` (Allen, p. 45), so the syllable before them is closed and they are divided as if the
+two consonants were written: `lax|is`, not `la|xis`, and `gāz|a`. The spelling is not rewritten,
+because phonetic conversion is a stage of its own and division only needs to know how many
+consonants are present. Gold reads these letter-wise, putting `x` with the following syllable 8,940
+times against 3,331, so this is the one place where the analyser knowingly departs from the
+annotation: the corpus reading stays in the lattice at cost 1, and the effect on top-1 is in §10.
 
 ## 8. Failure modes
 
@@ -518,10 +521,13 @@ with the classical profile and the rules as committed:
 
 | run | words | coverage | count | top-1 |
 |---|---|---|---|---|
-| classical | 1,177,559 | **99.9447%** | 99.9767% | 87.2952% |
-| medievalised | 1,087,773 | **99.9457%** | 99.9910% | 81.0756% |
+| classical | 1,177,558 | **99.9447%** | 99.9767% | 86.8048% |
+| medievalised | 1,087,773 | **99.9457%** | 99.9910% | 80.6031% |
 
-The gate is met on both runs. Two qualifications belong with those numbers. The medieval run
+The coverage gate is met on both runs. Before the ruling in §7 that `x` and `z` close the
+syllable, top-1 was 87.2952% and 81.0756%; following the phonetic division costs about half a point
+of ranking and nothing at all of coverage, and the figures above are the ones the analyser produces.
+Three qualifications belong with those numbers. The medieval run
 excludes 89,473 words (7.6%) whose gold boundary falls inside a unit the rewrite merges — `a|est`
 becomes `e` plus `est` — which is information the medieval spelling genuinely no longer carries
 and is reported as `rewrite_merges_boundary` rather than counted either way. And top-1 is lower
@@ -530,7 +536,8 @@ character is never read (§12), so the corpus's vocalic readings cost 1 until th
 
 Strata, from the same runs: 139 words with no letters, 20 with no nucleus, 60 lattices at the bound,
 2 with an empty syllable, 116 lines excluded from the sample, and 13 words whose letters do not
-spell them. None is silently dropped.
+spell them. None is silently dropped. And top-1 is a ranking figure that no gate constrains: it
+exists to show how much work the decoder inherits.
 
 ## 11. Rulings taken
 
