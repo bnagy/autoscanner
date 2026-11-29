@@ -1,0 +1,345 @@
+# autoscanner — project plan
+
+**Status:** draft for sign-off, version 0.1.
+**Domain authority:** Ben Nagy. **Implementation:** Cline.
+**Companion documents:** `questions.md` (live worklist), `docs/design/` (per-module design
+notes, written before code), `docs/decisions/` (ADRs, one per settled choice).
+
+## 1. What this project is
+
+A standalone, automatic scansion tool for Latin verse: it takes plain text and returns a
+metrical analysis. It is one component of a larger research programme; the other
+components are separate repositories.
+
+**In scope**
+
+| Area | Contents |
+|---|---|
+| Data | the domain model; a reader for the hypotactic JSON gold corpus; the scripts that derive training and evaluation artefacts from it, with hashes |
+| Text processing | normalisation; orthographic variant handling; orthography detection; syllabification with alternatives |
+| Quantity | mined lexicon keyed on canonical phonological form; morphology-based fallback; handling of input macra |
+| Meter | meter definitions for quantitative meters; template mining from the corpus's own labels plus hand-curated core meters |
+| Search | the lattice; the decoder; k-best output; diagnostics and traces |
+| Interfaces | a Python API and a CLI |
+| Review | a local web app for adjudicating scansions, which also produces new test data |
+| Evaluation | gold metrics, oracle substitution (error budget), synthetic medievalisation, gold-noise estimation |
+
+**Out of scope**
+
+| Excluded | Where it lives |
+|---|---|
+| Corpus acquisition, encoding, QA | `bnagy/latinverse`, a separate human-driven project |
+| Downloading Musa Medievalis and other medieval corpora | `bnagy/latinverse` |
+| Rhyme detection | a separate project, later |
+| The stress model and accentual verse | deferred; see §8 |
+| Medieval seed-set transcription | deferred until material exists |
+| Downstream modelling, stylometry, publication figures | separate projects |
+
+The scanner consumes a directory of verse and a directory of gold data. It does not
+fetch, clean or encode corpora.
+
+## 2. Product contract
+
+**Input.** UTF-8 text, one verse per line. Macra may be present or absent. `u`/`v` and
+`i`/`j` may be conflated or distinguished. Spelling may be classical or medieval.
+Optional per-poem metadata: declared meter, declared date/region.
+
+**Output.** For each verse, a record containing:
+
+- the original text, plus per-word character spans;
+- the normalised form (reversible);
+- syllables: text, word index, weight, nucleus position, feature flags;
+- feet: assignment of syllables to metrical positions;
+- meter and the evidence for it;
+- the cost of the chosen parse and the k-best alternatives;
+- diagnostics: which rules, lexicon entries and licences were used; which words were
+  unseen; why the line failed if it did.
+
+Records are JSON, with a versioned schema. The CLI emits JSONL; the API returns typed
+objects.
+
+**Failure.** A verse that cannot be analysed is reported as such with diagnostics. It is
+never silently scanned as something invalid.
+
+## 3. Architecture
+
+One pass over a lattice, decoded against a meter. Nothing is decided in a pre-pass that
+the search might later contradict.
+
+```
+text
+  -> normalise (reversible, records original spans)
+  -> word analyses: orthographic variants x syllabifications x weight candidates
+  -> line lattice: word analyses composed across boundaries
+  -> decode against meter model (DP, k-best)
+  -> analysis: syllables, feet, meter, diagnostics
+```
+
+| Module | Responsibility |
+|---|---|
+| `text` | normalisation, tokenisation, reversible span mapping |
+| `orthography` | variant grammar, orthography detection, canonical phonological keys |
+| `syllabify` | candidate syllable divisions per word, with legality rules as data |
+| `quantity` | nucleus weight candidates: lexicon, morphology, positional rules, input macra |
+| `phonology` | boundary phenomena: elision, prodelision, synizesis, hiatus |
+| `meters` | meter definitions; template mining; label normalisation |
+| `lattice` | assembly of word analyses into a line lattice |
+| `decode` | DP decoder, k-best, cost accounting |
+| `scan` | public API |
+| `corpus` | gold reader, artefact builder, manifest |
+| `evaluate` | metrics, splits, oracle substitution, medievalisation |
+| `app` | review application |
+| `cli` | command line |
+
+**Invariants.** Costs are additive. Every syllable maps back to a word span in the
+original text. Every non-default decision is attributable to a named rule, lexicon entry
+or licence. Equivalent analyses (same syllable count and weights) are collapsed before
+decoding, keeping one witness.
+
+**Extension point, not built yet.** A metrical position carries weight constraints only.
+Stress constraints join the same position type if accentual verse is ever in scope; no
+provision is made for it in v1.
+
+## 4. Data
+
+**Canonical gold** is the 2026 hypotactic JSON export, per author, with `segments`,
+`speakers`, per-syllable `length`, `resolution` and `features` (`synizesis`, `hiatus`,
+`dihaeresis`, `bb`, `hypermetric`, `hardening`). The older HTML export is not read.
+
+Volumes: classical 140,526 lines, drama 42,634 lines. Drama carries 94,658 resolution
+marks, 11,807 `dihaeresis`, 2,627 `synizesis`, 2,189 `hiatus`, and `bb` (brevis brevians)
+throughout — all labelled, not inferred.
+
+**Additional gold**, pending licence confirmation: the pedecerto XML corpus (62,954 lines,
+foot and word-boundary annotation). For now the hypotactic JSON is the only corpus in use;
+`hypotactic_data_6_17_2025/` is confirmed as the latest export, and nothing else is read.
+
+**Derived artefacts** are built locally and never committed: per-verse JSONL, mined
+lexicon, mined meter templates, label inventory, evaluation splits. A committed manifest
+records artefact name, schema version, source hash, generator commit and counts.
+
+**Meter labels need auditing.** The corpus's own labels are inconsistent in case and
+naming: `hexameter` (219) vs `Hexameter` (5), `elegy` (1663) vs `Elegy` (2), `scazon` (92)
+vs `Scazon` (3), `Iambic Trimeter` alongside `senarii`, plus misspellings (`glycpher`,
+`sapadon`) and opaque codes (`asc1`–`asc5`, `iamtetcata`, `2nd_pythiambic`). M0 produces an
+inventory with counts and applies only mechanical normalisation (case folding, obvious
+spelling equivalences). Mapping a label to a meter definition is deferred to M3, where it
+is a ruling for you; unresolvable labels are listed, never guessed.
+
+**Quarantine.** `partial` (74), `incertum`, `wrong` (89), `fixme` (87) lines are loaded and
+flagged, excluded from headline metrics, and reported as a separate stratum.
+
+## 5. Evaluation
+
+**Splits.** Two, both pre-registered before tuning:
+
+- *interpolation*: a fixed seeded 10% of lines from each author;
+- *transfer*: whole authors held out, chosen for period and genre spread. Membership is
+  your ruling; the candidates are the didactic hexameter poets (Manilius, Grattius,
+  Columella, Germanicus) and one comic author.
+
+**Metrics**, reported per meter, per author and per stratum:
+
+- line accuracy, strict (identical weight sequence and elision pattern);
+- line accuracy, equivalence-aware (see below);
+- syllable-weight accuracy, aligned on gold syllable boundaries;
+- elision precision/recall;
+- unscannable rate (lines with no legal parse) — always reported, never hidden;
+- mean cost margin between the chosen parse and the second-best.
+
+**Equivalence.** Where a line admits more than one legal scansion, disagreement with gold
+is not automatically an error. Defining equivalence precisely is a ruling for you; the
+implementation needs it stated in terms of positions, resolution placement, iambic
+shortening and anceps. Strict and equivalence-aware numbers are always reported together.
+
+**Error budget.** Oracle substitution: re-run evaluation with gold syllabification, then
+gold quantity, then gold elision injected in turn, and report the accuracy gain at each
+step. This says where errors actually come from, and it is built before tuning begins.
+
+**Gold noise.** Report the fraction of gold lines that fail their own meter template, and
+per-word inconsistency (the same form scanned differently in identical contexts). A
+stratified hand audit supplies an independent error estimate.
+
+**Medieval robustness**, measurable now without medieval gold:
+
+- *synthetic medievalisation*: gold text with scansion preserved and spelling rewritten
+  by the variant grammar (`u`/`v`, `i`/`j`, `ae`→`e`, geminate collapse, `h`
+  insertion, `ti`→`ci`, `qu`→`cu`). Same answers, degraded input;
+- *macron ablation*: strip all macra from gold and re-measure; then partial macra.
+
+**Validation mode** for unscanned text: report the fraction of lines that parse under the
+poem's modal meter, the licences each line needed, and the lines to review. This is a
+diagnostic, not a gold metric, and is labelled as such in every output.
+
+## 6. Milestones
+
+Each milestone has a deliverable and an exit gate. No milestone begins before its
+predecessor's gate is signed off.
+
+**M0 — data foundation.** Domain model; reader for the 2026 JSON gold; artefact builder
+writing per-verse JSONL plus a manifest with source hashes; meter-label inventory;
+`quarantine` flags preserved and queryable; CLI skeleton with `build-gold` and
+`label-inventory`; project scaffolding (pyproject, ruff, mypy strict, pytest, CI); the
+evaluation harness skeleton with the error-budget hook stubbed.
+*Gate:* line and syllable counts match the source exactly; every record round-trips
+through the model; five hand-checked fixture verses (hexameter, pentameter,
+hendecasyllable, iambic senarius with segments and resolution, elegiac couplet); tests,
+lint and types green. No scanning code yet.
+
+**Mσ — spike.** Comparative experiment between lattice representations and scorer schemes
+(see §7). *Gate:* a written report with measurements and a recommendation, which you rule
+on.
+
+**M1 — orthography and syllabification.** Variant grammar as KB data; orthography
+detection report; syllabifier producing candidate divisions; word-level spans.
+*Gate:* the gold analysis is present among the candidates for ≥99.9% of gold words; top-1
+and lattice-size statistics reported; the same coverage re-measured on synthetic
+medievalised gold.
+
+**M2 — quantity.** Canonical phonological keys; lexicon mined from gold; morphology-based
+fallback; input macra as weighted evidence with overrides logged.
+*Gate:* lexicon hit rate and nucleus-weight accuracy on the transfer split; residual
+ambiguity rate after positional rules; macron-ablation numbers.
+
+**M3 — meters and decoder.** Meter definitions (mined templates plus hand-curated core);
+label mapping applied; DP decoder with k-best; cost accounting.
+*Gate:* hexameter and pentameter accuracy against the §5 targets on both splits, with the
+error taxonomy attached.
+
+**M4 — review app.** Verse list with the corpus's colour conventions; candidate scansions;
+trace view naming the rule, lexicon entry or licence behind each decision; adjudication
+(accept, choose alternative, edit a syllable, mark corrupt, set meter) written to JSONL.
+*Gate:* a full evaluation run is reviewable end to end, and adjudications are consumed by
+the test suite.
+
+**M5 — remaining quantitative meters.** Hendecasyllable, scazon, iambic senarius, then the
+lyric strophes, then the comic meters with resolution, iambic shortening, hiatus and
+`dihaeresis` licences.
+*Gate:* the per-meter accuracy table, with gold-noise estimates beside it.
+
+**M6 — medieval readiness.** Synthetic medievalisation harness in the evaluation suite;
+profiles as KB data; validation mode.
+*Gate:* robustness numbers under medievalisation and macron ablation, and a validation
+report on a real medieval text, reviewed by you.
+
+**M7 — release.** Stable API and JSON schema, CLI documentation, package metadata, v0.1.0,
+optional data release with provenance and licence.
+
+## 7. Spike: lattice representation and scorer (decides B1 and B3)
+
+You asked for evidence before choosing. The spike is a bounded experiment, timeboxed and
+scoped so that it cannot expand into two half-built scanners.
+
+**Question.** Does a general weighted FSA over characters (B1b) beat per-word analyses
+composed by a boundary automaton (B1a) on accuracy, speed and maintainability — and does
+probabilistic smoothing (B3b) beat an explicit floor with hierarchical backoff (B3a)?
+
+**Workload.** Two slices, fixed and seeded: 2,000 hexameter lines (Ovid *Metamorphoses*
+and Vergil *Aeneid*) and 1,000 lines of iambic senarius and trochaic septenarius from
+Plautus. These two cover the easy regime and the hardest one.
+
+**Held constant** across implementations: the quantity source, the meter definitions, the
+enabled phenomena (elision, prodelision, synizesis, resolution, iambic shortening,
+hiatus), and the evaluation harness.
+
+**Prerequisites, both throwaway.** Quantity is held near-oracle: the lexicon is mined from
+the very lines being evaluated, so the spike isolates representation and scoring rather
+than measuring lexicon quality. Meter definitions are three hand-written templates
+(hexameter, iambic senarius, trochaic septenarius), not the mined catalogue. Neither
+survives the spike; both are replaced in M2 and M3.
+
+**Measured.**
+
+| Dimension | Metric |
+|---|---|
+| Accuracy | line accuracy, strict and equivalence-aware; syllable-weight accuracy; unscannable rate |
+| Search cost | lattice edges per word; decoder states explored per line; lines per second |
+| Engineering cost | source lines, test lines, number of defects found during development |
+| Extensibility | effort to add one phenomenon (synizesis) and one meter, recorded as a note |
+
+**How the comparison is kept honest.** Same author (me), same harness, same data, same
+phenomena; both implementations must pass the same behavioural test suite derived from
+the gold fixtures; results published in the report whether or not they favour the
+recommendation.
+
+**Deliverable.** `docs/design/spike-report.md`: the numbers, an error analysis per
+implementation, and a recommendation. Cost of the spike is thrown away except for the
+`Lattice` and `Scorer` interfaces, the shared test suite and the measurement harness,
+which are kept either way.
+
+**Decision rule, proposed.** Adopt the representation that wins on equivalence-aware
+accuracy; break ties on engineering cost (source plus test lines, defect count), not
+speed, unless one is more than 2× slower. Adopt the scorer that wins on accuracy at equal
+interpretability; if neither is clearly better, adopt (a) for explainability and revisit.
+
+## 8. Risks and deferred work
+
+| Risk | Mitigation |
+|---|---|
+| Syllabification, especially Greek loans and synizesis, is the dominant error source | Measure it first (M1), before any quantity modelling; lattice coverage as the gate |
+| Gold annotations contain errors and inconsistencies | Quarantine strata, gold-noise estimate, hand audit, error budget to separate our errors from theirs |
+| Corpus meter labels are inconsistent | M0 inventory; explicit mapping ruled by you; unmappable labels listed, never guessed |
+| Comic meters admit multiple legal scansions, so strict accuracy is not the right target | Equivalence definition (your ruling) plus the strict number always reported |
+| No medieval gold yet | Synthetic medievalisation, macron ablation and validation mode for real texts |
+| Licensing of pedecerto-derived data | Non-commercial assumption, licence being sought; nothing derived is committed |
+
+**Deferred.** Stress model and accentual verse (not in scope: no accentual material at
+this stage); rhyme detection (separate project); regional and diachronic variation;
+manuscript abbreviation marks; meter changes within a poem; prose embedded in verse; data
+release decisions.
+
+## 9. Decision register
+
+Rulings taken from `questions.md`, with status. Full answers remain in that file.
+
+| ID | Ruling | Status |
+|---|---|---|
+| A1 | Read the 2026 JSON only; the HTML export is not read | settled |
+| A2 | No reconciliation: the newer JSON is canonical | settled (work deleted) |
+| A3 | Load flagged lines, exclude from headline metrics, report separately | provisional — flags to be investigated |
+| A4 | Word-level spans only; per-character offsets deferred | settled |
+| A5 | Repo holds code, scripts and a manifest of hashes; artefacts built locally | settled |
+| A6 | Non-commercial project; pedecerto licence being sought; Musa Medievalis sought for `latinverse` | provisional |
+| B1 | Decided by the Mσ spike, not now | open — §7 |
+| B2 | Collapsing equivalent analyses: implement behind a switch, decide on spike evidence | open |
+| B3 | Decided by the Mσ spike, not now | open — §7 |
+| B4 | Exact k-best output | settled |
+| B5 | No performance target; correctness first | settled |
+| C1 | TOML for hand-authored KB; JSON for generated artefacts | settled |
+| C2 | KB loader fails on missing citation or weight | settled |
+| C3 | Profiles compose by ordered override | settled |
+| C4 | Variant rates as KB data, cited where possible, your judgement where not, marked provisional | settled |
+| C5 | No stress model in v1 | settled |
+| C6 | Quantitative only; meter detection reports fit among quantitative meters | settled (revised) |
+| D1 | Both splits (seeded interpolation and author-held-out transfer) | settled; membership pending |
+| D2 | Equivalence definition to be written before the metrics module | open |
+| D3 | Gold-noise estimate plus stratified hand audit | settled |
+| D4 | Synthetic medievalisation and macron ablation; medieval corpora being sought | settled |
+| D5 | Medieval seed set deferred until material exists | deferred |
+| D6 | Error-budget harness built from the start | settled |
+| E1 | Python 3.11 floor; dependencies permitted as needed | settled |
+| E2 | `argparse` | settled |
+| E3 | Flask + Jinja2 | settled |
+| E4 | Package and CLI `autoscanner`; local directory rename pending | settled |
+| E5 | MIT for code; CC-BY-4.0 for docs and data | settled |
+| E6 | CI: ruff, mypy strict, pytest; scheduled full-corpus run later | settled |
+| E7 | ruff broad set, line length 100, mypy strict, docstring lint, coverage floor | settled |
+| F1 | Continuous working, review at milestones | settled |
+| F2 | ADRs as PRs; exploratory notes stay in `questions.md` until settled, then move to `docs/` | settled |
+| F3 | Ad hoc review, mostly at milestones | settled |
+| F4 | Ruling → ADR → KB entry, attributed | settled |
+| F5 | M0 first | settled |
+
+## 10. Pending before code
+
+1. Sign-off on this plan.
+2. Sign-off on §7 (spike scope and decision rule) — this is the evidence you asked for on
+   B1 and B3.
+3. Repository creation: `gh repo create bnagy/autoscanner --public --source=. --remote=origin --push`,
+   and the local directory renamed from `/Users/ben/code/autoscan` to `autoscanner`.
+4. Then `docs/design/m0-data-foundation.md`: interfaces, invariants, schema, test plan.
+   No code until that is signed off.
+
+
+
+
