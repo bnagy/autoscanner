@@ -396,13 +396,16 @@ no syllable, the 132 Greek-script words, the 13 words whose letters do not spell
 the 30 words of eight syllables or more, which are mostly several words run together and are the
 likeliest place for a division to fail.
 
-Three figures are reported, always together. **Coverage** is the share of gold words whose
-division appears among the candidates. **Syllable count** is the share whose gold syllable count is
-among them, which is the figure the metre actually depends on and the one that stays high when only
-a boundary moves. **Top-1** is the share where the cheapest candidate equals the gold division,
-which measures ranking rather than generation and predicts M3's accuracy. Coverage without top-1
-would hide a lattice that covers everything by offering everything; top-1 without count would make
-a ranking failure look like a division failure, when the count is usually intact.
+Four figures are reported, always together, and two of them are pairs that must not be confused.
+**Coverage** is the share of gold words whose division appears among the candidates. **Syllable
+count available** is the share whose gold count appears among the candidates; this is a statement
+about the lattice, not about the analysis, because whenever gold's division is present its count is
+present too, so it is bounded below by coverage and on its own says almost nothing. **Syllable
+count cheapest** is the share where the cheapest candidate has the gold count, which is the count
+the analyser would report with no metre to guide it. **Top-1** is the share where the cheapest
+candidate equals the gold division. Counting syllables is genuinely open: 73% of word tokens have
+one possible count in their lattice and 27% have more than one, so the interesting number is the
+cheapest one, not the available one.
 
 
 ## 7. Scope: the word lattice, not the line lattice

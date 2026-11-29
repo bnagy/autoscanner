@@ -145,6 +145,7 @@ class CoverageReport:
     words: int
     covered: int
     count_present: int
+    count_cheapest: int
     top1: int
     lattice_sizes: tuple[tuple[int, int], ...]
     skipped: tuple[tuple[str, int], ...]
@@ -163,11 +164,30 @@ class CoverageReport:
     def syllable_count_rate(self) -> float:
         """Return the share of words whose gold syllable count is among the candidates.
 
+        This is a statement about the lattice, not about the analysis: whenever gold's
+        division is present its count is present too, so the figure is bounded below by
+        coverage and says almost nothing on its own. It is reported because the lattice has
+        to contain the count before a decoder can choose it; what the decoder would choose
+        is :attr:`syllable_count_top1_rate`.
+
         Returns:
-            The count agreement, between 0 and 1. This is the figure that matters for the
-            metre, since a division that moves a boundary but keeps the count still scans.
+            The share, between 0 and 1.
         """
         return self.count_present / self.words if self.words else 0.0
+
+    @property
+    def syllable_count_top1_rate(self) -> float:
+        """Return the share of words whose cheapest candidate has the gold syllable count.
+
+        This is the count the analyser would report with no metre to guide it, so it is the
+        figure that predicts the decoder rather than the lattice. A word can have the gold
+        count available and still not have it cheapest, which is what makes the two worth
+        reporting separately.
+
+        Returns:
+            The share, between 0 and 1.
+        """
+        return self.count_cheapest / self.words if self.words else 0.0
 
     @property
     def top1_rate(self) -> float:
@@ -188,6 +208,7 @@ class CoverageReport:
             'words': self.words,
             'covered': self.covered,
             'count_present': self.count_present,
+            'count_cheapest': self.count_cheapest,
             'top1': self.top1,
             'coverage': self.coverage,
             'syllable_count_rate': self.syllable_count_rate,
@@ -227,7 +248,7 @@ def measure_coverage(
     counts: Counter[str] = Counter()
     sizes: Counter[int] = Counter()
     misses: list[tuple[str, tuple[str, ...], tuple[str, ...]]] = []
-    words = covered = count_present = top1 = 0
+    words = covered = count_present = count_cheapest = top1 = 0
     for line in lines:
         if not in_headline_sample(line):
             counts['line_excluded'] += 1
@@ -253,6 +274,8 @@ def measure_coverage(
             sizes[len(lattice.divisions)] += 1
             if len(gold) in {len(candidate) for candidate in candidates}:
                 count_present += 1
+            if len(candidates[0]) == len(gold):
+                count_cheapest += 1
             if gold in candidates:
                 covered += 1
             elif len(misses) < examples:
@@ -263,6 +286,7 @@ def measure_coverage(
         words=words,
         covered=covered,
         count_present=count_present,
+        count_cheapest=count_cheapest,
         top1=top1,
         lattice_sizes=tuple(sorted(sizes.items())),
         skipped=tuple(sorted(counts.items())),

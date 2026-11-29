@@ -69,7 +69,15 @@ def test_coverage_counts_the_syllable_count_separately() -> None:
     assert report.words == 1
     assert report.covered == 1
     assert report.syllable_count_rate == 1.0
+    assert report.syllable_count_top1_rate == 0.0
     assert report.top1 == 0
+
+
+def test_a_count_that_is_available_need_not_be_cheapest() -> None:
+    """The two count figures measure different things and are reported apart."""
+    report = _measure([_line('gratia', ('gra', 'ti', 'a')), _line('silva', ('sil', 'va'))])
+    assert report.syllable_count_rate == 1.0
+    assert report.syllable_count_top1_rate == 0.5
 
 
 def test_a_word_without_letters_is_reported_rather_than_dropped() -> None:
