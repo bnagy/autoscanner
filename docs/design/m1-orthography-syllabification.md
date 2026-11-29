@@ -534,10 +534,9 @@ and is reported as `rewrite_merges_boundary` rather than counted either way. And
 than the coverage figure by design: every medial `u` and `i` starts as a glide, because the printed
 character is never read (§12), so the corpus's vocalic readings cost 1 until the metre forces them.
 
-Strata, from the same runs: 139 words with no letters, 20 with no nucleus, 60 lattices at the bound,
+Strata, from the same runs: 139 words with no letters, 20 with no nucleus, 61 lattices at the bound,
 2 with an empty syllable, 116 lines excluded from the sample, and 13 words whose letters do not
-spell them. None is silently dropped. And top-1 is a ranking figure that no gate constrains: it
-exists to show how much work the decoder inherits.
+spell them. None is silently dropped.
 
 ## 11. Rulings taken
 
