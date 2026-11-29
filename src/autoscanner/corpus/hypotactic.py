@@ -157,6 +157,8 @@ def _line_from_dict(data: Json, index: int) -> Line:
         flags.append(LineFlag.INCERTUM)
     if _marked(segments, 'hypermetric'):
         flags.append(LineFlag.HYPERMETRIC)
+    if _has_defect(segments):
+        flags.append(LineFlag.SOURCE_DEFECT)
     structure = tuple(
         (key, str(data[key])) for key in STRUCTURE_KEYS if key in data
     )
@@ -202,3 +204,24 @@ def _marked(segments: tuple[Segment, ...], token: str) -> bool:
         for word in segment.words
         for syllable in word.syllables
     )
+
+
+def _letters(text: str) -> str:
+    """Return the letters of *text*, case-folded, so spellings can be compared."""
+    return ''.join(ch for ch in text if ch.isalpha()).casefold()
+
+
+def _has_defect(segments: tuple[Segment, ...]) -> bool:
+    """Return whether any word's syllables fail to spell that word.
+
+    Punctuation is ignored on both sides, so a word whose syllables simply omit its
+    trailing comma is not a defect. A word whose syllables are missing letters, or which
+    has letters doubled at a boundary, is: the source has lost or duplicated a syllable,
+    and no scanner can recover the right answer from what is recorded.
+    """
+    for segment in segments:
+        for word in segment.words:
+            spelled = ''.join(syllable.text for syllable in word.syllables)
+            if _letters(word.text) != _letters(spelled):
+                return True
+    return False

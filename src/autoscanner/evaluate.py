@@ -10,6 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from autoscanner.model import Line, LineFlag, Weight
+
 #: Every evaluation run reports these, and only these, per split, per meter, per author.
 METRICS: tuple[str, ...] = (
     'line_exact',
@@ -23,6 +25,33 @@ METRICS: tuple[str, ...] = (
 
 #: Oracle substitution stages, in the order they are applied to find the error budget.
 ORACLE_STAGES: tuple[str, ...] = ('syllabification', 'quantity', 'elision')
+
+#: Flags that take a line out of the headline sample: it cannot be scanned correctly by any
+#: scanner, so scoring it would measure the annotation rather than the tool.
+EXCLUDED_FLAGS: frozenset[LineFlag] = frozenset({LineFlag.INCERTUM, LineFlag.SOURCE_DEFECT})
+
+
+def in_headline_sample(line: Line) -> bool:
+    """Return whether a line counts towards the headline figures.
+
+    A line is excluded when it carries a flag in :data:`EXCLUDED_FLAGS`, or when any
+    syllable has no recorded weight, since the gold has declined to say what that syllable
+    is and any scansion would be compared against an absent answer. Excluded lines are not
+    discarded: they are reported as their own stratum beside every headline number.
+
+    Args:
+        line: The verse to test.
+
+    Returns:
+        True if the line belongs in the headline metric sample.
+    """
+    if any(flag in EXCLUDED_FLAGS for flag in line.flags):
+        return False
+    return all(
+        syllable.weight is not Weight.UNKNOWN
+        for word in line.words
+        for syllable in word.syllables
+    )
 
 
 @dataclass

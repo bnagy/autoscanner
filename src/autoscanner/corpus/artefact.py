@@ -40,6 +40,7 @@ class Counts:
     word_text_mismatch: int = 0
     hypermetric_lines: int = 0
     incertum_lines: int = 0
+    source_defect_lines: int = 0
     by_author: dict[str, dict[str, int]] = field(default_factory=lambda: defaultdict(dict))
 
     def as_dict(self) -> dict[str, Any]:
@@ -53,7 +54,7 @@ class Counts:
             for name in (
                 'poems', 'lines', 'segments', 'words', 'syllables', 'empty_segments',
                 'unknown_weights', 'word_text_mismatch', 'hypermetric_lines',
-                'incertum_lines',
+                'incertum_lines', 'source_defect_lines',
             )
         }
         data['by_author'] = {author: dict(values) for author, values in self.by_author.items()}
@@ -180,6 +181,8 @@ def _count_line(line: Line, counts: Counts) -> None:
         counts.hypermetric_lines += 1
     if LineFlag.INCERTUM in line.flags:
         counts.incertum_lines += 1
+    if LineFlag.SOURCE_DEFECT in line.flags:
+        counts.source_defect_lines += 1
     for segment in line.segments:
         counts.segments += 1
         if not segment.words:

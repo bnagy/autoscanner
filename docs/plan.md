@@ -115,8 +115,9 @@ Volumes, counted from the JSON rather than from the HTML export: 2,722 poems, 18
 lines, 1,178,345 words and 2,685,176 syllables, with 95,249 resolution marks and 2,596
 hiatus, 2,675 synizesis, 4,891 brevis brevians, 229 diastole, 18 systole and 8 correption
 marks. All are labelled rather than inferred. The edge cases the reader counts are 131
-empty segments, 318 syllables with no recorded weight, 40 hypermetric lines and 75 lines
-whose meter is uncertain.
+empty segments, 318 syllables with no recorded weight, 40 hypermetric lines, 75 lines whose
+meter is uncertain, and 13 lines carrying a source defect — which together put 116 lines,
+0.06% of the corpus, outside the headline metric sample.
 
 **Additional gold**, pending licence confirmation: the pedecerto XML corpus (62,954 lines,
 foot and word-boundary annotation). For now the hypotactic JSON is the only corpus in use;
@@ -171,6 +172,12 @@ flagged, excluded from headline metrics, and reported as a separate stratum.
 - unscannable rate (lines with no legal parse) — always reported, never hidden;
 - mean cost margin between the chosen parse and the second-best.
 
+**Metric sample.** The headline figures are computed over lines that can be scanned
+correctly by anyone: lines flagged `INCERTUM` or `SOURCE_DEFECT`, and lines containing a
+syllable with no recorded weight, are excluded and reported as their own stratum beside every
+headline number. Hypermetric lines stay in — they are unusual, not unscannable. On the
+current corpus that excludes 116 lines of 181,821, leaving 181,705 in the sample.
+
 **Equivalence.** Where a line admits more than one legal scansion, disagreement with gold
 is not automatically an error. The definition of equivalence requires a ruling by the project
 lead; the implementation needs it stated in terms of positions, resolution placement, iambic
@@ -216,10 +223,6 @@ through the model; five hand-checked fixture verses (hexameter, pentameter,
 hendecasyllable, iambic senarius with segments and resolution, elegiac couplet); tests,
 lint and types green. No scanning code yet.
 
-**Mσ — spike.** Comparative experiment between lattice representations and scorer schemes
-(see §7). *Gate:* a written report with measurements and a recommendation, ruled on by the
-project lead.
-
 **M1 — orthography and syllabification.** Variant grammar as KB data; orthography
 detection report; syllabifier producing candidate divisions; word-level spans.
 *Gate:* the gold analysis is present among the candidates for ≥99.9% of gold words; top-1
@@ -232,9 +235,11 @@ fallback; input macra as weighted evidence with overrides logged.
 ambiguity rate after positional rules; macron-ablation numbers.
 
 **M3 — meters and decoder.** Meter definitions (mined templates plus hand-curated core);
-label mapping applied; DP decoder with k-best; cost accounting.
+label mapping applied; DP decoder with k-best; cost accounting. The comparison of lattice
+representations and scorer schemes (§7) happens here, on real lattice output rather than a
+hand-built toy, and its result is part of this milestone's gate.
 *Gate:* hexameter and pentameter accuracy against the §5 targets on both splits, with the
-error taxonomy attached.
+error taxonomy attached, and a written comparison report ruled on by the project lead.
 
 **M4 — review app.** Verse list with the corpus's colour conventions; candidate scansions;
 trace view naming the rule, lexicon entry or licence behind each decision; adjudication
@@ -255,10 +260,13 @@ report on a real medieval text, reviewed by the project lead.
 **M7 — release.** Stable API and JSON schema, CLI documentation, package metadata, v0.1.0,
 optional data release with provenance and licence.
 
-## 7. Spike: lattice representation and scorer (decides B1 and B3)
+## 7. Comparison experiment: lattice representation and scorer (decides B1 and B3)
 
-The spike is a bounded experiment, timeboxed and scoped so that it cannot expand into two
-half-built scanners.
+It runs at the decoder milestone (M3), not before M1, because both designs consume the same
+thing from the syllabifier — a set of candidate syllable divisions per word, each with
+candidate weights — and differ only in how those analyses are composed and searched. Building
+M1 against per-word analyses therefore commits to nothing that a later ruling can waste. The
+experiment is bounded and timeboxed so that it cannot expand into two half-built scanners.
 
 **Question.** Does a general weighted FSA over characters (B1b) beat per-word analyses
 composed by a boundary automaton (B1a) on accuracy, speed and maintainability — and does
@@ -353,7 +361,7 @@ Rulings taken from `questions.md`, with status. Full answers remain in that file
 | E1 | Python 3.11 floor; dependencies permitted as needed | settled |
 | E2 | `argparse` | settled |
 | E3 | Flask + Jinja2 | settled |
-| E4 | Package and CLI `autoscanner`; local directory rename pending | settled |
+| E4 | Package and CLI `autoscanner`; local directory renamed to match | settled |
 | E5 | MIT for code; CC-BY-4.0 for docs, and for data *except* artefacts derived from the hypotactic corpus, which carry share-alike and must be CC-BY-SA-4.0 | settled |
 | E6 | CI: ruff, mypy strict, pytest; scheduled full-corpus run later | settled |
 | E7 | ruff broad set, line length 100, mypy strict, docstring lint, coverage floor | settled |

@@ -49,6 +49,7 @@ class LineFlag(StrEnum):
 
     INCERTUM = "incertum"
     HYPERMETRIC = "hypermetric"
+    SOURCE_DEFECT = "source_defect"
 
 
 @dataclass(frozen=True, slots=True)
