@@ -312,7 +312,10 @@ interpretability; if neither is clearly better, adopt (a) for explainability and
 **Deferred.** Stress model and accentual verse (not in scope: no accentual material at
 this stage); rhyme detection (separate project); regional and diachronic variation;
 manuscript abbreviation marks; meter changes within a poem; prose embedded in verse; data
-release decisions.
+release decisions. One item to revisit: because the reduced feature set does not model why a
+syllable carries its weight, an unusual licence and an annotation slip in comic verse look
+identical in the record. If the error budget shows comic lines failing for reasons the schema
+cannot express, that distinction has to be recovered.
 
 ## 9. Decision register
 

@@ -140,6 +140,11 @@ survives in `raw_features`.
 the last syllable of the line, and that syllable is always `elided`, so the fact is recorded
 as `LineFlag.HYPERMETRIC` with the elided final syllable as its evidence.
 
+The cost of not modelling the remaining tokens is that the record cannot distinguish an
+unusual licence from an annotation slip in comic verse, since both appear as a weight with no
+explanation. This is accepted for now and recorded in `docs/plan.md` as an item to revisit if
+the error budget shows comic failures the schema cannot account for.
+
 ## 4. Traversal
 
 Two nesting shapes occur:
