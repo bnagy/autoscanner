@@ -32,7 +32,8 @@ class Resolution(StrEnum):
 
 class Feature(StrEnum):
     SYNIZESIS = "synizesis"; HIATUS = "hiatus"; DIAERESIS = "diaeresis"
-    BREVIS_BREVIANS = "brevis_brevians"
+    BREVIS_BREVIANS = "brevis_brevians"; SYSTOLE = "systole"; DIASTOLE = "diastole"
+    CORREPTION = "correption"
 
 class LineFlag(StrEnum):
     PARTIAL = "partial"; INCERTUM = "incertum"; WRONG = "wrong"; FIXME = "fixme"
@@ -124,13 +125,28 @@ reader error (none observed; if one appears we want to know).
 
 **Features.** The field is noisy: 52 distinct tokens occur, and most of them explain *why* a
 syllable carries the weight it does (`icorr`, `orlong`, `mcl`, `locjac`, `caesura`, `oq`,
-`bil`, and a long tail of one-offs and typos). The engine only needs to know what happened to
-the syllable, so the reader models the four marks that change the expected analysis — the
-source tokens `synizesis`, `hiatus`, `dihaeresis` and `bb` map to `SYNIZESIS`, `HIATUS`,
-`DIAERESIS` and `BREVIS_BREVIANS` respectively — and nothing else. Everything else is
-preserved verbatim in `raw_features` and counted by `label-inventory`, and never raises an
-error. The enumeration uses the project's own spellings, so the misspelling in the source
-appears in exactly one place: the mapping.
+`bil`, and a long tail of one-offs and typos). The engine needs to know three things: what
+the syllable weighs, whether it is present, and whether its weight departs from the expected.
+The reader therefore models seven marks and leaves the rest alone:
+
+| source tokens | member | what it records |
+|---|---|---|
+| `synizesis` | `SYNIZESIS` | two vowels in one syllable |
+| `hiatus`, `semihiatus` | `HIATUS` | a vowel left unelided before another |
+| `dihaeresis` | `DIAERESIS` | a short syllable not lengthened at a boundary |
+| `bb` | `BREVIS_BREVIANS` | a long syllable shortened by its iambic environment |
+| `systole` | `SYSTOLE` | a long vowel scanned short |
+| `diastole` | `DIASTOLE` | a short vowel scanned long |
+| `correption`, `icorr` | `CORREPTION` | a vowel shortened before another vowel |
+
+Everything else is preserved verbatim in `raw_features` and counted by `label-inventory`,
+and never raises an error. The enumeration uses the project's own spellings, so the
+misspelling in the source appears in exactly one place: the mapping.
+
+Two boundary cases are left in `raw_features` pending a ruling: `orlong` and `orshort`, which
+say that a syllable's natural quantity is long or short without saying what was done to it.
+They occur 8 and 5 times respectively, and both read like annotations of a licence rather than
+of a weight, so mapping them onto `SYSTOLE` and `DIASTOLE` would be a guess.
 
 `semihiatus` maps to `HIATUS`. All 21 occurrences are a word-final syllable standing before a
 vowel- or h-initial word, marked short and not elided, so the phenomenon is hiatus and the
@@ -248,10 +264,12 @@ Flag any of these that are wrong before implementation:
 5. Segments, speakers and structural markers are kept in the artefact; nothing about drama
    or lyric is flattened away.
 6. Weight, resolution and features keep their raw source forms alongside the parsed ones.
-7. The feature field models only what changes the analysis — synizesis, hiatus, diaeresis and
-   brevis brevians — because the remaining tokens explain why a weight is what it is, which
-   the engine never needs. `semihiatus` is read as hiatus; everything else is preserved
-   verbatim for auditing rather than modelled.
+7. The feature field models seven marks — the four structural ones, plus `SYSTOLE`,
+   `DIASTOLE` and `CORREPTION` for weight that departs from the expected — because those are
+   what the engine must reproduce. The remaining tokens explain the mechanism, which the
+   engine never needs; a non-standard weight and its direction are modelled, its cause is not.
+   `semihiatus` is read as hiatus. `orlong` and `orshort` stay in `raw_features` until their
+   intent is ruled on.
 8. `hypermetric` is a line flag, not a syllable feature, since it always marks the line's
    elided final syllable.
 
