@@ -254,7 +254,9 @@ fallback; input macra as weighted evidence with overrides logged.
 ambiguity rate after positional rules; macron-ablation numbers.
 
 **M3 — meters and decoder.** Meter definitions (mined templates plus hand-curated core);
-label mapping applied; DP decoder with k-best; cost accounting. The comparison of lattice
+label mapping applied; DP decoder with k-best; cost accounting including which syllable-count
+lever each line used, since a parse that reaches for one on every line is satisfying the template
+for the wrong reason. The comparison of lattice
 representations and scorer schemes (§7) happens here, on real lattice output rather than a
 hand-built toy, and its result is part of this milestone's gate.
 *Gate:* hexameter and pentameter accuracy against the §5 targets on both splits, with the

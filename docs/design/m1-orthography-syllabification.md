@@ -298,6 +298,24 @@ onset maximisation puts `l` with the following vowel and only the coda is disput
 What the lattice guarantees is completeness in the sense that matters: gold marks 2,675 synizesis
 and keeps most vowel pairs apart, and both analyses stay reachable without either being assumed.
 
+**The sites that can change the syllable count.** Only four things add or remove a syllable in a
+Latin word, and M1 owns three of them:
+
+| lever | effect | where |
+|---|---|---|
+| a `u` or `i` between vowels read as a vowel | +1 | §5 above, cost 1 alternative |
+| a vowel pair read as hiatus rather than as one nucleus | +1 | this section, cost 1 alternative |
+| a vowel pair read as synizesis or a diphthong | −1 | this section, the cost 0 reading |
+| elision or prodelision of a final syllable | −1 | `phonology`, at M3 |
+
+A cost is a ranking and never a prohibition (invariant 6). The metre is what decides: if a template
+needs another syllable at a position, a cost 1 reading that supplies one is the only way to satisfy
+it, and the decoder takes it. Cost ordering matters only where two readings both parse, and then
+the corpus's majority convention is the better guess. The consequence to keep in view is that these
+four levers are the whole of the analyser's freedom over syllable count, which is why the decoder's
+diagnostics have to report which lever each line used: a parser that satisfies a template by
+reaching for a lever on every line has found a way to be right for the wrong reason.
+
 **Boundaries.** Between two nuclei a single consonant begins the second syllable, and a consonantal
 `u` or `i` counts as a consonant for that purpose, which is how `sil|uae` puts `l` in the coda and
 `u` at the head of the next syllable. A cluster is divided so that the longest suffix that is a
@@ -414,6 +432,11 @@ hiatus); `flāgitia` → `flā|gi|ti|a,` (a vowel run of two); `cōnsequē` → 
 `Ae|gae|` (the empty syllable of a defect, which must not be repaired); `secūtaest` (two words
 printed as one); `†` and `...` (no letters).
 
+The Epodes case is asserted as a requirement rather than as a preference: the candidate list for
+`siluae` must contain a division of three syllables, because Epodes 13.2 has no parse without one.
+The test asserts that the candidate is present, at its cost, and says nothing about which reading
+wins, since that is the decoder's business and not this milestone's.
+
 Golden-file tests for the KB: the three files load; the loader fails on an entry without
 `source`; the report lists provisional entries.
 
@@ -479,7 +502,9 @@ Two points that might otherwise be reopened, settled before the note was submitt
    `sil|u|ae` at Odes 1.23.4 is not generated, which is one word of 1,178,345.
 2. **At a `u` or `i` between vowels the consonantal reading ranks first.** This follows the
    corpus's aggregated behaviour rather than either spelling of it (29,785 against 103 for `u`,
-   4,096 against 2,181 for `i`), and it agrees with the standard onset treatment, which gives
-   `sil|uae` for `siluae`. The vocalic reading stays in the lattice at cost 1, because the corpus
-   attests it and because a decoder that cannot see it cannot choose it.
+   4,096 to 2,181 for `i`), and it agrees with the standard onset treatment, which gives
+   `sil|uae` for `siluae`. The vocalic reading stays in the lattice at cost 1, and it is not a
+   fallback: the metre is what decides, and some lines cannot be parsed without it. Horace's Epodes
+   13.2 is one, where `siluae` must be three syllables for the line to scan at all, so the vocalic
+   reading is the only reading that fits and the cost never comes into it.
 
