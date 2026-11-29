@@ -18,3 +18,6 @@ artefacts/
 data/
 datasets/
 *.jsonl
+
+# Reference books: copyrighted scans kept locally, never committed
+books/
