@@ -79,6 +79,22 @@ divided more often than not, because `ei` is mostly the genitive `-eī` written 
 treated "digraph" as a single class would rank the corpus's own analysis second for
 `deus` and `meī`. The reading cost is therefore set per digraph from these counts.
 
+**`v` and `j` are consonants, `u` and `i` are not decided by their spelling.** Where one of these
+four letters stands between two vowels, gold reads it as a consonant or as a vowel as follows:
+`v` consonantal 29,784 against vocalic 11, `u` vocalic 92 against consonantal 1, `j` consonantal
+3,408 against vocalic 215, `i` vocalic 1,966 against consonantal 688. The corpus therefore spells
+consonantal `u` and `i` as `v` and `j` almost without exception, and a written `u` or `i` standing
+between vowels is genuinely undetermined — it is the one place where the *number* of syllables in
+a word is not fixed by its letters. `silvae` is divided `sil|vae` in all 107 places it occurs,
+while `siluae`, written with `u`, is divided in three syllables, and the corpus's two occurrences
+disagree with each other: `sil|u|ae` in the Odes and `si|lu|ae` in the Epodes. 2,745 words
+(0.23%), over 445 distinct spellings, contain such a site; they are the words on which the lattice
+has to branch over syllable count rather than only over placement.
+In a text that does not distinguish `u` from `v` — medieval spelling, or any unnormalised source —
+the distinction is not available at all, every such site yields both readings, and the choice is
+left to the decoder. The classical profile is the easy case; it is the only one where the
+spelling settles the question.
+
 **Muta cum liquida is dominated by one reading.** A stop followed by a liquid stands at the head
 of a syllable 43,729 times and is split across a boundary 1,520 times. The splits are almost
 entirely `bl` (853) and `br` (438), with `dl` (141) and `dr` (82) behind them, which is the
@@ -109,11 +125,16 @@ Three modules, flat, beside the existing `model`, `corpus`, `evaluate` and `spli
 job, and the existing layout has no package except `corpus`.
 
 ```python
+class LetterRole(StrEnum):
+    """Whether a letter is a consonant, a vowel, or not determined by its spelling."""
+    CONSONANT = "consonant"; VOWEL = "vowel"; UNDETERMINED = "undetermined"
+
 @dataclass(frozen=True, slots=True)
 class Letter:
     """One letter of a word, with where it came from."""
     char: str          # folded: lowercased, v->u, j->i, macra removed
     long: bool         # the source vowel carried a macron
+    role: LetterRole   # from the source character, before folding: v and j are consonants
     start: int         # offset into Word.text
     end: int
 
@@ -216,8 +237,9 @@ These hold for every input, and the test plan asserts each of them over the whol
 than over examples.
 
 1. **Reversibility.** `Word.text` is recoverable from a `NormalisedWord`: the letters carry their
-   offsets, the macra are recorded per letter, and everything else appears in `dropped` with its
-   offset. No character is lost without being named.
+   offsets, the macra are recorded per letter, the consonantal or vocalic role is recorded per
+   letter, and everything else appears in `dropped` with its offset. No character is lost without
+   being named, and folding `v` to `u` does not lose the fact that the source wrote `v`.
 2. **Tiling.** For any division, `spans` covers every letter exactly once, in order, and the
    concatenation of the syllable texts equals the concatenation of the letters.
 3. **One nucleus per syllable.** Every syllable contains exactly one nucleus under the profile's
@@ -236,23 +258,32 @@ than over examples.
 
 ## 5. Algorithm
 
-**Normalisation.** Fold case; fold `v` to `u` and `j` to `i`; strip any punctuation, quotation
-marks, editorial brackets and dagger into `dropped`; record a macron as `Letter.long` and remove
-it from the letter. Two things are deliberately not folded: digraphs (`ae` stays two letters, and
-becomes one nucleus by rule rather than by rewriting, so that a hiatus reading remains available)
-and geminates (`ss` stays two letters, because a doubled consonant bears on the weight of the
-syllable before it, which is M2's business). Greek script is not transliterated.
+**Normalisation.** Fold case; fold `v` to `u` and `j` to `i`, keeping the source character's role
+in `Letter.role` so that the fold does not erase which of the two the text wrote; strip any
+punctuation, quotation marks, editorial brackets and dagger into `dropped`; record a macron as
+`Letter.long` and remove it from the letter. Two things are deliberately not folded: digraphs
+(`ae` stays two letters, and becomes one nucleus by rule rather than by rewriting, so that a
+hiatus reading remains available) and geminates (`ss` stays two letters, because a doubled
+consonant bears on the weight of the syllable before it, which is M2's business). Greek script is
+not transliterated.
 
-**Nuclei.** Each maximal vowel run is partitioned into nuclei from left to right, and at every
-site both readings are offered. The profile's reading costs 0, and the profile is not uniform:
-`ae`, `au` and `oe` default to one nucleus while `eu` and `ei` default to two, each figure taken
-from the counts in §2. The other reading costs 1: a digraph may stand as two nuclei, which is
-hiatus or synizesis written one way, and a non-digraph pair may stand as one nucleus, which is
-synizesis. A macron on either element raises the cost of the digraph reading, since a long vowel
-does not begin a diphthong in Latin; this is what separates `āera` from `aestās`. This keeps the
-lattice complete without assuming either analysis: gold marks 2,675 synizesis and keeps most
-vowel pairs apart, and both facts have to be reachable. `qu` and `gu` are a single consonant
-whose `u` is not a nucleus, which is why no gold boundary falls inside them.
+**Nuclei.** Each maximal run of vowel and undetermined letters is partitioned into nuclei from
+left to right, and at every site both readings are offered. A letter whose role is `CONSONANT` is
+never a nucleus, which is what divides `sil|vae` and what makes `qu` and `gu` a single consonant
+with no boundary possible inside them — no gold boundary falls inside either, in 1,178,345 words.
+The profile's reading costs 0, and the profile is not uniform: `ae`, `au` and `oe` default to one
+nucleus while `eu` and `ei` default to two, each figure taken from the counts in §2. The other
+reading costs 1: a digraph may stand as two nuclei, which is hiatus or synizesis written one way,
+and a non-digraph pair may stand as one nucleus, which is synizesis. A macron on either element
+raises the cost of the digraph reading, since a long vowel does not begin a diphthong in Latin;
+this is what separates `āera` from `aestās`. A letter whose role is `UNDETERMINED` and which
+stands between vowels gives both readings, vocalic first, that being the corpus's own preference
+1,966 to 688 for `i` and 92 to 1 for `u`, so `siluae` yields `si|lu|ae` before `sil|vae`, the
+single consonant going with the following vowel. Gold divides `siluae` as `sil|u|ae` in one of its
+two occurrences and `si|lu|ae` in the other, so one of the two must fail top-1: that is gold noise
+at the level of a single word, and it is measured rather than explained away. What the lattice
+guarantees is completeness: gold marks 2,675 synizesis and keeps most vowel pairs apart, and both
+analyses stay reachable without either being assumed.
 
 **Boundaries.** Between two nuclei a single consonant begins the second syllable. A cluster is
 divided so that the longest suffix that is a legal onset begins the second syllable, and the
@@ -344,8 +375,8 @@ caller and never a silent guess.
 
 Unit tests, one per rule, with the corpus count that justifies each rule in the docstring:
 
-- normalisation: case folding, `v`/`j` folding, macra extraction, punctuation and bracket
-  dropping, offsets into the original text, the reversibility invariant;
+- normalisation: case folding, `v`/`j` folding with the source role retained, macra extraction,
+  punctuation and bracket dropping, offsets into the original text, the reversibility invariant;
 - nuclei: digraphs, non-digraph pairs, a macron on the first element, `qu` and `gu`, synizesis
   as the alternative reading;
 - boundaries: single consonant, legal onset maximality, stop plus liquid both ways, and the
@@ -356,8 +387,10 @@ Unit tests, one per rule, with the corpus count that justifies each rule in the 
 Targeted fixtures, taken from the corpus rather than invented, each with the division gold gives it
 and the reason it is hard: `Aenēās` → `Ae|nē|ās,` (digraph at the start of a word, macron on the
 second element, capital); `caelum` → `cae|lum,` (digraph before a closed syllable); `praesidium` →
-`prae|si|di|um` (digraph, then hiatus); `siluae` → `sil|u|ae` (a vowel `u` before a diphthong);
-`pinguis` → `pin|guis` (`gu` indivisible); `silva` → `sil|va` (consonantal `v` printed as `v`);
+`prae|si|di|um` (digraph, then hiatus); `silvae` → `sil|vae` against `siluae` → `sil|u|ae` (the
+same word printed with `v` and with `u`, two syllables against three, and both correct for their
+text: the pair is the test that folding does not lose the distinction); `cuius` → `cu|ius` against
+`cujus` → `cu|jus` (the same for `i` and `j`); `pinguis` → `pin|guis` (`gu` indivisible);
 `Amphitryōniadēs` → `Am|phi|try|ō|ni|a|dēs,` (seven syllables, `ph` and `tr` onsets, `y`, and a
 hiatus); `flāgitia` → `flā|gi|ti|a,` (a vowel run of two); `cōnsequē` → `cōn|se|qu|` and `Aegaeō` →
 `Ae|gae|` (the empty syllable of a defect, which must not be repaired); `secūtaest` (two words
