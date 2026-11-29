@@ -7,10 +7,14 @@ anything yet.
 
 from __future__ import annotations
 
+from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
 from autoscanner.model import Line, LineFlag, Weight
+from autoscanner.orthography import OrthographyProfile, normalise
+from autoscanner.syllabify import SyllableRules, divisions, syllables
 
 #: Every evaluation run reports these, and only these, per split, per meter, per author.
 #:
@@ -95,3 +99,171 @@ class Report:
             A mapping with the metric values and the oracle stages measured so far.
         """
         return {'metrics': dict(self.metrics), 'oracle': dict(self.oracle)}
+
+
+#: Substitutions the medieval transform applies, in order. Each one removes information a
+#: text may no longer carry, which is why the result is a test input and never a reading of
+#: the corpus: `ae` and `e` are not recoverable from `e`.
+MEDIEVAL_STEPS: tuple[tuple[str, str], ...] = (
+    ('qu', 'cu'),
+    ('ae', 'e'),
+    ('oe', 'e'),
+    ('ti', 'ci'),
+    ('v', 'u'),
+    ('j', 'i'),
+    ('h', ''),
+)
+
+
+def medievalise(text: str) -> str:
+    """Rewrite a word the way a medieval scribe might have written it.
+
+    The transform is deterministic and applied identically to a word and to its syllables,
+    so that a scansion recorded against the classical spelling can be carried over to the
+    rewritten text. It is a test input, not a reading: it exists so that coverage can be
+    measured on text that does not distinguish what the corpus distinguishes.
+
+    Args:
+        text: A word or syllable as the corpus prints it.
+
+    Returns:
+        The same text in a medieval spelling.
+    """
+    out = text.lower()
+    for source, target in MEDIEVAL_STEPS:
+        out = out.replace(source, target)
+    for letter in 'bcdfglmnprst':
+        out = out.replace(letter + letter, letter)
+    return out
+
+
+@dataclass(frozen=True, slots=True)
+class CoverageReport:
+    """How much of the gold division the syllabifier's candidates account for."""
+
+    words: int
+    covered: int
+    count_present: int
+    top1: int
+    lattice_sizes: tuple[tuple[int, int], ...]
+    skipped: tuple[tuple[str, int], ...]
+    examples: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...]
+
+    @property
+    def coverage(self) -> float:
+        """Return the share of words whose gold division is among the candidates.
+
+        Returns:
+            The coverage, between 0 and 1.
+        """
+        return self.covered / self.words if self.words else 0.0
+
+    @property
+    def count_rate(self) -> float:
+        """Return the share of words whose gold syllable count is among the candidates.
+
+        Returns:
+            The count agreement, between 0 and 1. This is the figure that matters for the
+            metre, since a division that moves a boundary but keeps the count still scans.
+        """
+        return self.count_present / self.words if self.words else 0.0
+
+    @property
+    def top1_rate(self) -> float:
+        """Return the share of words whose cheapest candidate is the gold division.
+
+        Returns:
+            The top-1 agreement, between 0 and 1.
+        """
+        return self.top1 / self.words if self.words else 0.0
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return the report as a JSON-ready mapping.
+
+        Returns:
+            A mapping with the counts, the rates and the strata.
+        """
+        return {
+            'words': self.words,
+            'covered': self.covered,
+            'count_present': self.count_present,
+            'top1': self.top1,
+            'coverage': self.coverage,
+            'count_rate': self.count_rate,
+            'top1_rate': self.top1_rate,
+            'lattice_sizes': dict(self.lattice_sizes),
+            'skipped': dict(self.skipped),
+        }
+
+def measure_coverage(
+    lines: Iterable[Line],
+    profile: OrthographyProfile,
+    rules: SyllableRules,
+    medieval: bool = False,
+    examples: int = 10,
+) -> CoverageReport:
+    """Measure how much of the gold division the candidate lattice accounts for.
+
+    A word is covered when the division gold gives it appears among the candidates, compared
+    on letters rather than offsets so that punctuation and the ``u``/``v`` distinction do not
+    enter. The syllable count is counted separately, because a candidate that moves a
+    boundary without changing the count still scans.
+
+    Words that cannot be measured are reported as their own strata rather than dropped: a
+    word with no letters, one with no nucleus, a lattice that hit its bound, and a word whose
+    syllables do not spell it.
+
+    Args:
+        lines: The verses to measure, already sampled by the caller.
+        profile: The orthography to read the text in.
+        rules: The syllable rules in force.
+        medieval: Whether to rewrite the text into a medieval spelling first.
+        examples: How many missed words to keep as illustrations.
+
+    Returns:
+        The report.
+    """
+    counts: Counter[str] = Counter()
+    sizes: Counter[int] = Counter()
+    misses: list[tuple[str, tuple[str, ...], tuple[str, ...]]] = []
+    words = covered = count_present = top1 = 0
+    for line in lines:
+        if not in_headline_sample(line):
+            counts['line_excluded'] += 1
+            continue
+        for word in line.words:
+            surface = medievalise(word.text) if medieval else word.text
+            parts = [medievalise(part.text) for part in word.syllables] if medieval else [
+                part.text for part in word.syllables
+            ]
+            lattice = divisions(normalise(surface, profile), profile, rules)
+            if lattice.notes:
+                counts[lattice.notes[0]] += 1
+                continue
+            gold = tuple(normalise(part, profile).folded for part in parts)
+            if any(not part for part in gold):
+                counts['empty_syllable'] += 1
+                continue
+            if ''.join(gold) != lattice.word.folded:
+                counts['rewrite_merges_boundary' if medieval else 'letters_differ'] += 1
+                continue
+            words += 1
+            candidates = [syllables(lattice.word, division) for division in lattice.divisions]
+            sizes[len(lattice.divisions)] += 1
+            if len(gold) in {len(candidate) for candidate in candidates}:
+                count_present += 1
+            if gold in candidates:
+                covered += 1
+            elif len(misses) < examples:
+                misses.append((surface, gold, candidates[0]))
+            if candidates[0] == gold:
+                top1 += 1
+    return CoverageReport(
+        words=words,
+        covered=covered,
+        count_present=count_present,
+        top1=top1,
+        lattice_sizes=tuple(sorted(sizes.items())),
+        skipped=tuple(sorted(counts.items())),
+        examples=tuple(misses),
+    )

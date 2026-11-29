@@ -473,6 +473,25 @@ The milestone gate from [`docs/plan.md`](../plan.md) §6, made measurable:
 The gate is signed off on numbers produced by the command in §9, entered into this note with the
 date and the artefact digest. A gate number quoted without those two is not a gate number.
 
+**Measured 2026-11-29** against the artefact whose `gold.jsonl` digests to `5b443da823ef4bb7`,
+with the classical profile and the rules as committed:
+
+| run | words | coverage | count | top-1 |
+|---|---|---|---|---|
+| classical | 1,177,559 | **99.9447%** | 99.9767% | 87.2952% |
+| medievalised | 1,087,773 | **99.9457%** | 99.9910% | 81.0756% |
+
+The gate is met on both runs. Two qualifications belong with those numbers. The medieval run
+excludes 89,473 words (7.6%) whose gold boundary falls inside a unit the rewrite merges — `a|est`
+becomes `e` plus `est` — which is information the medieval spelling genuinely no longer carries
+and is reported as `rewrite_merges_boundary` rather than counted either way. And top-1 is lower
+than the coverage figure by design: every medial `u` and `i` starts as a glide, because the printed
+character is never read (§12), so the corpus's vocalic readings cost 1 until the metre forces them.
+
+Strata, from the same runs: 139 words with no letters, 20 with no nucleus, 60 lattices at the bound,
+2 with an empty syllable, 116 lines excluded from the sample, and 13 words whose letters do not
+spell them. None is silently dropped.
+
 ## 11. Rulings taken
 
 1. **Coverage compared by letters rather than offsets** (§6). Taken as recommended, and the
