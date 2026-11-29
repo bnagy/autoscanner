@@ -152,6 +152,12 @@ is not automatically an error. Defining equivalence precisely is a ruling for yo
 implementation needs it stated in terms of positions, resolution placement, iambic
 shortening and anceps. Strict and equivalence-aware numbers are always reported together.
 
+**Baselines.** Three, on the same splits and metrics. Trivial: all-long and all-short.
+Rule-based: Anceps run locally on the meters it supports (hexameter, pentameter, elegiacs,
+trimeter). Learned: the published per-meter F1 figures of Nolden (2021–22) as the literature
+comparator, with a small CRF of our own only if an empirical neural comparison is wanted.
+Details and numbers in [`docs/reference/prior-work.md`](../reference/prior-work.md).
+
 **Error budget.** Oracle substitution: re-run evaluation with gold syllabification, then
 gold quantity, then gold elision injected in turn, and report the accuracy gain at each
 step. This says where errors actually come from, and it is built before tuning begins.

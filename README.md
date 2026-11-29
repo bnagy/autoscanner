@@ -16,6 +16,7 @@ are in [`docs/plan.md`](docs/plan.md); the working list of open decisions is in
 
 - [`docs/plan.md`](docs/plan.md) — scope, architecture, evaluation, milestones
 - [`docs/reference/meter-labels.md`](docs/reference/meter-labels.md) — corpus meter labels
+- [`docs/reference/prior-work.md`](docs/reference/prior-work.md) — Anceps, Nolden (LSTM/CRF), what we take
 - [`questions.md`](questions.md) — decision log
 - [`docs/decisions/`](docs/decisions) — ADRs, one per settled choice
 
