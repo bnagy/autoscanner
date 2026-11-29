@@ -298,18 +298,19 @@ onset maximisation puts `l` with the following vowel and only the coda is disput
 What the lattice guarantees is completeness in the sense that matters: gold marks 2,675 synizesis
 and keeps most vowel pairs apart, and both analyses stay reachable without either being assumed.
 
-**Boundaries.** Between two nuclei a single consonant begins the second syllable. A cluster is
-divided so that the longest suffix that is a legal onset begins the second syllable, and the
-remainder closes the first. Where a stop plus liquid could go either way, both divisions are
-emitted, the single-onset reading first, because that is the corpus's own preference 43,729 to
-1,520.
+**Boundaries.** Between two nuclei a single consonant begins the second syllable, and a consonantal
+`u` or `i` counts as a consonant for that purpose, which is how `sil|uae` puts `l` in the coda and
+`u` at the head of the next syllable. A cluster is divided so that the longest suffix that is a
+legal onset begins the second syllable, and the remainder closes the first. Where a stop plus liquid
+could go either way, both divisions are emitted, the single-onset reading first, because that is the
+corpus's own preference 43,729 to 1,520.
 
 **Ranking.** Cost is the number of departures from the corpus's preferred reading, so the corpus
 convention costs 0, the alternative costs 1, and a division needing two alternatives costs 2. Cost
 is additive and comparable across words, which is the property M3's decoder needs.
 
 **Complexity.** Nucleus partitioning and boundary placement are both linear in the length of the
-word, and the lattice is the product of the choices at each site. The bound in invariant 6 caps
+word, and the lattice is the product of the choices at each site. The bound in invariant 7 caps
 that product; the measured distribution of lattice size is part of the gate report.
 **Detection report.** Before anything is analysed, `autoscanner orthography-report` describes what
 a text is written in: how often `v` and `j` appear against `u` and `i`, whether digraphs are
