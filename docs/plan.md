@@ -118,10 +118,9 @@ foot and word-boundary annotation). For now the hypotactic JSON is the only corp
 lexicon, mined meter templates, label inventory, evaluation splits. A committed manifest
 records artefact name, schema version, source hash, generator commit and counts.
 
-**Licensing of the inputs.** The hypotactic JSON carries CC-BY-SA-4.0 in every author file,
-credited to David Chamberlain (hypotactic.com, June 2025); he has confirmed in correspondence
-that the work is independent and that the licence means what it says, so artefacts mined from
-it may be published under CC-BY-SA-4.0. The pedecerto XML export declares
+**Licensing of the inputs.** The hypotactic JSON declares CC-BY-SA-4.0 in every author file,
+credited to David Chamberlain (hypotactic.com, June 2025); artefacts derived from that corpus
+are therefore published under CC-BY-SA-4.0. The pedecerto XML export declares
 `<rights><licence>https://creativecommons.org/licenses/by-nc-nd/4.0/legalcode</licence></rights>`
 in each file's `<head>`: non-commercial, **no derivatives**, so nothing mined from those
 scansions can be published. It lives in `datasets/`, gitignored, for training and evaluation
@@ -140,8 +139,8 @@ naming: `hexameter` (219) vs `Hexameter` (5), `elegy` (1663) vs `Elegy` (2), `sc
 vs `Scazon` (3), `Iambic Trimeter` alongside `senarii`, plus misspellings (`glycpher`,
 `sapadon`) and opaque codes (`asc1`–`asc5`, `iamtetcata`, `2nd_pythiambic`). M0 produces an
 inventory with counts and applies only mechanical normalisation (case folding, obvious
-spelling equivalences). Mapping a label to a meter definition is deferred to M3, where it
-is a ruling for you; unresolvable labels are listed, never guessed.
+spelling equivalences). Mapping a label to a meter definition is deferred to M3 and requires
+a ruling by the project lead; unresolvable labels are listed, never guessed.
 
 **Quarantine.** `partial` (74), `incertum`, `wrong` (89), `fixme` (87) lines are loaded and
 flagged, excluded from headline metrics, and reported as a separate stratum.
@@ -151,9 +150,9 @@ flagged, excluded from headline metrics, and reported as a separate stratum.
 **Splits.** Two, both pre-registered before tuning:
 
 - *interpolation*: a fixed seeded 10% of lines from each author;
-- *transfer*: whole authors held out, chosen for period and genre spread. Membership is
-  your ruling; the candidates are the didactic hexameter poets (Manilius, Grattius,
-  Columella, Germanicus) and one comic author.
+- *transfer*: whole authors held out, chosen for period and genre spread. Membership is a
+  ruling by the project lead; candidate sets are the didactic hexameter poets (Manilius,
+  Grattius, Columella, Germanicus) and one comic author.
 
 **Metrics**, reported per meter, per author and per stratum:
 
@@ -165,8 +164,8 @@ flagged, excluded from headline metrics, and reported as a separate stratum.
 - mean cost margin between the chosen parse and the second-best.
 
 **Equivalence.** Where a line admits more than one legal scansion, disagreement with gold
-is not automatically an error. Defining equivalence precisely is a ruling for you; the
-implementation needs it stated in terms of positions, resolution placement, iambic
+is not automatically an error. The definition of equivalence requires a ruling by the project
+lead; the implementation needs it stated in terms of positions, resolution placement, iambic
 shortening and anceps. Strict and equivalence-aware numbers are always reported together.
 
 **Baselines.** Three, on the same splits and metrics. Trivial: all-long and all-short.
@@ -210,8 +209,8 @@ hendecasyllable, iambic senarius with segments and resolution, elegiac couplet);
 lint and types green. No scanning code yet.
 
 **Mσ — spike.** Comparative experiment between lattice representations and scorer schemes
-(see §7). *Gate:* a written report with measurements and a recommendation, which you rule
-on.
+(see §7). *Gate:* a written report with measurements and a recommendation, ruled on by the
+project lead.
 
 **M1 — orthography and syllabification.** Variant grammar as KB data; orthography
 detection report; syllabifier producing candidate divisions; word-level spans.
@@ -243,15 +242,15 @@ lyric strophes, then the comic meters with resolution, iambic shortening, hiatus
 **M6 — medieval readiness.** Synthetic medievalisation harness in the evaluation suite;
 profiles as KB data; validation mode.
 *Gate:* robustness numbers under medievalisation and macron ablation, and a validation
-report on a real medieval text, reviewed by you.
+report on a real medieval text, reviewed by the project lead.
 
 **M7 — release.** Stable API and JSON schema, CLI documentation, package metadata, v0.1.0,
 optional data release with provenance and licence.
 
 ## 7. Spike: lattice representation and scorer (decides B1 and B3)
 
-You asked for evidence before choosing. The spike is a bounded experiment, timeboxed and
-scoped so that it cannot expand into two half-built scanners.
+The spike is a bounded experiment, timeboxed and scoped so that it cannot expand into two
+half-built scanners.
 
 **Question.** Does a general weighted FSA over characters (B1b) beat per-word analyses
 composed by a boundary automaton (B1a) on accuracy, speed and maintainability — and does
@@ -301,8 +300,8 @@ interpretability; if neither is clearly better, adopt (a) for explainability and
 |---|---|
 | Syllabification, especially Greek loans and synizesis, is the dominant error source | Measure it first (M1), before any quantity modelling; lattice coverage as the gate |
 | Gold annotations contain errors and inconsistencies | Quarantine strata, gold-noise estimate, hand audit, error budget to separate our errors from theirs |
-| Corpus meter labels are inconsistent | M0 inventory; explicit mapping ruled by you; unmappable labels listed, never guessed |
-| Comic meters admit multiple legal scansions, so strict accuracy is not the right target | Equivalence definition (your ruling) plus the strict number always reported |
+| Corpus meter labels are inconsistent | M0 inventory; explicit mapping ruled by the project lead; unmappable labels listed, never guessed |
+| Comic meters admit multiple legal scansions, so strict accuracy is not the right target | Equivalence definition (a project-lead ruling) plus the strict number always reported |
 | No medieval gold yet | Synthetic medievalisation, macron ablation and validation mode for real texts |
 | Licensing of input data | Hypotactic JSON is CC-BY-SA-4.0, so derived artefacts must be SA; pedecerto XML declares CC-BY-NC-ND-4.0 in its `<rights>` element, so nothing mined from those scansions can be published; no scraping without the board's agreement; nothing derived is committed until agreed in writing |
 
@@ -331,7 +330,7 @@ Rulings taken from `questions.md`, with status. Full answers remain in that file
 | C1 | TOML for hand-authored KB; JSON for generated artefacts | settled |
 | C2 | KB loader fails on missing citation or weight | settled |
 | C3 | Profiles compose by ordered override | settled |
-| C4 | Variant rates as KB data, cited where possible, your judgement where not, marked provisional | settled |
+| C4 | Variant rates as KB data, cited where possible, project-lead judgement where not, marked provisional | settled |
 | C5 | No stress model in v1 | settled |
 | C6 | Quantitative only; meter detection reports fit among quantitative meters | settled (revised) |
 | D1 | Both splits (seeded interpolation and author-held-out transfer) | settled; membership pending |
@@ -356,8 +355,7 @@ Rulings taken from `questions.md`, with status. Full answers remain in that file
 ## 10. Pending before code
 
 1. Sign-off on this plan.
-2. Sign-off on §7 (spike scope and decision rule) — this is the evidence you asked for on
-   B1 and B3.
+2. Sign-off on §7 (spike scope and decision rule) — the evidence required for B1 and B3.
 3. Repository creation: `gh repo create bnagy/autoscanner --public --source=. --remote=origin --push`,
    and the local directory renamed from `/Users/ben/code/autoscan` to `autoscanner`.
 4. Then `docs/design/m0-data-foundation.md`: interfaces, invariants, schema, test plan.

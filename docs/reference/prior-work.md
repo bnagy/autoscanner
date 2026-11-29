@@ -1,9 +1,9 @@
 # Prior work
 
-Two external tools were examined on request. Both are relevant: one is the closest
-architecture to ours, the other is the only published learned baseline with per-meter
-numbers. Neither repository carries a licence (GitHub reports `license: null` for both), so
-nothing may be copied from them — ideas, protocols and citations only.
+Two external tools are reviewed here. Both are relevant: one is the closest architecture to
+ours, the other is the only published learned baseline with per-meter numbers. Neither
+repository carries a licence (GitHub reports `license: null` for both), so nothing may be
+copied from them — ideas, protocols and citations only.
 
 ## Anceps — github.com/Dargones/anceps
 
@@ -154,20 +154,18 @@ rights statement in the header, which the 2022 copies bundled in `mqdq-parser` l
 </rights>
 ```
 
-So the files are **CC-BY-NC-ND-4.0**. The `mqdq-parser` README was right. An earlier version
-of this note reversed that on the strength of the site footer ("all rights reserved"), which
-is the website's general notice, not the data licence; the file header is what governs, and I
-had it right the first time by accident rather than by evidence.
+So the files are **CC-BY-NC-ND-4.0**, which is what `mqdq-parser`'s README states. The site
+footer's "all rights reserved" text is the website's general notice, not the data licence; the
+file header governs.
 
 Consequences. Non-commercial, and **no derivatives**: a quantity lexicon or meter templates
-mined from pedecerto scansions are adapted material and cannot be published under our CC-BY
-or anything else. ND also sharpens the layering question — if the hypotactic corpus's scansion
-markup derives from pedecerto's scansions, hypotactic's own CC-BY-SA-4.0 does not settle the
-position. That is a question for David Chamberlain and, if it matters for publication, for the
-pedecerto board.
+mined from pedecerto scansions are adapted material and cannot be published under CC-BY or
+anything else. The pedecerto material is therefore local-only and is not used for any
+published derived artefact.
 
 The website additionally forbids automatic capture without the board's agreement, so Anceps's
-`src/mqdq/scraping.py` must not be pointed at MqDq.
+`src/mqdq/scraping.py` must not be pointed at MqDq. The official bulk archive
+(`/allpedecertoscans.zip`) is the sanctioned route.
 
 The hypotactic JSON, our canonical corpus, carries its own licence in every author file:
 CC-BY-SA-4.0, credited to David Chamberlain (hypotactic.com, June 2025). Share-alike means

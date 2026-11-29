@@ -44,9 +44,7 @@ The 2026 JSON export at
 `/Users/ben/code/syntax-danger-paper/hypotactic_data_6_17_2025/`: 27 author files, 183,160
 lines (140,526 classical, 42,634 drama). Each file declares
 `"licence": "https://creativecommons.org/licenses/by-sa/4.0/"` with scansion credit to
-David Chamberlain. He has confirmed in correspondence that the work is independent and that
-the licence means what it says, so artefacts mined from this corpus may be published under
-CC-BY-SA-4.0.
+David Chamberlain, so artefacts derived from it are published under CC-BY-SA-4.0.
 
 ## Rules
 
