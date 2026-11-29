@@ -5,6 +5,11 @@ which side matters less than how many syllables there are: the metre counts syll
 only the last two or three codas bear on rhyme. The lattice therefore offers every division
 the rules allow, ranked by cost, and lets the decoder choose.
 
+The rules are Allen, Vox Latina, 2nd edn (2004), ch. 6, pp. 89-90: a single consonant between
+vowels goes with the following syllable, of a group of consonants at least the first closes the
+preceding syllable, and a plosive plus a liquid may go either way. Allen's own caveat, that these
+rules fix quantity rather than the exact boundary, is why the boundary is ranked and not decided.
+
 Nothing here reads the character a letter was printed as. The input is a normalised word,
 which has already folded ``v`` to ``u`` and ``j`` to ``i``, so a text that does not
 distinguish the pairs divides the same way as one that does.
@@ -267,12 +272,13 @@ def _groupings(
 def _boundary_options(span: str, rules: SyllableRules) -> list[tuple[int, int, str]]:
     """Return the ways of sharing a run of consonants between two syllables.
 
-    Where gold has seen the cluster, its own convention decides, and costs 0: a cluster
-    splits so that the last consonant opens the next syllable, unless the whole cluster is a
-    legal onset, as a mute before a liquid is. Where gold has not seen it, the longest
-    attested onset opens the next syllable. Either way the other reading of a mute plus
-    liquid is offered at cost 1, because the corpus does split those at prefix boundaries:
-    1,520 times against 43,729.
+    Allen's first rule (*Vox Latina*, 2nd edn, 2004, p. 89) is that at least the first
+    consonant of a group closes the preceding syllable; how many more is not fixed, so where
+    the corpus has seen the cluster its own convention decides and costs 0, and the runner-up
+    reading follows at cost 1. A cluster the corpus has never shown falls back to the longest
+    attested onset. A plosive plus liquid is the case Allen treats as free either way (pp.
+    89-90), which is why both readings are present and why the corpus's preference, 43,729 to
+    1,520, ranks the whole group first.
 
     Args:
         span: The consonants between two nuclei, possibly empty.

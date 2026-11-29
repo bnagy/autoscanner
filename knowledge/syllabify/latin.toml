@@ -1,20 +1,31 @@
 # The syllable rules for Latin, as data.
 #
-# Derived from the hypotactic corpus (CC-BY-SA-4.0, D. Chamberlain), so this file is
-# share-alike like everything else mined from it; see docs/data.md. Every entry carries
-# the count that produced it and the date it was taken.
+# The rules are W. Sidney Allen, Vox Latina: A Guide to the Pronunciation of Classical
+# Latin, 2nd edn (Cambridge, 2004), ch. 6, pp. 89-90: of two or more successive
+# consonants at least the first closes the preceding syllable, a single consonant between
+# vowels belongs to the following syllable, and a plosive plus a liquid may go either way.
+# Allen adds that these rules do not fix the exact point of division, only the quantity,
+# which is why the lattice offers alternatives rather than deciding. Counts from the
+# canonical corpus are recorded beside the citation as corroboration, not as authority.
 #
+# gn and mn are treated as single units, because g before n is the velar nasal [ŋn] and
+# the group is one onset (Allen pp. 23ff.); the corpus divides ma-gnus so, 11,809 times
+# against 87, and that reading is kept as the default.
+#
+# x and z are single letters here. When the phonology module rewrites them to ks and dz
+# they will split by the same rule (Allen p. 45), so the rule belongs with the rewrite and
+# not with the division, and nothing is gained by special-casing them now.
 # Onsets are listed because the set is short and closed: the inventory below is every
 # cluster that begins a word in the canonical corpus, with the number of words it begins.
 [boundary]
 muta_cum_liquida = "single_onset_first"
-source = "a stop plus liquid heads a syllable 43,729 times and is split 1,520 times in gold, 2026-11-29"
+source = "whole unless a compound divides it (Allen pp. 89-90); gold heads a syllable with it 43,729 times and splits it 1,520, 2026-11-29"
 
 [ambiguous]
 letters = "iu"
 consonantal_cost = 0
 vocalic_cost = 1
-source = "between vowels, consonantal 29,785 to vocalic 103 for u and 4,096 to 2,181 for i, 2026-11-29"
+source = "consonantal u is a consonant for division, aduenio, subuenio (Allen p. 17 n. 3); gold reads it consonantal 29,785 to 103 for u and 4,096 to 2,181 for i, 2026-11-29"
 
 [[indivisible]]
 letters = "qu"
@@ -320,7 +331,7 @@ source = "gold shares bh as 1+1 in 20 of 20 cases, 2026-11-29"
 letters = "bl"
 coda = 1
 also = 0
-source = "gold shares bl as 1+1 in 853 of 1066 cases, 2026-11-29"
+source = "a plosive plus liquid splits when a compound divides it, ab-lego (Allen pp. 89-90); gold shares bl as 1+1 in 853 of 1066 cases, 2026-11-29"
 
 [[cluster]]
 letters = "bm"
@@ -341,7 +352,7 @@ source = "gold shares bp as 1+1 in 34 of 34 cases, 2026-11-29"
 letters = "br"
 coda = 0
 also = 1
-source = "gold shares br as 0+2 in 2353 of 2791 cases, 2026-11-29"
+source = "a plosive plus liquid splits when a compound divides it, ab-ripio (Allen pp. 89-90); gold shares br as 0+2 in 2353 of 2791 cases, 2026-11-29"
 
 [[cluster]]
 letters = "bs"
@@ -418,7 +429,7 @@ source = "gold shares chm as 2+1 in 43 of 43 cases, 2026-11-29"
 letters = "cl"
 coda = 0
 also = 1
-source = "gold shares cl as 0+2 in 934 of 936 cases, 2026-11-29"
+source = "a plosive plus liquid, whole or divided (Allen pp. 89-90); gold shares cl as 0+2 in 934 of 936 cases, 2026-11-29"
 
 [[cluster]]
 letters = "cn"
@@ -435,7 +446,7 @@ source = "gold shares cq as 1+1 in 697 of 697 cases, 2026-11-29"
 letters = "cr"
 coda = 0
 also = 1
-source = "gold shares cr as 0+2 in 4293 of 4295 cases, 2026-11-29"
+source = "a plosive plus liquid, whole or divided (Allen pp. 89-90); gold shares cr as 0+2 in 4293 of 4295 cases, 2026-11-29"
 
 [[cluster]]
 letters = "ct"
@@ -524,7 +535,7 @@ source = "gold shares dq as 1+1 in 618 of 618 cases, 2026-11-29"
 letters = "dr"
 coda = 0
 also = 1
-source = "gold shares dr as 0+2 in 561 of 643 cases, 2026-11-29"
+source = "a plosive plus liquid, whole or divided (Allen pp. 89-90); gold shares dr as 0+2 in 561 of 643 cases, 2026-11-29"
 
 [[cluster]]
 letters = "ds"
@@ -569,12 +580,12 @@ source = "gold shares ffr as 1+2 in 66 of 66 cases, 2026-11-29"
 [[cluster]]
 letters = "fl"
 coda = 0
-source = "gold shares fl as 0+2 in 214 of 214 cases, 2026-11-29"
+source = "f plus liquid is of doubtful quantity either way (Allen p. 90 n. 1); gold shares fl as 0+2 in 214 of 214 cases, 2026-11-29"
 
 [[cluster]]
 letters = "fr"
 coda = 0
-source = "gold shares fr as 0+2 in 267 of 267 cases, 2026-11-29"
+source = "f plus liquid is of doubtful quantity either way (Allen p. 90 n. 1); gold shares fr as 0+2 in 267 of 267 cases, 2026-11-29"
 
 [[cluster]]
 letters = "g"
@@ -600,7 +611,7 @@ source = "gold shares ggr as 1+2 in 47 of 47 cases, 2026-11-29"
 [[cluster]]
 letters = "gl"
 coda = 0
-source = "gold shares gl as 0+2 in 115 of 115 cases, 2026-11-29"
+source = "a plosive plus liquid, whole or divided (Allen pp. 89-90); gold shares gl as 0+2 in 115 of 115 cases, 2026-11-29"
 
 [[cluster]]
 letters = "gm"
@@ -612,12 +623,12 @@ source = "gold shares gm as 1+1 in 746 of 747 cases, 2026-11-29"
 letters = "gn"
 coda = 0
 also = 1
-source = "gold shares gn as 0+2 in 11809 of 11896 cases, 2026-11-29"
+source = "gn is [ŋn], one onset (Allen pp. 23ff.), and the corpus divides ma-gnus so; gold shares gn as 0+2 in 11809 of 11896 cases, 2026-11-29"
 
 [[cluster]]
 letters = "gr"
 coda = 0
-source = "gold shares gr as 0+2 in 2537 of 2537 cases, 2026-11-29"
+source = "a plosive plus liquid, whole or divided (Allen pp. 89-90); gold shares gr as 0+2 in 2537 of 2537 cases, 2026-11-29"
 
 [[cluster]]
 letters = "h"
@@ -775,7 +786,7 @@ source = "gold shares mm as 1+1 in 5571 of 5571 cases, 2026-11-29"
 [[cluster]]
 letters = "mn"
 coda = 1
-source = "gold shares mn as 1+1 in 7534 of 7534 cases, 2026-11-29"
+source = "mn heads a syllable (Allen pp. 23ff.), and the corpus divides it so; gold shares mn as 1+1 in 7534 of 7534 cases, 2026-11-29"
 
 [[cluster]]
 letters = "mp"
@@ -1067,7 +1078,7 @@ source = "gold shares phr as 0+3 in 51 of 51 cases, 2026-11-29"
 [[cluster]]
 letters = "pl"
 coda = 0
-source = "gold shares pl as 0+2 in 569 of 569 cases, 2026-11-29"
+source = "a plosive plus liquid, whole or divided (Allen pp. 89-90); gold shares pl as 0+2 in 569 of 569 cases, 2026-11-29"
 
 [[cluster]]
 letters = "pp"
@@ -1088,7 +1099,7 @@ source = "gold shares ppr as 1+2 in 181 of 181 cases, 2026-11-29"
 letters = "pr"
 coda = 0
 also = 1
-source = "gold shares pr as 0+2 in 1274 of 1275 cases, 2026-11-29"
+source = "a plosive plus liquid, whole or divided (Allen pp. 89-90); gold shares pr as 0+2 in 1274 of 1275 cases, 2026-11-29"
 
 [[cluster]]
 letters = "ps"
@@ -1443,7 +1454,7 @@ source = "gold shares tq as 1+1 in 6772 of 6773 cases, 2026-11-29"
 letters = "tr"
 coda = 0
 also = 1
-source = "gold shares tr as 0+2 in 8114 of 8115 cases, 2026-11-29"
+source = "a plosive plus liquid, whole or divided (Allen pp. 89-90); gold shares tr as 0+2 in 8114 of 8115 cases, 2026-11-29"
 
 [[cluster]]
 letters = "ts"

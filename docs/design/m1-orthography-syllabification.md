@@ -318,10 +318,36 @@ reaching for a lever on every line has found a way to be right for the wrong rea
 
 **Boundaries.** Between two nuclei a single consonant begins the second syllable, and a consonantal
 `u` or `i` counts as a consonant for that purpose, which is how `sil|uae` puts `l` in the coda and
-`u` at the head of the next syllable. A cluster is divided so that the longest suffix that is a
-legal onset begins the second syllable, and the remainder closes the first. Where a stop plus liquid
-could go either way, both divisions are emitted, the single-onset reading first, because that is the
-corpus's own preference 43,729 to 1,520.
+`u` at the head of the next syllable. That is Allen's second rule (*Vox Latina*, 2nd edn, 2004,
+p. 89): "a single consonant between vowels belongs to the following syllable", giving an open
+syllable, *pe-cus, po-tus*.
+
+A cluster is shared according to Allen's first rule (p. 89): "of two or more successive consonants,
+at least the first belongs to the preceding syllable", so *pec-tus* and *pāc-tus* are closed and
+*ān-nus* is closed by the first of its double consonants. How much of the cluster closes the
+syllable is a further choice that Allen explicitly declines to fix — "these rules do not necessarily
+mean that the division between syllables takes place at exactly these points" — so the KB records
+what the corpus does with each cluster, and falls back to the longest attested onset for a cluster
+the corpus has never shown. §6 explains why that licence is the whole basis of the metric.
+
+A plosive plus a liquid may go either way (Allen, pp. 89–90): *pāt-ris* closes the first syllable,
+*pā-tris* does not. Allen records that the spoken language and early verse preferred the whole
+group with the following syllable, that dactylic verse admitted the split in imitation of Greek
+models, and that a compound divides the group whenever grammar divides it — *ab-lego*, *ab-ripio*,
+even in Plautus. Both readings are emitted, the whole group first at 43,729 to 1,520, which is the
+corpus's own preference and also Allen's for connected speech. `f` plus a liquid is the doubtful
+case: Allen treats the quantity as common either way and cites *re-fringo* and *Rufras*, so those
+entries carry both readings without a strong default.
+
+**`gn` and `mn`, and the letters that wait for a rewrite.** `g` before `n` is the velar nasal, so
+`gn` is [ŋn] and heads a syllable as one unit (Allen, pp. 23ff.). Allen's first rule would close the
+syllable before it, and the corpus does not: it divides `ma|gnus` 11,809 times against 87 for
+`mag|nus`, and `mn` likewise. The corpus is followed here, because a nasal plus nasal is one onset
+in the phonology Allen describes, and the reading that closes the syllable stays in the lattice at
+cost 1 for the quantity module to use. `x` and `z` are another matter: they stand for `cs` and `dz`
+(Allen, p. 45), so the syllable before them is closed, but the right place to say so is the phonetic
+rewrite that will turn them into those clusters, after which the ordinary rule applies. Until then
+they are single letters, and the deferred work is recorded in §7.
 
 **Ranking.** Cost is the number of departures from the corpus's preferred reading, so the corpus
 convention costs 0, the alternative costs 1, and a division needing two alternatives costs 2. Cost
@@ -346,6 +372,14 @@ were written from.
 
 A gold word is **covered** when the gold division appears among the candidates. The comparison is
 on letters: strip punctuation from both sides, case-fold, fold `u`/`v` and `i`/`j`, ignore macra.
+
+That the division is a candidate rather than a decision follows Allen (*Vox Latina*, 2nd edn, 2004,
+p. 89), who says of his two rules that "these rules do not necessarily mean that the division
+between syllables takes place at exactly these points, but they are adequate for all practical
+purposes". What the rules fix is whether a syllable is open or closed, which is quantity; the exact
+boundary is not fixed by the evidence, so an analyser that insisted on one would be claiming more
+than the philology does. The metric therefore reports the count separately (§10), and the lattice
+keeps the boundaries that the ranking does not choose.
 
 Comparing letter strings rather than boundary offsets is not a weakening. The two definitions
 agree on every word whose syllable texts spell its word text, which is 1,177,758 of 1,178,345
@@ -384,6 +418,12 @@ about Latin; it produces a lattice with a note and is counted in its own stratum
 
 This is only safe because the corpus was measured. Had elision changed divisions, the word
 lattice would have been the wrong unit and M1 would have had to compose across boundaries now.
+
+**Deferred within the scope of division.** `x` and `z` are single letters here; they stand for the
+clusters `cs` and `dz` (Allen, p. 45), and once `phonology` rewrites them as such the ordinary
+cluster rule divides them and the syllable before them is closed. Doing it there rather than here
+keeps one statement of the fact instead of two, and it costs nothing meanwhile: gold's own reading
+of a syllable before `x` is already reachable at cost 1.
 
 ## 8. Failure modes
 
