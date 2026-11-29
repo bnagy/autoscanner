@@ -14,6 +14,7 @@ are in [`docs/plan.md`](docs/plan.md); the working list of open decisions is in
 
 ## Documentation
 
+- [`AGENTS.md`](AGENTS.md) — conventions for working in this repository, including document style
 - [`docs/plan.md`](docs/plan.md) — scope, architecture, evaluation, milestones
 - [`docs/data.md`](docs/data.md) — corpora: provenance, hashes, inventory, licences
 - [`docs/reference/meter-labels.md`](docs/reference/meter-labels.md) — corpus meter labels

@@ -1,0 +1,86 @@
+# Working notes for this repository
+
+This file records how work is done here: the environment, the gates that every change passes,
+the rules that govern data, and the conventions for the prose in project documents. It is
+written for whoever picks the repository up next, human or agent, and it assumes no knowledge
+of any earlier discussion.
+
+## Environment
+
+All Python runs from the project virtualenv at `/Users/ben/venv/py314`. The interpreter on the
+PATH is a conda base environment that lacks the scientific stack, so a bare `python` or
+`python3` in a command, a script or a document is a bug. Install the package and its
+development dependencies from that interpreter with
+`python -m pip install -e ".[dev]"`.
+
+Three gates must pass before anything is committed:
+
+```
+ruff check .
+mypy
+pytest
+```
+
+Linting uses a broad rule set at a line length of 100, static typing is `mypy --strict`, and
+public objects carry Google-style docstrings. Tests run against `src` through
+`pythonpath = ["src"]` in the project configuration, so no installation step is needed to run
+them.
+
+## How changes are made
+
+Every module begins with a design note in `docs/design/`, which states its purpose, interface,
+invariants, algorithm, failure modes and test plan. The note is reviewed and approved before
+implementation starts; code written ahead of an approved note is thrown away rather than
+reconciled. Tests are written next and reviewed as a specification in their own right, and only
+then the implementation. Milestones and their exit gates are defined in `docs/plan.md`, and a
+milestone does not begin until the gate of the one before it has been signed off.
+
+Decisions that shape the project are recorded as ADRs under `docs/decisions/`, one file per
+decision, with the alternatives that were rejected and the reason. When a ruling changes, a new
+ADR supersedes the old one; the originals are not rewritten.
+
+## Data
+
+No corpus material is committed to this repository. The input corpora, their provenance,
+checksums, inventory and licence status are described in `docs/data.md`; local copies live
+under `datasets/`, which is gitignored. Nothing derived from the pedecerto scansions may be
+published, because their licence forbids derivative works; artefacts derived from the
+hypotactic corpus carry CC-BY-SA-4.0. Any published artefact states which corpus it came from.
+
+## Writing in project documents
+
+Documents in this repository are read by people who were not present when the work was
+discussed, often months later, and they have to stand on their own. That means complete
+sentences, connected paragraphs, and an argument that a reader can follow from beginning to
+end without the surrounding conversation. Where a list genuinely helps — options under
+consideration, gates, an inventory of files — use one; where the content is a chain of
+reasoning, write prose.
+
+The failure to avoid is the compressed register of meeting notes: short clauses strung together
+with commas, semicolons and dashes, each one a fragment, none of them carrying the connection
+to the next. That style is quick to produce and slow to read, because it leaves the reader to
+reconstruct the reasoning that connects one fragment to another. Prefer fewer sentences with
+clearer joints, and let each one finish its thought.
+
+Three further rules, all of which have been broken in this repository's short history:
+
+1. Do not address the reader as "you", and do not refer to a conversation, an instruction, an
+   email or a private assurance. A document records decisions and the reasons for them, not the
+   exchanges that produced them. Where authority matters, name the role rather than the person.
+2. Do not narrate the history of the document itself, such as what an earlier draft said or how
+   a mistake came to be corrected. State the fact that is now true and let the commit message
+   carry the history.
+3. A chat reply is a different register from a document and may be terse. Brevity in
+   conversation is not a precedent for the files.
+
+Every claim that a reader might want to check should name its source: a file path, a URL, a
+publication, or a measurement together with the date it was taken.
+
+## Conventions
+
+- The study of verse rhythm, and every pattern belonging to it, is spelled **meter** and never
+  "metre", in code, docstrings, tests and prose alike. Source field names that use the other
+  spelling are quoted verbatim where they must be read, and normalised on ingestion.
+- Commit messages are a single line, twenty-five words at most.
+- `questions.md` is a working worksheet rather than a document. It is scheduled for deletion
+  once its content has been settled into `docs/plan.md` and the ADRs.
