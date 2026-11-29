@@ -22,5 +22,7 @@ jobs:
         run: ruff check .
       - name: Types
         run: mypy
+      - name: Docstrings
+        run: pydoclint src
       - name: Tests
         run: pytest --cov --cov-report=term-missing

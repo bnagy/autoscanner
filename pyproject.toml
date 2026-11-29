@@ -28,7 +28,7 @@ autoscanner = "autoscanner.cli:main"
 
 [project.optional-dependencies]
 app = ["flask>=3.0", "jinja2>=3.1"]
-dev = ["pytest>=8.0", "pytest-cov>=5.0", "ruff>=0.6", "mypy>=1.11"]
+dev = ["pytest>=8.0", "pytest-cov>=5.0", "ruff>=0.6", "mypy>=1.11", "pydoclint>=0.5"]
 
 [project.urls]
 Homepage = "https://github.com/bnagy/autoscanner"
@@ -68,3 +68,16 @@ source = ["autoscanner"]
 
 [tool.coverage.report]
 fail_under = 90
+
+[tool.pydoclint]
+style = "google"
+exclude = '\.git|\.venv|\.mypy_cache|\.pytest_cache|\.ruff_cache|build|dist|tests'
+arg-type-hints-in-signature = true
+arg-type-hints-in-docstring = false
+skip-checking-short-docstrings = false
+skip-checking-private-functions = true
+# The signature is the single source of truth for types, and mypy enforces
+# agreement; docstrings say what a value means, not what type it is.
+check-return-types = false
+check-yield-types = false
+check-class-attributes = false

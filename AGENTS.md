@@ -13,17 +13,21 @@ PATH is a conda base environment that lacks the scientific stack, so a bare `pyt
 development dependencies from that interpreter with
 `python -m pip install -e ".[dev]"`.
 
-Three gates must pass before anything is committed:
+Four gates must pass before anything is committed:
 
 ```
 ruff check .
 mypy
+pydoclint src
 pytest
 ```
 
 Linting uses a broad rule set at a line length of 100, and static typing is
-`mypy --strict`. Tests run against `src` through `pythonpath = ["src"]` in the project
-configuration, so no installation step is needed to run them.
+`mypy --strict`. `pydoclint` enforces the docstring rule below: it checks that every
+documented argument exists in the signature, that no argument is left undocumented, and
+that a function which returns a value has a `Returns` section. Tests run against `src`
+through `pythonpath = ["src"]` in the project configuration, so no installation step is
+needed to run them.
 
 Docstrings follow Google style, and every public function, method and class carries one: a
 one-line summary in the imperative mood, then `Args`, `Returns` and `Raises` sections
