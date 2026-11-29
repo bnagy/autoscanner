@@ -111,9 +111,12 @@ since it always marks the line's elided final syllable, and `dihaeresis` (94% of
 occurrences sit on a word-final syllable at a metrical boundary) is treated as a structural
 check rather than a syllable feature. The older HTML export is not read.
 
-Volumes: classical 140,526 lines, drama 42,634 lines. Drama carries 94,658 resolution
-marks, 11,749 diaeresis, 4,905 brevis brevians, 2,675 synizesis and 2,575 hiatus marks,
-all labelled rather than inferred.
+Volumes, counted from the JSON rather than from the HTML export: 2,722 poems, 181,821 verse
+lines, 1,178,345 words and 2,685,176 syllables, with 95,249 resolution marks and 2,596
+hiatus, 2,675 synizesis, 4,891 brevis brevians, 229 diastole, 18 systole and 8 correption
+marks. All are labelled rather than inferred. The edge cases the reader counts are 131
+empty segments, 318 syllables with no recorded weight, 40 hypermetric lines and 75 lines
+whose meter is uncertain.
 
 **Additional gold**, pending licence confirmation: the pedecerto XML corpus (62,954 lines,
 foot and word-boundary annotation). For now the hypotactic JSON is the only corpus in use;
