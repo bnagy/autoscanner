@@ -538,12 +538,12 @@ date and the artefact digest. A gate number quoted without those two is not a ga
 **Measured 2026-11-29** against the artefact whose `gold.jsonl` digests to `5b443da823ef4bb7`,
 with the classical profile and the rules as committed:
 
-| run | words | coverage | syllable count | top-1 |
-|---|---|---|---|---|
-| classical | 1,177,558 | **99.9447%** | 99.9767% | 86.8048% |
-| medievalised | 1,087,773 | **99.9457%** | 99.9910% | 80.6031% |
-| held-out works, rules mined from the training half | 120,656 | **99.9354%** | 99.9702% | 86.7508% |
-| the training half those rules came from | 1,056,902 | 99.9476% | 99.9775% | 86.8132% |
+| run | words | coverage | count available | count cheapest | top-1 |
+|---|---|---|---|---|---|
+| classical | 1,177,558 | **99.9447%** | 99.9767% | 89.5899% | 86.8048% |
+| medievalised | 1,087,773 | **99.9457%** | 99.9910% | 88.9529% | 80.6031% |
+| held-out works, rules mined from the training half | 120,656 | **99.9354%** | 99.9702% | 89.5969% | 86.7508% |
+| the training half those rules came from | 1,056,902 | 99.9476% | 99.9775% | 89.5899% | 86.8132% |
 
 The first two rows use the committed rules, which were counted over the whole corpus and therefore
 cannot measure generalisation. The third and fourth are the honest pair: `mine-syllable-rules` wrote
