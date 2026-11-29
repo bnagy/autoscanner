@@ -16,4 +16,5 @@ htmlcov/
 # Derived artefacts: built from corpora, never committed (docs/plan.md §4)
 artefacts/
 data/
+datasets/
 *.jsonl

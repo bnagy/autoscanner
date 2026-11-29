@@ -119,13 +119,13 @@ lexicon, mined meter templates, label inventory, evaluation splits. A committed 
 records artefact name, schema version, source hash, generator commit and counts.
 
 **Licensing of the inputs.** The hypotactic JSON carries CC-BY-SA-4.0 in every author file,
-credited to David Chamberlain (hypotactic.com, June 2025). Share-alike means artefacts mined
-from it are adapted material and must be released CC-BY-SA-4.0, not CC-BY-4.0. The pedecerto
-XML export declares `<rights><licence>https://creativecommons.org/licenses/by-nc-nd/4.0/legalcode</licence></rights>`
+credited to David Chamberlain (hypotactic.com, June 2025); he has confirmed in correspondence
+that the work is independent and that the licence means what it says, so artefacts mined from
+it may be published under CC-BY-SA-4.0. The pedecerto XML export declares
+`<rights><licence>https://creativecommons.org/licenses/by-nc-nd/4.0/legalcode</licence></rights>`
 in each file's `<head>`: non-commercial, **no derivatives**, so nothing mined from those
-scansions can be published. The site footer's "all rights reserved" notice is the website's,
-not the data's, and it also forbids automatic capture without the board's agreement. Nothing
-is committed until all of this is settled in writing.
+scansions can be published. It lives in `datasets/`, gitignored, for training and evaluation
+only. Acquisition, hashes and inventory are in [`docs/data.md`](data.md).
 
 **The current pedecerto export differs from the 2022 copies** bundled in `mqdq-parser`. In
 `VERG-aene.xml`: `<head>` gains `<resp>` (Udine, Ca' Foscari, and four named people — use it
