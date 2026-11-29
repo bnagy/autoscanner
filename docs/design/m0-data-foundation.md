@@ -31,8 +31,8 @@ class Resolution(StrEnum):
     NONE = ""; FIRST = "1"; SECOND = "2"
 
 class Feature(StrEnum):
-    SYNIZESIS = "synizesis"; HIATUS = "hiatus"; DIAERESIS = "dihaeresis"
-    BREVIS_BREVIANS = "bb"
+    SYNIZESIS = "synizesis"; HIATUS = "hiatus"; DIAERESIS = "diaeresis"
+    BREVIS_BREVIANS = "brevis_brevians"
 
 class LineFlag(StrEnum):
     PARTIAL = "partial"; INCERTUM = "incertum"; WRONG = "wrong"; FIXME = "fixme"
@@ -125,10 +125,12 @@ reader error (none observed; if one appears we want to know).
 **Features.** The field is noisy: 52 distinct tokens occur, and most of them explain *why* a
 syllable carries the weight it does (`icorr`, `orlong`, `mcl`, `locjac`, `caesura`, `oq`,
 `bil`, and a long tail of one-offs and typos). The engine only needs to know what happened to
-the syllable, so the reader models the four marks that change the expected analysis —
-`synizesis`, `hiatus`, `dihaeresis` → `DIAERESIS`, `bb` → `BREVIS_BREVIANS` — and nothing
-else. Everything else is preserved verbatim in `raw_features` and counted by
-`label-inventory`, and never raises an error.
+the syllable, so the reader models the four marks that change the expected analysis — the
+source tokens `synizesis`, `hiatus`, `dihaeresis` and `bb` map to `SYNIZESIS`, `HIATUS`,
+`DIAERESIS` and `BREVIS_BREVIANS` respectively — and nothing else. Everything else is
+preserved verbatim in `raw_features` and counted by `label-inventory`, and never raises an
+error. The enumeration uses the project's own spellings, so the misspelling in the source
+appears in exactly one place: the mapping.
 
 `semihiatus` maps to `HIATUS`. All 21 occurrences are a word-final syllable standing before a
 vowel- or h-initial word, marked short and not elided, so the phenomenon is hiatus and the
@@ -230,7 +232,7 @@ plus malformed cases covering a missing syllable list, an unknown feature token 
 ## 9. Acceptance gate
 
 - Counts reconcile against the source; manifest reviewed.
-- Label inventory reviewed by Ben, with the unmapped labels listed.
+- Label inventory reviewed by the project lead, with the unmapped labels listed.
 - `ruff`, `mypy --strict` and `pytest` green; CI green on 3.11–3.13.
 - No scansion, syllabification or normalisation code in the tree.
 
