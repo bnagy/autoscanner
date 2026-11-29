@@ -169,10 +169,15 @@ flagged, excluded from headline metrics, and reported as a separate stratum.
 
 **Metrics**, reported per meter, per author and per stratum:
 
-- line accuracy, strict (identical weight sequence and elision pattern);
-- line accuracy, equivalence-aware (see below);
-- syllable-weight accuracy, aligned on gold syllable boundaries;
-- elision precision/recall;
+- `line_strict` — agreement with the annotation, read as annotator agreement rather than
+  truth: the source is a human scanning, and in comedy a human can be wrong;
+- `line_legal_declared_meter` — whether our scansion is legal for the meter the *source*
+  gives the line. This is never computed against the meter we chose, because a scanner can
+  make any line legal by relabelling it;
+- `meter_agreement` — how often our chosen meter equals the declared one, reported so that
+  relabelling cannot inflate the legality figure unnoticed;
+- weight accuracy, aligned on gold syllable boundaries;
+- elision precision and recall;
 - unscannable rate (lines with no legal parse) — always reported, never hidden;
 - mean cost margin between the chosen parse and the second-best.
 
@@ -182,10 +187,12 @@ syllable with no recorded weight, are excluded and reported as their own stratum
 headline number. Hypermetric lines stay in — they are unusual, not unscannable. On the
 current corpus that excludes 116 lines of 181,821, leaving 181,705 in the sample.
 
-**Equivalence.** Where a line admits more than one legal scansion, disagreement with gold
-is not automatically an error. The definition of equivalence requires a ruling by the project
-lead; the implementation needs it stated in terms of positions, resolution placement, iambic
-shortening and anceps. Strict and equivalence-aware numbers are always reported together.
+**Equivalence, deferred.** A stricter agreement metric — counting a line as correct when it
+differs from the annotation only in ways that are legitimate rather than wrong, such as
+placement of resolution or of iambic shortening — is deferred until there is something to
+measure it on. The definition has to be precise enough to code, and it is the project lead's
+to write. Until then the pair that is always reported is strict agreement and legality under
+the declared meter, and the gap between the two is where the deferred decision will land.
 
 **Baselines.** Three, on the same splits and metrics. Trivial: all-long and all-short.
 Rule-based: Anceps run locally on the meters it supports (hexameter, pentameter, elegiacs,

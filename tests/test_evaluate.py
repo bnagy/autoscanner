@@ -8,17 +8,19 @@ from autoscanner.model import Line, LineFlag, Segment, Syllable, Weight, Word
 
 def test_the_metric_names_are_fixed() -> None:
     """The metric names are a closed list, reported together."""
-    assert 'line_exact' in METRICS
+    assert 'line_strict' in METRICS
+    assert 'line_legal_declared_meter' in METRICS
+    assert 'meter_agreement' in METRICS
     assert 'unscannable_rate' in METRICS
     assert ORACLE_STAGES == ('syllabification', 'quantity', 'elision')
 
 
 def test_a_report_round_trips() -> None:
     """A report serialises its metrics and its error budget."""
-    report = Report(metrics={'line_exact': 0.5}, oracle={'quantity': {'line_exact': 0.9}})
+    report = Report(metrics={'line_strict': 0.5}, oracle={'quantity': {'line_strict': 0.9}})
     assert report.as_dict() == {
-        'metrics': {'line_exact': 0.5},
-        'oracle': {'quantity': {'line_exact': 0.9}},
+        'metrics': {'line_strict': 0.5},
+        'oracle': {'quantity': {'line_strict': 0.9}},
     }
 
 

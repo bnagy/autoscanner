@@ -13,9 +13,17 @@ from typing import Any
 from autoscanner.model import Line, LineFlag, Weight
 
 #: Every evaluation run reports these, and only these, per split, per meter, per author.
+#:
+#: The first two measure different things and are never collapsed. ``line_strict`` is
+#: agreement with the annotation, read as annotator agreement: the source is a human
+#: scanning, and in comedy a human may be wrong. ``line_legal_declared_meter`` asks only
+#: whether our scansion is legal for the meter the *source* gives the line. It must never be
+#: computed against the meter we chose, since a scanner can satisfy any line by relabelling
+#: it; ``meter_agreement`` is reported alongside so that relabelling is visible.
 METRICS: tuple[str, ...] = (
-    'line_exact',
-    'line_equivalent',
+    'line_strict',
+    'line_legal_declared_meter',
+    'meter_agreement',
     'weight_accuracy',
     'elision_precision',
     'elision_recall',
