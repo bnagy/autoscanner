@@ -62,6 +62,25 @@ def in_headline_sample(line: Line) -> bool:
     )
 
 
+def in_legality_sample(line: Line, defined_meters: frozenset[str]) -> bool:
+    """Return whether a line can be scored for legality under its declared meter.
+
+    Legality needs a definition to test against, so a line whose declared meter has none
+    cannot contribute to that figure. Such lines stay in the strict metric, which compares
+    against the annotation and needs no definition, and their number is reported with every
+    legality figure so that the two headlines are never compared as though they shared a
+    denominator.
+
+    Args:
+        line: The verse to test.
+        defined_meters: The meters the project has a definition for.
+
+    Returns:
+        True if the line belongs in the legality metric sample.
+    """
+    return in_headline_sample(line) and line.meter in defined_meters
+
+
 @dataclass
 class Report:
     """One evaluation run: metric values, and the error budget measured so far."""

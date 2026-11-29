@@ -187,6 +187,12 @@ syllable with no recorded weight, are excluded and reported as their own stratum
 headline number. Hypermetric lines stay in — they are unusual, not unscannable. On the
 current corpus that excludes 116 lines of 181,821, leaving 181,705 in the sample.
 
+Legality is narrower than strict agreement, because it needs a definition to test against.
+Lines whose declared meter has none — 2,726 lines over 241 labels, mostly comic composites —
+stay in `line_strict` and drop out of `line_legal_declared_meter`, and their number is
+reported with every legality figure so that the two headlines are never compared as though
+they shared a denominator.
+
 **Equivalence, deferred.** A stricter agreement metric — counting a line as correct when it
 differs from the annotation only in ways that are legitimate rather than wrong, such as
 placement of resolution or of iambic shortening — is deferred until there is something to

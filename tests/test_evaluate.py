@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
-from autoscanner.evaluate import METRICS, ORACLE_STAGES, Report, in_headline_sample
+from autoscanner.evaluate import (
+    METRICS,
+    ORACLE_STAGES,
+    Report,
+    in_headline_sample,
+    in_legality_sample,
+)
 from autoscanner.model import Line, LineFlag, Segment, Syllable, Weight, Word
 
 
@@ -56,3 +62,24 @@ def test_an_unquantified_syllable_excludes_the_line() -> None:
 def test_other_flags_do_not_exclude() -> None:
     """A hypermetric line is unusual, not unscannable, so it stays in."""
     assert in_headline_sample(_line(Weight.LONG, flags=(LineFlag.HYPERMETRIC,)))
+
+
+def test_legality_needs_a_definition_for_the_declared_meter() -> None:
+    """A line whose meter has no definition is scored strictly but not for legality."""
+    defined = frozenset({'hexameter'})
+    hexameter = _line(Weight.LONG)
+    undefined = Line(
+        index=0,
+        number='1',
+        meter='cr2crcol',
+        segments=hexameter.segments,
+    )
+    assert in_legality_sample(hexameter, defined)
+    assert not in_legality_sample(undefined, defined)
+
+
+def test_legality_still_respects_the_headline_exclusions() -> None:
+    """A line outside the headline sample is outside the legality sample too."""
+    defined = frozenset({'hexameter'})
+    assert not in_legality_sample(_line(Weight.UNKNOWN), defined)
+    assert not in_legality_sample(_line(Weight.LONG, flags=(LineFlag.INCERTUM,)), defined)
