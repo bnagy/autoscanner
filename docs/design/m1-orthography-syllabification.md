@@ -79,18 +79,18 @@ divided more often than not, because `ei` is mostly the genitive `-eī` written 
 treated "digraph" as a single class would rank the corpus's own analysis second for
 `deus` and `meī`. The reading cost is therefore set per digraph from these counts.
 
-**`v` and `j` are consonants, `u` and `i` are not decided by their spelling.** Where one of these
-four letters stands between two vowels, gold reads it as a consonant or as a vowel as follows:
-`v` consonantal 29,784 against vocalic 11, `u` vocalic 92 against consonantal 1, `j` consonantal
-3,408 against vocalic 215, `i` vocalic 1,966 against consonantal 688. The corpus therefore spells
-consonantal `u` and `i` as `v` and `j` almost without exception, and a written `u` or `i` standing
-between vowels is genuinely undetermined — it is the one place where the *number* of syllables in
-a word is not fixed by its letters. `silvae` is divided `sil|vae` in all 107 places it occurs,
-while `siluae`, written with `u`, occurs twice and is scanned with three syllables both times:
-`si|lu|ae` at Epodes 13.2 and `sil|u|ae` at Odes 1.23.4. The two differ in where the `l` goes, which
-is a disagreement about division and not about syllable count, and both are marked with the first
-syllable short. 2,745 words (0.23%), over 445 distinct spellings, contain such a site; they are the
-words on which the lattice has to branch over syllable count rather than only over placement.
+**`u` and `i` between vowels are the one undecided site, and the spelling is not allowed to decide
+it.** Where one of `u`, `i`, `v` or `j` stands between two vowels, gold reads it as a consonant or a
+vowel as follows: `v` consonantal 29,784 against vocalic 11, `u` vocalic 92 against consonantal 1,
+`j` consonantal 3,408 against vocalic 215, `i` vocalic 1,966 against consonantal 688. Those figures
+describe what the corpus does; they are not how the analysis works. Once the letters are folded,
+`u` and `v` are the same letter and so are `i` and `j`, and the decision is taken from context
+alone, so that a word is analysed identically whether the text writes `silvae` or `siluae`,
+`cuius` or `cujus`, `Troia` or `Troja`. Aggregated over both spellings the count favours the
+consonantal reading at this site — 29,785 to 103 for `u`, 4,096 to 2,181 for `i` — and that is what
+the ranking uses. It is also the one place where the *number* of syllables in a word is not fixed by
+its letters, so the lattice branches over syllable count here and not only over placement. 2,745
+words (0.23%), over 445 distinct foldings, contain such a site.
 
 **What length by position actually requires.** A syllable is long by position when a short vowel is
 followed by two consonants, other than a mute before a liquid, or by a double consonant; the length
@@ -99,11 +99,6 @@ consonant closing a syllable does not lengthen it, and in a final syllable the c
 the next word if that word begins with a vowel (Allen and Greenough §11.b and notes). This matters
 here because it is the rule M2 will implement, and it is easy to state wrongly: "closed syllable"
 is not the criterion, and neither is "a consonant follows the vowel".
-
-In a text that does not distinguish `u` from `v` — medieval spelling, or any unnormalised source —
-the distinction is not available at all, every such site yields both readings, and the choice is
-left to the decoder. The classical profile is the easy case; it is the only one where the
-spelling settles the question.
 
 **Muta cum liquida is dominated by one reading.** A stop followed by a liquid stands at the head
 of a syllable 43,729 times and is split across a boundary 1,520 times. The splits are almost
@@ -135,16 +130,18 @@ Three modules, flat, beside the existing `model`, `corpus`, `evaluate` and `spli
 job, and the existing layout has no package except `corpus`.
 
 ```python
-class LetterRole(StrEnum):
-    """Whether a letter is a consonant, a vowel, or not determined by its spelling."""
-    CONSONANT = "consonant"; VOWEL = "vowel"; UNDETERMINED = "undetermined"
-
 @dataclass(frozen=True, slots=True)
 class Letter:
-    """One letter of a word, with where it came from."""
+    """One letter of a word, with where it came from.
+
+    ``source`` records the character as printed, which the orthography report needs and
+    which makes the fold reversible. Nothing in the analysis reads it: ``u`` and ``v``
+    behave alike, and so do ``i`` and ``j``, so that a word is analysed the same way
+    whichever spelling the text uses.
+    """
     char: str          # folded: lowercased, v->u, j->i, macra removed
     long: bool         # the source vowel carried a macron
-    role: LetterRole   # from the source character, before folding: v and j are consonants
+    source: str        # the character as printed, for the report and for reversibility
     start: int         # offset into Word.text
     end: int
 
@@ -201,14 +198,12 @@ name = "classical"
 [[fold]]
 from = "v"
 to = "u"
-context = "consonantal"
-source = "the corpus writes consonantal u as v, 96,397 occurrences, 2026-11-29"
+source = "the corpus spells consonantal u as v, 96,397 occurrences, 2026-11-29"
 
 [[fold]]
 from = "j"
 to = "i"
-context = "consonantal"
-source = "the corpus writes consonantal i as j, 19,594 occurrences, 2026-11-29"
+source = "the corpus spells consonantal i as j, 19,594 occurrences, 2026-11-29"
 
 [[nucleus]]
 letters = "ae"
@@ -247,29 +242,32 @@ These hold for every input, and the test plan asserts each of them over the whol
 than over examples.
 
 1. **Reversibility.** `Word.text` is recoverable from a `NormalisedWord`: the letters carry their
-   offsets, the macra are recorded per letter, the consonantal or vocalic role is recorded per
-   letter, and everything else appears in `dropped` with its offset. No character is lost without
-   being named, and folding `v` to `u` does not lose the fact that the source wrote `v`.
-2. **Tiling.** For any division, `spans` covers every letter exactly once, in order, and the
+   source character and their offsets, the macra are recorded per letter, and everything else
+   appears in `dropped` with its offset. No character is lost without being named.
+2. **Spelling invariance.** The lattice depends on the folded letters and not on how they were
+   written: rewriting `u`↔`v` or `i`↔`j` anywhere in a word leaves its divisions identical, in the
+   same order and with the same costs. This is a correctness condition, not a convenience, because
+   accuracy on a text that does not distinguish the pairs must equal accuracy on one that does.
+3. **Tiling.** For any division, `spans` covers every letter exactly once, in order, and the
    concatenation of the syllable texts equals the concatenation of the letters.
-3. **One nucleus per syllable.** Every syllable contains exactly one nucleus under the profile's
+4. **One nucleus per syllable.** Every syllable contains exactly one nucleus under the profile's
    nucleus rules, and no syllable is empty.
-4. **Determinism.** The same word and the same KB yield the same divisions in the same order.
+5. **Determinism.** The same word and the same KB yield the same divisions in the same order.
    No dependence on hash order, locale, or the order words were seen in.
-5. **Completeness before ranking.** Ranking assigns costs; it never removes a division the rules
+6. **Completeness before ranking.** Ranking assigns costs; it never removes a division the rules
    allow. The only removal permitted is the lattice bound, and a truncated lattice says so in
    `notes`.
-6. **Boundedness.** A lattice carries at most 64 divisions. No word in the corpus reaches the
+7. **Boundedness.** A lattice carries at most 64 divisions. No word in the corpus reaches the
    bound under the rules proposed here; the control exists so that a rule error cannot produce an
    unbounded search at M3.
-7. **Attribution.** Every division names the rules that produced it, so a wrong division can be
+8. **Attribution.** Every division names the rules that produced it, so a wrong division can be
    traced to a rule rather than to a black box.
-8. **Purity.** `normalise` and `divisions` perform no I/O and read no global state.
+9. **Purity.** `normalise` and `divisions` perform no I/O and read no global state.
 
 ## 5. Algorithm
 
-**Normalisation.** Fold case; fold `v` to `u` and `j` to `i`, keeping the source character's role
-in `Letter.role` so that the fold does not erase which of the two the text wrote; strip any
+**Normalisation.** Fold case; fold `v` to `u` and `j` to `i`, keeping the printed character in
+`Letter.source` for the report and for reversibility but never reading it in the analysis; strip any
 punctuation, quotation marks, editorial brackets and dagger into `dropped`; record a macron as
 `Letter.long` and remove it from the letter. Two things are deliberately not folded: digraphs
 (`ae` stays two letters, and becomes one nucleus by rule rather than by rewriting, so that a
@@ -277,26 +275,28 @@ hiatus reading remains available) and geminates (`ss` stays two letters, because
 consonant bears on the weight of the syllable before it, which is M2's business). Greek script is
 not transliterated.
 
-**Nuclei.** Each maximal run of vowel and undetermined letters is partitioned into nuclei from
-left to right, and at every site both readings are offered. A letter whose role is `CONSONANT` is
-never a nucleus, which is what divides `sil|vae` and what makes `qu` and `gu` a single consonant
-with no boundary possible inside them — no gold boundary falls inside either, in 1,178,345 words.
-The profile's reading costs 0, and the profile is not uniform: `ae`, `au` and `oe` default to one
-nucleus while `eu` and `ei` default to two, each figure taken from the counts in §2. The other
-reading costs 1: a digraph may stand as two nuclei, which is hiatus or synizesis written one way,
-and a non-digraph pair may stand as one nucleus, which is synizesis. A macron on either element
-raises the cost of the digraph reading, since a long vowel does not begin a diphthong in Latin;
-this is what separates `āera` from `aestās`. A letter whose role is `UNDETERMINED` and which
-stands between vowels gives both readings, vocalic first, that being the corpus's own preference
-1,966 to 688 for `i` and 92 to 1 for `u`, so `siluae` yields `si|lu|ae` before `sil|vae`, the
-single consonant going with the following vowel. Gold divides `siluae` as `si|lu|ae` at Epodes
-13.2, agreeing with the rule, and as `sil|u|ae` at Odes 1.23.4, closing the first syllable with
-`l`; both carry three syllables and both mark the first syllable short, which length by position
-does not contradict, since a single consonant is not enough for position either way (§2). Our rule
-yields `si|lu|ae` in both places, so the Odes occurrence will cost top-1: a division disagreement
-counted rather than explained away. What the lattice guarantees is completeness: gold marks 2,675
-synizesis and keeps most vowel pairs apart, and both analyses stay reachable without either being
-assumed.
+**Nuclei.** Each maximal run of vowels is partitioned into nuclei from left to right, and at every
+site both readings are offered. `qu` and `gu` are a single consonant whose `u` is not a nucleus, and
+no gold boundary falls inside either in 1,178,345 words. The profile's reading for a vowel pair
+costs 0, and the profile is not uniform: `ae`, `au` and `oe` default to one nucleus while `eu` and
+`ei` default to two, each figure taken from the counts in §2. The other reading costs 1: a digraph
+may stand as two nuclei, which is hiatus or synizesis written one way, and a non-digraph pair may
+stand as one nucleus, which is synizesis. A macron on either element raises the cost of the digraph
+reading, since a long vowel does not begin a diphthong in Latin; this is what separates `āera` from
+`aestās`.
+
+A `u` or `i` standing between vowels is the case where the syllable count itself is at stake, and it
+is decided by context and by the corpus's aggregate behaviour, never by the letter that was printed.
+Both readings are offered, the consonantal one first at 29,785 to 103 for `u` and 4,096 to 2,181 for
+`i`, so `siluae` and `silvae` both give `sil|uae` first, the `l` closing the first syllable and the
+`u` opening the second as a semivowel. The vocalic reading follows at cost 1 and yields `si|lu|ae`.
+Gold itself has `sil|vae` 107 times, `si|lu|ae` at Epodes 13.2 and `sil|u|ae` at Odes 1.23.4, so the
+first is covered at cost 0 and the second at cost 1; the third is not generated at all, because
+onset maximisation puts `l` with the following vowel and only the coda is disputed, and one word of
+1,178,345 is a tolerable price for a rule that behaves the same whatever the spelling.
+
+What the lattice guarantees is completeness in the sense that matters: gold marks 2,675 synizesis
+and keeps most vowel pairs apart, and both analyses stay reachable without either being assumed.
 
 **Boundaries.** Between two nuclei a single consonant begins the second syllable. A cluster is
 divided so that the longest suffix that is a legal onset begins the second syllable, and the
@@ -388,8 +388,11 @@ caller and never a silent guess.
 
 Unit tests, one per rule, with the corpus count that justifies each rule in the docstring:
 
-- normalisation: case folding, `v`/`j` folding with the source role retained, macra extraction,
-  punctuation and bracket dropping, offsets into the original text, the reversibility invariant;
+- normalisation: case folding, `v`/`j` folding, macra extraction, the printed character kept but
+  not read, punctuation and bracket dropping, offsets into the original text, reversibility;
+- spelling invariance: the lattice for a word is identical after rewriting `u`↔`v` and `i`↔`j`,
+  asserted for a fixture set that includes `silvae`/`siluae`, `cuius`/`cujus`, `Troia`/`Troja` and
+  `iam`/`jam`, and as a property over every word type in the artefact;
 - nuclei: digraphs, non-digraph pairs, a macron on the first element, `qu` and `gu`, synizesis
   as the alternative reading;
 - boundaries: single consonant, legal onset maximality, stop plus liquid both ways, and the
@@ -400,12 +403,11 @@ Unit tests, one per rule, with the corpus count that justifies each rule in the 
 Targeted fixtures, taken from the corpus rather than invented, each with the division gold gives it
 and the reason it is hard: `Aenēās` → `Ae|nē|ās,` (digraph at the start of a word, macron on the
 second element, capital); `caelum` → `cae|lum,` (digraph before a closed syllable); `praesidium` →
-`prae|si|di|um` (digraph, then hiatus); `silvae` → `sil|vae` against `siluae` → `si|lu|ae` (the
-same word printed with `v` and with `u`, two syllables against three: the pair is the test that
-folding does not lose the distinction, and the corpus's other occurrence, `sil|u|ae` at Odes
-1.23.4, is the test that a division disagreement is counted instead of hidden); `cuius` → `cu|ius`
-against
-`cujus` → `cu|jus` (the same for `i` and `j`); `pinguis` → `pin|guis` (`gu` indivisible);
+`prae|si|di|um` (digraph, then hiatus); `silvae` and `siluae` → the same lattice, `sil|uae` first at
+cost 0 and `si|lu|ae` at cost 1, which is the test that neither spelling is read and that gold's
+majority reading (107 occurrences) and minority one (Epodes 13.2) are reachable, while its `sil|u|ae`
+at Odes 1.23.4 is knowingly not; `cuius` → `cu|ius`, with `cujus` required to give the same lattice;
+`iam` → one syllable; `pinguis` → `pin|guis` (`gu` indivisible);
 `Amphitryōniadēs` → `Am|phi|try|ō|ni|a|dēs,` (seven syllables, `ph` and `tr` onsets, `y`, and a
 hiatus); `flāgitia` → `flā|gi|ti|a,` (a vowel run of two); `cōnsequē` → `cōn|se|qu|` and `Aegaeō` →
 `Ae|gae|` (the empty syllable of a defect, which must not be repaired); `secūtaest` (two words
@@ -463,4 +465,20 @@ date and the artefact digest. A gate number quoted without those two is not a ga
 If any of the three is ruled the other way, the affected section is rewritten and the gate's
 denominator changes with it. The rulings therefore need to be taken before tests are written,
 not after the first measurement.
+
+## 12. Decisions taken in this note
+
+Two points that might otherwise be reopened, settled before the note was submitted:
+
+1. **The printed character is never read by the analysis.** `v` and `u` are one letter after
+   folding, and so are `j` and `i`, and a word's lattice is identical whichever spelling the text
+   uses (invariant 2 in §4, tests in §9). Accuracy on a text that does not distinguish the pairs
+   must equal accuracy on one that does, and a rule that leans on the printing is a rule that will
+   behave differently on every medieval witness. The cost is bounded and known: gold's single
+   `sil|u|ae` at Odes 1.23.4 is not generated, which is one word of 1,178,345.
+2. **At a `u` or `i` between vowels the consonantal reading ranks first.** This follows the
+   corpus's aggregated behaviour rather than either spelling of it (29,785 against 103 for `u`,
+   4,096 against 2,181 for `i`), and it agrees with the standard onset treatment, which gives
+   `sil|uae` for `siluae`. The vocalic reading stays in the lattice at cost 1, because the corpus
+   attests it and because a decoder that cannot see it cannot choose it.
 
