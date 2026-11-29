@@ -118,6 +118,14 @@ foot and word-boundary annotation). For now the hypotactic JSON is the only corp
 lexicon, mined meter templates, label inventory, evaluation splits. A committed manifest
 records artefact name, schema version, source hash, generator commit and counts.
 
+**Licensing of the inputs.** The hypotactic JSON carries CC-BY-SA-4.0 in every author file,
+credited to David Chamberlain (hypotactic.com, June 2025). Share-alike means artefacts mined
+from it are adapted material and must be released CC-BY-SA-4.0, not CC-BY-4.0. The pedecerto
+XML is covered by a custom all-rights-reserved notice: non-commercial, research reproduction
+permitted with attribution and without substantial alteration, scraping forbidden without the
+editorial board's agreement, and derived tables not addressed. Nothing is committed until
+that is agreed in writing.
+
 **Meter labels need auditing.** The corpus's own labels are inconsistent in case and
 naming: `hexameter` (219) vs `Hexameter` (5), `elegy` (1663) vs `Elegy` (2), `scazon` (92)
 vs `Scazon` (3), `Iambic Trimeter` alongside `senarii`, plus misspellings (`glycpher`,
@@ -287,7 +295,7 @@ interpretability; if neither is clearly better, adopt (a) for explainability and
 | Corpus meter labels are inconsistent | M0 inventory; explicit mapping ruled by you; unmappable labels listed, never guessed |
 | Comic meters admit multiple legal scansions, so strict accuracy is not the right target | Equivalence definition (your ruling) plus the strict number always reported |
 | No medieval gold yet | Synthetic medievalisation, macron ablation and validation mode for real texts |
-| Licensing of pedecerto-derived data | Non-commercial assumption, licence being sought; nothing derived is committed |
+| Licensing of input data | Hypotactic JSON is CC-BY-SA-4.0, so derived artefacts must be SA; pedecerto/MqDq is a custom notice (non-commercial, research reproduction with attribution, no scraping, derived tables unaddressed); nothing derived is committed until agreed in writing |
 
 **Deferred.** Stress model and accentual verse (not in scope: no accentual material at
 this stage); rhyme detection (separate project); regional and diachronic variation;
@@ -327,7 +335,7 @@ Rulings taken from `questions.md`, with status. Full answers remain in that file
 | E2 | `argparse` | settled |
 | E3 | Flask + Jinja2 | settled |
 | E4 | Package and CLI `autoscanner`; local directory rename pending | settled |
-| E5 | MIT for code; CC-BY-4.0 for docs and data | settled |
+| E5 | MIT for code; CC-BY-4.0 for docs, and for data *except* artefacts derived from the hypotactic corpus, which carry share-alike and must be CC-BY-SA-4.0 | settled |
 | E6 | CI: ruff, mypy strict, pytest; scheduled full-corpus run later | settled |
 | E7 | ruff broad set, line length 100, mypy strict, docstring lint, coverage floor | settled |
 | F1 | Continuous working, review at milestones | settled |

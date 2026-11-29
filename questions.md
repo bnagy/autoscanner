@@ -40,6 +40,7 @@ full plan, scope boundary and milestone gates are in `docs/plan.md`.
 | Scope | This repository is the scanner only. Corpus acquisition, encoding and QA live in `bnagy/latinverse`; rhyme detection, the stress model and downstream modelling are separate projects. |
 | Corpus | Only the hypotactic JSON is used. `hypotactic_data_6_17_2025/` is the latest export and is canonical. |
 | Ausonius | Out of scope: it belonged to a separate, focused project. No Ausonius data is read, scored or referenced. |
+| Licences (corrected) | The hypotactic JSON declares CC-BY-SA-4.0 in every author file (D. Chamberlain, hypotactic.com, June 2025), so derived data must be share-alike. pedecerto/MqDq is a custom all-rights-reserved notice, not CC-BY-NC-ND as the `mqdq-parser` README says: non-commercial, research reproduction with attribution, **no scraping without the editorial board's agreement**, derived tables unaddressed. |
 
 ---
 
@@ -140,7 +141,10 @@ a)
 (42,634), Ausonius gold (`cento/data/ausonius-gold`, 4,352 lines, 4th c.), the cento gold
 file (131 lines), pedecerto XML (`mqdq-parser/mqdq/*.xml`, 62,954 lines, adds foot-level
 and word-boundary annotation). The pedecerto files are described in `mqdq-parser`'s
-README as CC-BY-NC-ND.
+README as CC-BY-NC-ND. **Correction:** that description is wrong. pedecerto publishes a
+custom all-rights-reserved notice (non-commercial; research reproduction permitted with
+attribution and without substantial alteration; scraping forbidden without the editorial
+board's agreement). Separately, the hypotactic JSON itself declares CC-BY-SA-4.0.
 
 **Options.**
 - (a) Use all of them locally for training; publish only code and derived statistics

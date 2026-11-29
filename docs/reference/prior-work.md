@@ -136,11 +136,34 @@ is a small CRF of our own on the same features, not their stack.
 
 ## Licensing and provenance
 
-No licence on either repository, so nothing may be copied from them: our code is MIT and our
-docs CC-BY. The three large data files derive from Musisque Deoque / pedecerto
-(CC-BY-NC-ND), *Poeti d'Italia in lingua latina*, and Perseus's Morpheus. None may be
-committed here. Two are regenerable from upstream: the Morpheus TSV by running Morpheus, the
-MqDq dictionary by the mining we already plan for our own lexicon.
+Correction of an earlier claim in this note: I asserted that pedecerto material is
+CC-BY-NC-ND. That came from `mqdq-parser`'s README, not from the source, and it is wrong.
+
+What pedecerto / MqDq actually publish is a custom all-rights-reserved notice:
+
+> Copyright © 2007 — Musisque Deoque; 2011 – Pedecerto. All rights reserved. It is not
+> allowed for any kind of commercial use without prior agreement. Reproductions and
+> circulations in printed format or electronic format (offline) are allowed only to the
+> exclusive scientific, didactical and documentary use, as long as these documents are not
+> altered in any substantial way, and, in particular, are kept with correct indications of
+> date, paternity and original source (by quotation). … Any kind of mirroring (duplications)
+> on other sites is forbidden. Any automatic capture of the texts on other sites, without
+> specifics agreement with the editorial board, is also forbidden.
+
+So: non-commercial; research reproduction permitted with attribution and without substantial
+alteration; scraping expressly forbidden without agreement, which rules out running Anceps's
+`src/mqdq/scraping.py` against MqDq. Derived tables (a mined lexicon) are not addressed.
+
+The hypotactic JSON, our canonical corpus, carries its own licence in every author file:
+CC-BY-SA-4.0, credited to David Chamberlain (hypotactic.com, June 2025). Share-alike means
+data we mine from it must be released CC-BY-SA-4.0, not CC-BY-4.0.
+
+Neither external repository has a licence (`license: null` for both), so nothing may be
+copied from them: our code is MIT and our docs CC-BY. The three large data files they ship
+derive from MqDq / pedecerto, *Poeti d'Italia in lingua latina*, and Perseus's Morpheus, and
+none may be committed here. Two are regenerable from upstream: the Morpheus TSV by running
+Morpheus, the MqDq dictionary by the mining we already plan for our own lexicon — the latter
+only with the agreement described above.
 
 ## Requests to the corpus project
 
