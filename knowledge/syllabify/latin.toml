@@ -17,7 +17,9 @@
 # not touched: rewriting x to cs is a stage of its own, and division only needs to know
 # how many consonants there are.
 # Onsets are listed because the set is short and closed: the inventory below is every
-# cluster that begins a word in the canonical corpus, with the number of words it begins.
+# cluster that begins a Latin word in the corpus, with the number of words it begins.
+# Clusters attested only at the head of words the source has run together are left out,
+# because they are not evidence that Latin could begin a syllable with them.
 [boundary]
 muta_cum_liquida = "single_onset_first"
 source = "whole unless a compound divides it (Allen pp. 89-90); gold heads a syllable with it 43,729 times and splits it 1,520, 2026-11-29"
@@ -85,20 +87,8 @@ letters = "cl"
 source = "begins 3297 words in gold, 2026-11-29"
 
 [[onset]]
-letters = "cn"
-source = "begins 37 words in gold, 2026-11-29"
-
-[[onset]]
 letters = "cr"
 source = "begins 5874 words in gold, 2026-11-29"
-
-[[onset]]
-letters = "ct"
-source = "begins 15 words in gold, 2026-11-29"
-
-[[onset]]
-letters = "cth"
-source = "begins 4 words in gold, 2026-11-29"
 
 [[onset]]
 letters = "d"
@@ -153,10 +143,6 @@ letters = "m"
 source = "begins 77002 words in gold, 2026-11-29"
 
 [[onset]]
-letters = "ml"
-source = "begins 1 words in gold, 2026-11-29"
-
-[[onset]]
 letters = "mn"
 source = "begins 69 words in gold, 2026-11-29"
 
@@ -181,10 +167,6 @@ letters = "phr"
 source = "begins 413 words in gold, 2026-11-29"
 
 [[onset]]
-letters = "phth"
-source = "begins 2 words in gold, 2026-11-29"
-
-[[onset]]
 letters = "pl"
 source = "begins 4496 words in gold, 2026-11-29"
 
@@ -193,16 +175,8 @@ letters = "pr"
 source = "begins 22941 words in gold, 2026-11-29"
 
 [[onset]]
-letters = "ps"
-source = "begins 93 words in gold, 2026-11-29"
-
-[[onset]]
 letters = "pt"
 source = "begins 30 words in gold, 2026-11-29"
-
-[[onset]]
-letters = "pth"
-source = "begins 10 words in gold, 2026-11-29"
 
 [[onset]]
 letters = "q"
@@ -225,28 +199,12 @@ letters = "sc"
 source = "begins 4326 words in gold, 2026-11-29"
 
 [[onset]]
-letters = "sch"
-source = "begins 23 words in gold, 2026-11-29"
-
-[[onset]]
-letters = "scl"
-source = "begins 1 words in gold, 2026-11-29"
-
-[[onset]]
 letters = "scr"
 source = "begins 573 words in gold, 2026-11-29"
 
 [[onset]]
-letters = "sm"
-source = "begins 17 words in gold, 2026-11-29"
-
-[[onset]]
 letters = "sp"
 source = "begins 4633 words in gold, 2026-11-29"
-
-[[onset]]
-letters = "sph"
-source = "begins 19 words in gold, 2026-11-29"
 
 [[onset]]
 letters = "spl"
@@ -265,14 +223,6 @@ letters = "st"
 source = "begins 4471 words in gold, 2026-11-29"
 
 [[onset]]
-letters = "sth"
-source = "begins 14 words in gold, 2026-11-29"
-
-[[onset]]
-letters = "stl"
-source = "begins 1 words in gold, 2026-11-29"
-
-[[onset]]
 letters = "str"
 source = "begins 1017 words in gold, 2026-11-29"
 
@@ -289,28 +239,12 @@ letters = "thr"
 source = "begins 172 words in gold, 2026-11-29"
 
 [[onset]]
-letters = "tl"
-source = "begins 6 words in gold, 2026-11-29"
-
-[[onset]]
-letters = "tm"
-source = "begins 19 words in gold, 2026-11-29"
-
-[[onset]]
 letters = "tr"
 source = "begins 7029 words in gold, 2026-11-29"
 
 [[onset]]
-letters = "x"
-source = "begins 48 words in gold, 2026-11-29"
-
-[[onset]]
 letters = "z"
 source = "begins 244 words in gold, 2026-11-29"
-
-[[onset]]
-letters = "zm"
-source = "begins 15 words in gold, 2026-11-29"
 
 [[cluster]]
 letters = "b"

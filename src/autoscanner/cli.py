@@ -14,7 +14,7 @@ from autoscanner.corpus.labels import LabelInventory
 from autoscanner.evaluate import CoverageReport, measure_coverage
 from autoscanner.mine import mine_syllable_rules, write_rules
 from autoscanner.model import Line
-from autoscanner.orthography import KB_ROOT, load_profile
+from autoscanner.orthography import KB_ROOT, detect, load_profile
 from autoscanner.syllabify import load_rules
 
 #: The pre-registered transfer split, which names the works held out of training.
@@ -152,6 +152,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     mine.add_argument('--sample', type=int, default=1, help='read every Nth line')
 
+    describe = commands.add_parser(
+        'orthography-report', help='describe how a text spells what the analyser reads'
+    )
+    describe.add_argument('--artefact', type=Path, required=True, help='built artefact directory')
+    describe.add_argument('--sample', type=int, default=1, help='read every Nth line')
+    describe.add_argument('--json', action='store_true', help='emit JSON instead of a table')
+
     args = parser.parse_args(argv)
 
     if args.command == 'build-gold':
@@ -175,6 +182,31 @@ def main(argv: Sequence[str] | None = None) -> int:
             f'clusters={len(mined.clusters)} onsets={len(mined.onsets)} words={mined.sounds}'
         )
         print(f'rules: {path}')
+        return 0
+
+    if args.command == 'orthography-report':
+        texts = [
+            word.text
+            for line in _read_lines(args.artefact, args.sample, 'all')
+            for word in line.words
+        ]
+        description = detect(texts)
+        if args.json:
+            print(json.dumps(description.as_dict(), indent=2, sort_keys=True))
+            return 0
+        print(
+            f'words={description.words} macra_words={description.macra_words} '
+            f'consonants_written_u={description.consonants_written_u} '
+            f'consonants_written_i={description.consonants_written_i} '
+            f'vowels_written_u={description.vowels_written_u} '
+            f'vowels_written_i={description.vowels_written_i} '
+            f'ligatures={description.ligatures} foreign_words={description.foreign_words}'
+        )
+        print('digraphs: ' + ', '.join(f'{pair}={count}' for pair, count in description.digraphs))
+        print(
+            'outside the alphabet: '
+            + ', '.join(f'{char!r}={count}' for char, count in description.outside_alphabet)
+        )
         return 0
 
     if args.command == 'coverage':

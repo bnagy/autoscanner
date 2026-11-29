@@ -13,11 +13,19 @@ analysis itself: a word is analysed the same way whether it is written ``silvae`
 from __future__ import annotations
 
 import tomllib
-from collections.abc import Mapping
+from collections import Counter
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
-from autoscanner.text import fold, is_letter
+from autoscanner.text import MACRA, VOWELS, fold, is_foreign_letter, is_letter
+
+#: The characters that print one vowel by writing a ligature of two.
+LIGATURES = frozenset({'æ', 'œ'})
+
+#: The macra, which the corpus uses to mark quantity.
+MACRON_CHARS = frozenset(MACRA)
 
 #: The repository's knowledge base, resolved from this file's location.
 KB_ROOT = Path(__file__).resolve().parents[2] / 'knowledge'
@@ -268,3 +276,102 @@ def normalise(text: str, profile: OrthographyProfile) -> NormalisedWord:
         profile=profile.name,
     )
 
+
+
+@dataclass(frozen=True, slots=True)
+class OrthographyReport:
+    """What a text does with the spellings a reader has to know about."""
+
+    words: int
+    consonants_written_u: int
+    consonants_written_i: int
+    vowels_written_u: int
+    vowels_written_i: int
+    digraphs: tuple[tuple[str, int], ...]
+    ligatures: int
+    macra_words: int
+    foreign_words: int
+    outside_alphabet: tuple[tuple[str, int], ...]
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return the report as a JSON-ready mapping.
+
+        Returns:
+            A mapping with the counts, ready to serialise.
+        """
+        return {
+            'words': self.words,
+            'consonants_written_u': self.consonants_written_u,
+            'consonants_written_i': self.consonants_written_i,
+            'vowels_written_u': self.vowels_written_u,
+            'vowels_written_i': self.vowels_written_i,
+            'digraphs': dict(self.digraphs),
+            'ligatures': self.ligatures,
+            'macra_words': self.macra_words,
+            'foreign_words': self.foreign_words,
+            'outside_alphabet': dict(self.outside_alphabet),
+        }
+
+
+def detect(texts: Iterable[str]) -> OrthographyReport:
+    """Describe how a text spells what a Latin analyser has to recognise.
+
+    The report is a description, not a decision: it says whether consonantal ``u`` is written
+    ``v`` or ``u``, whether digraphs are spelled out or ligatured, how much of the text carries
+    macra, and which characters fall outside the Latin alphabet with the counts. It is emitted
+    beside a coverage run so that a reader knows which orthography an input is in, and it
+    never changes an analysis.
+
+    Args:
+        texts: The words to describe, as printed.
+
+    Returns:
+        The report.
+    """
+    digraphs: Counter[str] = Counter()
+    outside: Counter[str] = Counter()
+    consonants_u = consonants_i = vowels_u = vowels_i = ligatures = macra = foreign = 0
+    words = 0
+    for text in texts:
+        words += 1
+        lowered = text.lower()
+        if any(char in MACRON_CHARS for char in lowered):
+            macra += 1
+        if any(char in LIGATURES for char in lowered):
+            ligatures += 1
+        if any(is_foreign_letter(char) for char in text):
+            foreign += 1
+        stripped = ''.join(char for char in lowered if is_letter(char) or char in LIGATURES)
+        for index, char in enumerate(stripped):
+            following = stripped[index + 1] if index + 1 < len(stripped) else ''
+            if char == 'v':
+                consonants_u += 1
+            elif char == 'j':
+                consonants_i += 1
+            elif char == 'u':
+                if following in VOWELS:
+                    consonants_u += 1
+                else:
+                    vowels_u += 1
+            elif char == 'i':
+                if following in VOWELS:
+                    consonants_i += 1
+                else:
+                    vowels_i += 1
+        for pair in ('ae', 'oe', 'au', 'eu', 'ei'):
+            digraphs[pair] += stripped.count(pair)
+        for char in text:
+            if not is_letter(char) and char not in LIGATURES and not is_foreign_letter(char):
+                outside[char] += 1
+    return OrthographyReport(
+        words=words,
+        consonants_written_u=consonants_u,
+        consonants_written_i=consonants_i,
+        vowels_written_u=vowels_u,
+        vowels_written_i=vowels_i,
+        digraphs=tuple(sorted(digraphs.items())),
+        ligatures=ligatures,
+        macra_words=macra,
+        foreign_words=foreign,
+        outside_alphabet=tuple(outside.most_common(20)),
+    )

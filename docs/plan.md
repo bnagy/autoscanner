@@ -80,6 +80,7 @@ text
 | `text` | normalisation, tokenisation, reversible span mapping |
 | `orthography` | variant grammar, orthography detection, canonical phonological keys |
 | `syllabify` | candidate syllable divisions per word, with legality rules as data |
+| `mine` | counting the rules over part of the corpus, for a held-out measurement |
 | `quantity` | nucleus weight candidates: lexicon, morphology, positional rules, input macra |
 | `phonology` | boundary phenomena: elision, prodelision, synizesis, hiatus |
 | `meters` | meter definitions; template mining; label normalisation |

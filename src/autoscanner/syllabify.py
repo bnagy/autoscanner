@@ -24,7 +24,7 @@ from itertools import pairwise, product
 from pathlib import Path
 
 from autoscanner.orthography import NormalisedWord, OrthographyProfile
-from autoscanner.text import VOWELS
+from autoscanner.text import VOWELS, is_foreign_letter
 
 #: The largest lattice any word may produce. No word in the corpus comes near it; it exists
 #: so that a rule error cannot turn into an unbounded search downstream.
@@ -351,7 +351,9 @@ def divisions(
     """
     chars = word.folded
     if not chars:
-        return WordLattice(word=word, divisions=(), notes=('no_letters',))
+        foreign = any(is_foreign_letter(char) for char, _ in word.dropped)
+        note = 'non_latin_script' if foreign else 'no_letters'
+        return WordLattice(word=word, divisions=(), notes=(note,))
     roles_of_letters = roles(word)
     if 'vowel' not in roles_of_letters and 'ambiguous' not in roles_of_letters:
         return WordLattice(word=word, divisions=(), notes=('no_nucleus',))

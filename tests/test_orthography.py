@@ -10,6 +10,7 @@ from autoscanner.orthography import (
     KB_ROOT,
     OrthographyProfile,
     ProfileError,
+    detect,
     load_profile,
     normalise,
 )
@@ -151,3 +152,24 @@ def test_the_loader_refuses_a_non_integer_join_cost(tmp_path: Path) -> None:
     )
     with pytest.raises(ProfileError):
         load_profile(path)
+
+
+def test_the_report_describes_how_a_text_spells() -> None:
+    """The detection report counts the spellings a reader has to know about."""
+    greek = '\u03b1\u1f50\u03c4\u1f78\u03c2'
+    report = detect(['silvae', 'siluae', 'caelum', 'Aen\u0113\u0101s,', greek])
+    assert report.words == 5
+    assert report.consonants_written_u == 2
+    assert report.vowels_written_u == 1
+    assert report.macra_words == 1
+    assert report.foreign_words == 1
+    assert ('ae', 4) in report.digraphs
+    assert (',', 1) in report.outside_alphabet
+
+
+def test_the_report_is_json_ready() -> None:
+    """The report serialises, and carries the digraph counts."""
+    payload = detect(['caelum']).as_dict()
+    assert payload['words'] == 1
+    assert payload['digraphs']['ae'] == 1
+

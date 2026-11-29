@@ -15,6 +15,10 @@ recommended. Implements milestone M1 of [`docs/plan.md`](../plan.md) §6.
 4. A syllabifier that returns every division of a word that is legal under the rules, each with
    spans into the original text, ranked, and bounded in number.
 5. A coverage measurement against gold, so that the gate is a number rather than an opinion.
+6. An orthography detection report: what an input text does with `u`/`v`, `i`/`j`, digraphs,
+   ligatures, macra and characters outside the alphabet, measured rather than asserted.
+7. A miner that counts the rules over one half of the pre-registered transfer split, so that the
+   gate can be measured on works the rules have never seen.
 
 Not in M1: syllable weights, and every decision that depends on quantity — elision, hiatus,
 synizesis, position, meter, feet. M1 produces divisions and nothing else. Where a hiatus or a
@@ -540,8 +544,8 @@ with the classical profile and the rules as committed:
 
 | run | words | coverage | count available | count cheapest | top-1 |
 |---|---|---|---|---|---|
-| classical | 1,177,558 | **99.9447%** | 99.9767% | 89.5899% | 86.8048% |
-| medievalised | 1,087,773 | **99.9457%** | 99.9910% | 88.9529% | 80.6031% |
+| classical | 1,177,558 | **99.9473%** | 99.9767% | 89.5906% | 86.8068% |
+| medievalised | 1,087,773 | **99.9469%** | 99.9910% | 88.9529% | 80.6037% |
 | held-out works, rules mined from the training half | 120,656 | **99.9354%** | 99.9702% | 89.5969% | 86.7508% |
 | the training half those rules came from | 1,056,902 | 99.9476% | 99.9775% | 89.5899% | 86.8132% |
 
@@ -562,9 +566,10 @@ and is reported as `rewrite_merges_boundary` rather than counted either way. And
 than the coverage figure by design: every medial `u` and `i` starts as a glide, because the printed
 character is never read (§12), so the corpus's vocalic readings cost 1 until the metre forces them.
 
-Strata, from the same runs: 139 words with no letters, 20 with no nucleus, 61 lattices at the bound,
-2 with an empty syllable, 116 lines excluded from the sample, and 13 words whose letters do not
-spell them. None is silently dropped.
+Strata, from the classical run: 8 words with no letters, 131 with Greek script, 20 with no nucleus,
+61 whose lattice hit its bound, 2 with an empty syllable, and 116 lines outside the headline
+sample. None is silently dropped, and a Greek word is reported as Greek rather than as an
+unscannable Latin one.
 
 ## 11. Rulings taken
 
@@ -599,4 +604,47 @@ Two points that might otherwise be reopened, settled before the note was submitt
    fallback: the metre is what decides, and some lines cannot be parsed without it. Horace's Epodes
    13.2 is one, where `siluae` must be three syllables for the line to scan at all, so the vocalic
    reading is the only reading that fits and the cost never comes into it.
+
+
+## 13. Mining the rules, so that the gate can be held out
+
+The rules in `knowledge/syllabify/` are counts, and counts taken over the whole corpus cannot
+measure generalisation: a cluster table that has seen the test works will divide them. `mine.py`
+therefore writes the same rules file from a chosen subset, and `autoscanner mine-syllable-rules`
+exposes it. The default subset is the training half of `splits/transfer.toml`, so the easy path is
+the honest one.
+
+**Interface.** `mine_syllable_rules(lines, profile) -> MinedRules` counts cluster shares,
+word-initial onsets, and whether each `u` or `i` before a vowel is a glide or a nucleus;
+`render_rules(mined, origin, minimum)` turns the counts into the TOML the syllabifier loads;
+`write_rules` writes it with the provenance in every `source` field. `MinedRules` holds the counts
+and nothing else, so the rendering can be tested without a file system.
+
+**What it counts, and what it does not.** A cluster is recorded when gold has shared it in at least
+`MIN_OCCURRENCES` instances, with the dominant split and one runner-up, exactly as the committed
+file records them. Onsets are word-initial only, because a glide can head a syllable but never
+begins a word in this spelling, and `u` and `i` are added to the inventory by hand for that reason.
+The two open letters are classified by whether they fall inside a syllable's onset, not by whether
+they begin one: a glide can sit inside an onset cluster (`tia`), and counting it as a nucleus there
+was a bug that cost a quarter of the ambiguous sites before it was found.
+
+**Invariants.** Mining writes only what it counted; every entry's `source` names the subset and the
+count; `minimum` bounds what becomes a rule, and a lower value is a test convenience rather than a
+policy. The rendered file loads through the same loader as the committed one, so nothing about the
+consumer changes.
+
+**Failure modes.** A word whose syllables do not spell it is skipped, as is a syllable with no vowel
+(elision leaves bare consonants in gold's own analysis). A cluster below the threshold is not a
+rule, and the syllabifier falls back to the longest attested onset, which is exactly the behaviour
+an unseen cluster gets — held-out data is mostly made of such clusters, so the fallback is part of
+what is being measured.
+
+**Tests.** That a cluster is counted where gold splits it; that the open letters are counted by
+their reading in both directions; that the rendered file loads back with the same values; and that
+the majority reading becomes the cost-free one. The measurement itself is the gate's, not a test
+fixture: `coverage --split held-out --rules rules-training.toml`.
+
+**What it established.** With rules mined from the training half alone, held-out coverage is
+99.9354% against 99.9476% on the half they came from — a gap of 0.012 points, which says the rules
+describe Latin rather than those eleven works. §10 carries the figures.
 

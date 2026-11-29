@@ -16,6 +16,7 @@ from autoscanner.syllabify import (
     spans,
     syllables,
 )
+from autoscanner.text import is_foreign_letter
 
 CLASSICAL = KB_ROOT / 'orthography' / 'classical.toml'
 LATIN = KB_ROOT / 'syllabify' / 'latin.toml'
@@ -99,7 +100,24 @@ def test_the_spelling_does_not_change_the_lattice(
     assert [(d.cuts, d.cost) for d in one.divisions] == [(d.cuts, d.cost) for d in two.divisions]
 
 
-def test_spans_tile_the_printed_word(profile: OrthographyProfile, rules: SyllableRules) -> None:
+def test_a_letter_of_another_script_is_not_a_latin_letter() -> None:
+    """Greek is a letter, just not one this analyser reads; punctuation is neither."""
+    assert is_foreign_letter('\u03b1')
+    assert is_foreign_letter('\u1f50')
+    assert not is_foreign_letter('a')
+    assert not is_foreign_letter('ā')
+    assert not is_foreign_letter('†')
+    assert not is_foreign_letter('—')
+
+
+def test_greek_words_get_their_own_note(
+    profile: OrthographyProfile, rules: SyllableRules
+) -> None:
+    """A Greek word is not an unscannable Latin word, and the report says which it is."""
+    greek = divisions(normalise('\u03b1\u1f50\u03c4\u1f78\u03c2', profile), profile, rules)
+    assert greek.notes == ('non_latin_script',)
+    marks = divisions(normalise('†', profile), profile, rules)
+    assert marks.notes == ('no_letters',)
     """Every syllable's span is contiguous, they run in order, and together they cover the word."""
     word = normalise('Aenēās,', profile)
     lattice = divisions(word, profile, rules)

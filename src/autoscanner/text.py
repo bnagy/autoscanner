@@ -8,6 +8,8 @@ word, and is decided later, from context, never from how the text prints it.
 
 from __future__ import annotations
 
+import unicodedata
+
 #: The vowels, including ``y``, which Latin uses for Greek words.
 VOWELS = frozenset('aeiouy')
 
@@ -55,3 +57,22 @@ def is_letter(char: str) -> bool:
     """
     plain, _ = fold(char)
     return len(plain) == 1 and plain.isascii() and plain.isalpha()
+
+
+def is_foreign_letter(char: str) -> bool:
+    """Return whether *char* is a letter of another script, such as Greek.
+
+    The corpus quotes Greek in some of its poems, and a Greek word is not an unscannable
+    Latin word: it is a word this analyser does not read yet. The distinction matters
+    because the two are reported as different strata.
+
+    Args:
+        char: One character as printed.
+
+    Returns:
+        True if the character is a letter outside the Latin alphabet.
+    """
+    if is_letter(char):
+        return False
+    decomposed = unicodedata.normalize('NFD', char)
+    return any(unicodedata.category(piece).startswith('L') for piece in decomposed)
