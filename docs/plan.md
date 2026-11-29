@@ -159,9 +159,13 @@ flagged, excluded from headline metrics, and reported as a separate stratum.
 **Splits.** Two, both pre-registered before tuning:
 
 - *interpolation*: a fixed seeded 10% of lines from each author;
-- *transfer*: whole authors held out, chosen for period and genre spread. Membership is a
-  ruling by the project lead; candidate sets are the didactic hexameter poets (Manilius,
-  Grattius, Columella, Germanicus) and one comic author.
+- *transfer*: whole works held out, chosen by a seeded algorithm so that the holdout is about
+  a tenth of the corpus by volume and its metrical composition resembles the corpus it comes
+  from. Works are atomic — books of one poem are never divided between the halves — and no
+  work is withheld if it is the last source of its meter. The selected set is frozen in
+  [`splits/transfer.toml`](../splits/transfer.toml): 11 works, 18,316 lines of 181,821
+  (10.07%), with hexameter, iambic senarius, pentameter and trochaic septenarius each near
+  10% and hendecasyllables over at 19.4% because the works that carry them are few.
 
 **Metrics**, reported per meter, per author and per stratum:
 
