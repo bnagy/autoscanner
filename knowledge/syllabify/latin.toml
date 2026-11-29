@@ -1,0 +1,1553 @@
+# The syllable rules for Latin, as data.
+#
+# Derived from the hypotactic corpus (CC-BY-SA-4.0, D. Chamberlain), so this file is
+# share-alike like everything else mined from it; see docs/data.md. Every entry carries
+# the count that produced it and the date it was taken.
+#
+# Onsets are listed because the set is short and closed: the inventory below is every
+# cluster that begins a word in the canonical corpus, with the number of words it begins.
+[boundary]
+muta_cum_liquida = "single_onset_first"
+source = "a stop plus liquid heads a syllable 43,729 times and is split 1,520 times in gold, 2026-11-29"
+
+[ambiguous]
+letters = "iu"
+consonantal_cost = 0
+vocalic_cost = 1
+source = "between vowels, consonantal 29,785 to vocalic 103 for u and 4,096 to 2,181 for i, 2026-11-29"
+
+[[indivisible]]
+letters = "qu"
+source = "no gold boundary falls inside qu in 1,178,345 words, 2026-11-29"
+
+[[indivisible]]
+letters = "gu"
+source = "no gold boundary falls inside gu in 1,178,345 words, 2026-11-29"
+
+
+[[onset]]
+letters = "u"
+source = "the glide reading of u heads a syllable; the corpus prints it v word-initially in 56,012 words, 2026-11-29"
+
+[[onset]]
+letters = "i"
+source = "the glide reading of i heads a syllable; the corpus prints it j word-initially in 16,500 words, 2026-11-29"
+[[onset]]
+letters = "b"
+source = "begins 8252 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "bl"
+source = "begins 399 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "br"
+source = "begins 1076 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "c"
+source = "begins 75784 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "ch"
+source = "begins 863 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "chl"
+source = "begins 69 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "chr"
+source = "begins 207 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "cl"
+source = "begins 3297 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "cn"
+source = "begins 37 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "cr"
+source = "begins 5874 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "ct"
+source = "begins 15 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "cth"
+source = "begins 4 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "d"
+source = "begins 54789 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "dr"
+source = "begins 248 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "f"
+source = "begins 43394 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "fl"
+source = "begins 4810 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "fr"
+source = "begins 5354 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "g"
+source = "begins 9081 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "gl"
+source = "begins 1024 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "gn"
+source = "begins 350 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "gr"
+source = "begins 4235 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "h"
+source = "begins 38207 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "k"
+source = "begins 67 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "l"
+source = "begins 35707 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "m"
+source = "begins 77002 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "ml"
+source = "begins 1 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "mn"
+source = "begins 69 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "n"
+source = "begins 67304 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "p"
+source = "begins 66138 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "ph"
+source = "begins 2139 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "phl"
+source = "begins 71 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "phr"
+source = "begins 413 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "phth"
+source = "begins 2 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "pl"
+source = "begins 4496 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "pr"
+source = "begins 22941 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "ps"
+source = "begins 93 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "pt"
+source = "begins 30 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "pth"
+source = "begins 10 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "q"
+source = "begins 51725 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "r"
+source = "begins 32718 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "rh"
+source = "begins 328 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "s"
+source = "begins 86217 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "sc"
+source = "begins 4326 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "sch"
+source = "begins 23 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "scl"
+source = "begins 1 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "scr"
+source = "begins 573 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "sm"
+source = "begins 17 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "sp"
+source = "begins 4633 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "sph"
+source = "begins 19 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "spl"
+source = "begins 121 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "spr"
+source = "begins 56 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "sq"
+source = "begins 207 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "st"
+source = "begins 4471 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "sth"
+source = "begins 14 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "stl"
+source = "begins 1 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "str"
+source = "begins 1017 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "t"
+source = "begins 63562 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "th"
+source = "begins 1904 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "thr"
+source = "begins 172 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "tl"
+source = "begins 6 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "tm"
+source = "begins 19 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "tr"
+source = "begins 7029 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "x"
+source = "begins 48 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "z"
+source = "begins 244 words in gold, 2026-11-29"
+
+[[onset]]
+letters = "zm"
+source = "begins 15 words in gold, 2026-11-29"
+
+[[cluster]]
+letters = "b"
+coda = 0
+also = 1
+source = "gold shares b as 0+1 in 55358 of 59063 cases, 2026-11-29"
+
+# How gold shares a run of consonants between two syllables, measured from the corpus.
+# A cluster the corpus has not seen falls back to the longest attested onset.
+
+[[cluster]]
+letters = "bb"
+coda = 1
+source = "gold shares bb as 1+1 in 21 of 21 cases, 2026-11-29"
+
+[[cluster]]
+letters = "bd"
+coda = 1
+source = "gold shares bd as 1+1 in 612 of 612 cases, 2026-11-29"
+
+[[cluster]]
+letters = "bh"
+coda = 1
+source = "gold shares bh as 1+1 in 20 of 20 cases, 2026-11-29"
+
+[[cluster]]
+letters = "bl"
+coda = 1
+also = 0
+source = "gold shares bl as 1+1 in 853 of 1066 cases, 2026-11-29"
+
+[[cluster]]
+letters = "bm"
+coda = 1
+source = "gold shares bm as 1+1 in 75 of 75 cases, 2026-11-29"
+
+[[cluster]]
+letters = "bn"
+coda = 1
+source = "gold shares bn as 1+1 in 179 of 179 cases, 2026-11-29"
+
+[[cluster]]
+letters = "bp"
+coda = 1
+source = "gold shares bp as 1+1 in 34 of 34 cases, 2026-11-29"
+
+[[cluster]]
+letters = "br"
+coda = 0
+also = 1
+source = "gold shares br as 0+2 in 2353 of 2791 cases, 2026-11-29"
+
+[[cluster]]
+letters = "bs"
+coda = 1
+source = "gold shares bs as 1+1 in 1406 of 1406 cases, 2026-11-29"
+
+[[cluster]]
+letters = "bsc"
+coda = 1
+also = 2
+source = "gold shares bsc as 1+2 in 381 of 432 cases, 2026-11-29"
+
+[[cluster]]
+letters = "bst"
+coda = 1
+also = 2
+source = "gold shares bst as 1+2 in 334 of 635 cases, 2026-11-29"
+
+[[cluster]]
+letters = "bstr"
+coda = 1
+also = 2
+source = "gold shares bstr as 1+3 in 83 of 143 cases, 2026-11-29"
+
+[[cluster]]
+letters = "bt"
+coda = 1
+source = "gold shares bt as 1+1 in 327 of 327 cases, 2026-11-29"
+
+[[cluster]]
+letters = "btr"
+coda = 1
+source = "gold shares btr as 1+2 in 69 of 69 cases, 2026-11-29"
+
+[[cluster]]
+letters = "c"
+coda = 0
+also = 1
+source = "gold shares c as 0+1 in 64594 of 64813 cases, 2026-11-29"
+
+[[cluster]]
+letters = "cc"
+coda = 1
+also = 2
+source = "gold shares cc as 1+1 in 5072 of 5073 cases, 2026-11-29"
+
+[[cluster]]
+letters = "cch"
+coda = 1
+source = "gold shares cch as 1+2 in 828 of 828 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ccl"
+coda = 1
+source = "gold shares ccl as 1+2 in 32 of 32 cases, 2026-11-29"
+
+[[cluster]]
+letters = "cd"
+coda = 1
+source = "gold shares cd as 1+1 in 83 of 83 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ch"
+coda = 0
+also = 1
+source = "gold shares ch as 0+2 in 1468 of 1478 cases, 2026-11-29"
+
+[[cluster]]
+letters = "chm"
+coda = 2
+source = "gold shares chm as 2+1 in 43 of 43 cases, 2026-11-29"
+
+[[cluster]]
+letters = "cl"
+coda = 0
+also = 1
+source = "gold shares cl as 0+2 in 934 of 936 cases, 2026-11-29"
+
+[[cluster]]
+letters = "cn"
+coda = 1
+also = 0
+source = "gold shares cn as 1+1 in 158 of 161 cases, 2026-11-29"
+
+[[cluster]]
+letters = "cq"
+coda = 1
+source = "gold shares cq as 1+1 in 697 of 697 cases, 2026-11-29"
+
+[[cluster]]
+letters = "cr"
+coda = 0
+also = 1
+source = "gold shares cr as 0+2 in 4293 of 4295 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ct"
+coda = 1
+also = 2
+source = "gold shares ct as 1+1 in 21683 of 21684 cases, 2026-11-29"
+
+[[cluster]]
+letters = "cth"
+coda = 1
+source = "gold shares cth as 1+2 in 27 of 27 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ctr"
+coda = 1
+source = "gold shares ctr as 1+2 in 211 of 211 cases, 2026-11-29"
+
+[[cluster]]
+letters = "d"
+coda = 0
+also = 1
+source = "gold shares d as 0+1 in 61462 of 67046 cases, 2026-11-29"
+
+[[cluster]]
+letters = "dc"
+coda = 1
+source = "gold shares dc as 1+1 in 213 of 213 cases, 2026-11-29"
+
+[[cluster]]
+letters = "dcl"
+coda = 1
+source = "gold shares dcl as 1+2 in 24 of 24 cases, 2026-11-29"
+
+[[cluster]]
+letters = "dd"
+coda = 1
+source = "gold shares dd as 1+1 in 1865 of 1865 cases, 2026-11-29"
+
+[[cluster]]
+letters = "df"
+coda = 1
+source = "gold shares df as 1+1 in 334 of 334 cases, 2026-11-29"
+
+[[cluster]]
+letters = "dfl"
+coda = 1
+source = "gold shares dfl as 1+2 in 91 of 91 cases, 2026-11-29"
+
+[[cluster]]
+letters = "dgr"
+coda = 1
+source = "gold shares dgr as 1+2 in 47 of 47 cases, 2026-11-29"
+
+[[cluster]]
+letters = "dh"
+coda = 1
+source = "gold shares dh as 1+1 in 505 of 505 cases, 2026-11-29"
+
+[[cluster]]
+letters = "dl"
+coda = 1
+source = "gold shares dl as 1+1 in 141 of 141 cases, 2026-11-29"
+
+[[cluster]]
+letters = "dm"
+coda = 1
+also = 0
+source = "gold shares dm as 1+1 in 729 of 735 cases, 2026-11-29"
+
+[[cluster]]
+letters = "dn"
+coda = 1
+source = "gold shares dn as 1+1 in 286 of 286 cases, 2026-11-29"
+
+[[cluster]]
+letters = "dp"
+coda = 1
+source = "gold shares dp as 1+1 in 85 of 85 cases, 2026-11-29"
+
+[[cluster]]
+letters = "dq"
+coda = 1
+source = "gold shares dq as 1+1 in 618 of 618 cases, 2026-11-29"
+
+[[cluster]]
+letters = "dr"
+coda = 0
+also = 1
+source = "gold shares dr as 0+2 in 561 of 643 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ds"
+coda = 1
+source = "gold shares ds as 1+1 in 612 of 612 cases, 2026-11-29"
+
+[[cluster]]
+letters = "dsp"
+coda = 1
+source = "gold shares dsp as 1+2 in 118 of 118 cases, 2026-11-29"
+
+[[cluster]]
+letters = "dst"
+coda = 1
+source = "gold shares dst as 1+2 in 37 of 37 cases, 2026-11-29"
+
+[[cluster]]
+letters = "dstr"
+coda = 1
+source = "gold shares dstr as 1+3 in 41 of 41 cases, 2026-11-29"
+
+[[cluster]]
+letters = "f"
+coda = 0
+source = "gold shares f as 0+1 in 6099 of 6099 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ff"
+coda = 1
+source = "gold shares ff as 1+1 in 2439 of 2439 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ffl"
+coda = 1
+source = "gold shares ffl as 1+2 in 143 of 143 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ffr"
+coda = 1
+source = "gold shares ffr as 1+2 in 66 of 66 cases, 2026-11-29"
+
+[[cluster]]
+letters = "fl"
+coda = 0
+source = "gold shares fl as 0+2 in 214 of 214 cases, 2026-11-29"
+
+[[cluster]]
+letters = "fr"
+coda = 0
+source = "gold shares fr as 0+2 in 267 of 267 cases, 2026-11-29"
+
+[[cluster]]
+letters = "g"
+coda = 0
+also = 1
+source = "gold shares g as 0+1 in 32722 of 32914 cases, 2026-11-29"
+
+[[cluster]]
+letters = "gd"
+coda = 1
+source = "gold shares gd as 1+1 in 62 of 62 cases, 2026-11-29"
+
+[[cluster]]
+letters = "gg"
+coda = 1
+source = "gold shares gg as 1+1 in 208 of 208 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ggr"
+coda = 1
+source = "gold shares ggr as 1+2 in 47 of 47 cases, 2026-11-29"
+
+[[cluster]]
+letters = "gl"
+coda = 0
+source = "gold shares gl as 0+2 in 115 of 115 cases, 2026-11-29"
+
+[[cluster]]
+letters = "gm"
+coda = 1
+also = 0
+source = "gold shares gm as 1+1 in 746 of 747 cases, 2026-11-29"
+
+[[cluster]]
+letters = "gn"
+coda = 0
+also = 1
+source = "gold shares gn as 0+2 in 11809 of 11896 cases, 2026-11-29"
+
+[[cluster]]
+letters = "gr"
+coda = 0
+source = "gold shares gr as 0+2 in 2537 of 2537 cases, 2026-11-29"
+
+[[cluster]]
+letters = "h"
+coda = 0
+source = "gold shares h as 0+1 in 7776 of 7776 cases, 2026-11-29"
+
+[[cluster]]
+letters = "l"
+coda = 0
+also = 1
+source = "gold shares l as 0+1 in 73419 of 76867 cases, 2026-11-29"
+
+[[cluster]]
+letters = "lb"
+coda = 1
+source = "gold shares lb as 1+1 in 404 of 404 cases, 2026-11-29"
+
+[[cluster]]
+letters = "lc"
+coda = 1
+source = "gold shares lc as 1+1 in 1922 of 1922 cases, 2026-11-29"
+
+[[cluster]]
+letters = "lch"
+coda = 1
+source = "gold shares lch as 1+2 in 283 of 283 cases, 2026-11-29"
+
+[[cluster]]
+letters = "lchr"
+coda = 1
+source = "gold shares lchr as 1+3 in 304 of 304 cases, 2026-11-29"
+
+[[cluster]]
+letters = "lcm"
+coda = 2
+source = "gold shares lcm as 2+1 in 28 of 28 cases, 2026-11-29"
+
+[[cluster]]
+letters = "lcr"
+coda = 1
+source = "gold shares lcr as 1+2 in 174 of 174 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ld"
+coda = 1
+source = "gold shares ld as 1+1 in 22 of 22 cases, 2026-11-29"
+
+[[cluster]]
+letters = "lf"
+coda = 1
+source = "gold shares lf as 1+1 in 25 of 25 cases, 2026-11-29"
+
+[[cluster]]
+letters = "lg"
+coda = 1
+source = "gold shares lg as 1+1 in 1048 of 1048 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ll"
+coda = 1
+also = 0
+source = "gold shares ll as 1+1 in 29364 of 29378 cases, 2026-11-29"
+
+[[cluster]]
+letters = "lm"
+coda = 1
+also = 0
+source = "gold shares lm as 1+1 in 1019 of 1134 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ln"
+coda = 1
+source = "gold shares ln as 1+1 in 993 of 993 cases, 2026-11-29"
+
+[[cluster]]
+letters = "lp"
+coda = 1
+source = "gold shares lp as 1+1 in 657 of 657 cases, 2026-11-29"
+
+[[cluster]]
+letters = "lph"
+coda = 1
+source = "gold shares lph as 1+2 in 196 of 196 cases, 2026-11-29"
+
+[[cluster]]
+letters = "lq"
+coda = 1
+also = 0
+source = "gold shares lq as 1+1 in 39 of 41 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ls"
+coda = 1
+also = 0
+source = "gold shares ls as 1+1 in 1774 of 1792 cases, 2026-11-29"
+
+[[cluster]]
+letters = "lt"
+coda = 1
+source = "gold shares lt as 1+1 in 8945 of 8945 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ltr"
+coda = 1
+source = "gold shares ltr as 1+2 in 560 of 560 cases, 2026-11-29"
+
+[[cluster]]
+letters = "m"
+coda = 0
+also = 1
+source = "gold shares m as 0+1 in 64066 of 67832 cases, 2026-11-29"
+
+[[cluster]]
+letters = "mb"
+coda = 1
+also = 2
+source = "gold shares mb as 1+1 in 1915 of 1916 cases, 2026-11-29"
+
+[[cluster]]
+letters = "mbr"
+coda = 1
+source = "gold shares mbr as 1+2 in 2179 of 2179 cases, 2026-11-29"
+
+[[cluster]]
+letters = "mc"
+coda = 1
+also = 0
+source = "gold shares mc as 1+1 in 42 of 43 cases, 2026-11-29"
+
+[[cluster]]
+letters = "md"
+coda = 1
+source = "gold shares md as 1+1 in 264 of 264 cases, 2026-11-29"
+
+[[cluster]]
+letters = "mf"
+coda = 1
+source = "gold shares mf as 1+1 in 47 of 47 cases, 2026-11-29"
+
+[[cluster]]
+letters = "mfl"
+coda = 1
+source = "gold shares mfl as 1+2 in 26 of 26 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ml"
+coda = 1
+source = "gold shares ml as 1+1 in 45 of 45 cases, 2026-11-29"
+
+[[cluster]]
+letters = "mm"
+coda = 1
+source = "gold shares mm as 1+1 in 5571 of 5571 cases, 2026-11-29"
+
+[[cluster]]
+letters = "mn"
+coda = 1
+source = "gold shares mn as 1+1 in 7534 of 7534 cases, 2026-11-29"
+
+[[cluster]]
+letters = "mp"
+coda = 1
+source = "gold shares mp as 1+1 in 8068 of 8068 cases, 2026-11-29"
+
+[[cluster]]
+letters = "mph"
+coda = 1
+source = "gold shares mph as 1+2 in 984 of 984 cases, 2026-11-29"
+
+[[cluster]]
+letters = "mpl"
+coda = 1
+source = "gold shares mpl as 1+2 in 2251 of 2251 cases, 2026-11-29"
+
+[[cluster]]
+letters = "mpr"
+coda = 1
+source = "gold shares mpr as 1+2 in 535 of 535 cases, 2026-11-29"
+
+[[cluster]]
+letters = "mps"
+coda = 2
+also = 1
+source = "gold shares mps as 2+1 in 180 of 199 cases, 2026-11-29"
+
+[[cluster]]
+letters = "mpt"
+coda = 2
+also = 1
+source = "gold shares mpt as 2+1 in 1232 of 1250 cases, 2026-11-29"
+
+[[cluster]]
+letters = "mq"
+coda = 1
+source = "gold shares mq as 1+1 in 11158 of 11158 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ms"
+coda = 1
+source = "gold shares ms as 1+1 in 21 of 21 cases, 2026-11-29"
+
+[[cluster]]
+letters = "msp"
+coda = 1
+source = "gold shares msp as 1+2 in 64 of 64 cases, 2026-11-29"
+
+[[cluster]]
+letters = "mst"
+coda = 1
+source = "gold shares mst as 1+2 in 26 of 26 cases, 2026-11-29"
+
+[[cluster]]
+letters = "mt"
+coda = 1
+source = "gold shares mt as 1+1 in 21 of 21 cases, 2026-11-29"
+
+[[cluster]]
+letters = "n"
+coda = 0
+also = 1
+source = "gold shares n as 0+1 in 91674 of 98852 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nb"
+coda = 1
+source = "gold shares nb as 1+1 in 55 of 55 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nc"
+coda = 1
+also = 2
+source = "gold shares nc as 1+1 in 6242 of 6260 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nch"
+coda = 1
+source = "gold shares nch as 1+2 in 179 of 179 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ncl"
+coda = 1
+source = "gold shares ncl as 1+2 in 548 of 548 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ncr"
+coda = 1
+source = "gold shares ncr as 1+2 in 371 of 371 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nct"
+coda = 2
+also = 1
+source = "gold shares nct as 2+1 in 2359 of 2377 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nd"
+coda = 1
+also = 2
+source = "gold shares nd as 1+1 in 22351 of 22541 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ndr"
+coda = 1
+source = "gold shares ndr as 1+2 in 259 of 259 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nf"
+coda = 1
+source = "gold shares nf as 1+1 in 2534 of 2534 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nfl"
+coda = 1
+source = "gold shares nfl as 1+2 in 133 of 133 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nfr"
+coda = 1
+source = "gold shares nfr as 1+2 in 156 of 156 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ng"
+coda = 1
+source = "gold shares ng as 1+1 in 9398 of 9398 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ngl"
+coda = 1
+source = "gold shares ngl as 1+2 in 32 of 32 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ngr"
+coda = 1
+source = "gold shares ngr as 1+2 in 341 of 341 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nh"
+coda = 1
+source = "gold shares nh as 1+1 in 363 of 363 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nl"
+coda = 1
+source = "gold shares nl as 1+1 in 380 of 380 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nm"
+coda = 1
+source = "gold shares nm as 1+1 in 568 of 568 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nn"
+coda = 1
+also = 0
+source = "gold shares nn as 1+1 in 3074 of 3076 cases, 2026-11-29"
+
+[[cluster]]
+letters = "np"
+coda = 1
+source = "gold shares np as 1+1 in 669 of 669 cases, 2026-11-29"
+
+[[cluster]]
+letters = "npl"
+coda = 1
+source = "gold shares npl as 1+2 in 176 of 176 cases, 2026-11-29"
+
+[[cluster]]
+letters = "npr"
+coda = 1
+source = "gold shares npr as 1+2 in 142 of 142 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nq"
+coda = 1
+also = 0
+source = "gold shares nq as 1+1 in 2391 of 2392 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nr"
+coda = 1
+source = "gold shares nr as 1+1 in 310 of 310 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ns"
+coda = 1
+also = 2
+source = "gold shares ns as 1+1 in 7853 of 8228 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nsc"
+coda = 1
+also = 2
+source = "gold shares nsc as 1+2 in 378 of 405 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nscr"
+coda = 1
+also = 2
+source = "gold shares nscr as 1+3 in 48 of 53 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nsf"
+coda = 2
+source = "gold shares nsf as 2+1 in 93 of 93 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nsm"
+coda = 2
+source = "gold shares nsm as 2+1 in 51 of 51 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nsp"
+coda = 1
+also = 2
+source = "gold shares nsp as 1+2 in 492 of 501 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nsq"
+coda = 2
+also = 1
+source = "gold shares nsq as 2+1 in 218 of 220 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nst"
+coda = 1
+also = 2
+source = "gold shares nst as 1+2 in 989 of 1026 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nstr"
+coda = 2
+also = 1
+source = "gold shares nstr as 2+2 in 683 of 858 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nt"
+coda = 1
+also = 2
+source = "gold shares nt as 1+1 in 42609 of 42620 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nth"
+coda = 1
+also = 3
+source = "gold shares nth as 1+2 in 541 of 542 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ntq"
+coda = 2
+also = 1
+source = "gold shares ntq as 2+1 in 637 of 641 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ntr"
+coda = 1
+source = "gold shares ntr as 1+2 in 1985 of 1985 cases, 2026-11-29"
+
+[[cluster]]
+letters = "nx"
+coda = 1
+also = 2
+source = "gold shares nx as 1+1 in 450 of 451 cases, 2026-11-29"
+
+[[cluster]]
+letters = "p"
+coda = 0
+also = 1
+source = "gold shares p as 0+1 in 30857 of 30860 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ph"
+coda = 0
+also = 1
+source = "gold shares ph as 0+2 in 1165 of 1167 cases, 2026-11-29"
+
+[[cluster]]
+letters = "phn"
+coda = 0
+also = 2
+source = "gold shares phn as 0+3 in 50 of 54 cases, 2026-11-29"
+
+[[cluster]]
+letters = "phr"
+coda = 0
+source = "gold shares phr as 0+3 in 51 of 51 cases, 2026-11-29"
+
+[[cluster]]
+letters = "pl"
+coda = 0
+source = "gold shares pl as 0+2 in 569 of 569 cases, 2026-11-29"
+
+[[cluster]]
+letters = "pp"
+coda = 1
+source = "gold shares pp as 1+1 in 2784 of 2784 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ppl"
+coda = 1
+source = "gold shares ppl as 1+2 in 397 of 397 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ppr"
+coda = 1
+source = "gold shares ppr as 1+2 in 181 of 181 cases, 2026-11-29"
+
+[[cluster]]
+letters = "pr"
+coda = 0
+also = 1
+source = "gold shares pr as 0+2 in 1274 of 1275 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ps"
+coda = 1
+also = 0
+source = "gold shares ps as 1+1 in 4978 of 5000 cases, 2026-11-29"
+
+[[cluster]]
+letters = "pst"
+coda = 2
+source = "gold shares pst as 2+1 in 24 of 24 cases, 2026-11-29"
+
+[[cluster]]
+letters = "pt"
+coda = 1
+also = 0
+source = "gold shares pt as 1+1 in 5985 of 5998 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ptr"
+coda = 1
+source = "gold shares ptr as 1+2 in 205 of 205 cases, 2026-11-29"
+
+[[cluster]]
+letters = "q"
+coda = 0
+source = "gold shares q as 0+1 in 30020 of 30020 cases, 2026-11-29"
+
+[[cluster]]
+letters = "r"
+coda = 0
+also = 1
+source = "gold shares r as 0+1 in 157543 of 165819 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rb"
+coda = 1
+also = 0
+source = "gold shares rb as 1+1 in 8198 of 8203 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rc"
+coda = 1
+also = 0
+source = "gold shares rc as 1+1 in 5709 of 5712 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rch"
+coda = 1
+source = "gold shares rch as 1+2 in 170 of 170 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rcl"
+coda = 1
+source = "gold shares rcl as 1+2 in 757 of 757 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rct"
+coda = 2
+source = "gold shares rct as 2+1 in 171 of 171 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rd"
+coda = 1
+source = "gold shares rd as 1+1 in 4467 of 4467 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rf"
+coda = 1
+source = "gold shares rf as 1+1 in 634 of 634 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rfl"
+coda = 1
+source = "gold shares rfl as 1+2 in 20 of 20 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rfr"
+coda = 1
+source = "gold shares rfr as 1+2 in 47 of 47 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rg"
+coda = 1
+source = "gold shares rg as 1+1 in 6549 of 6549 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rh"
+coda = 1
+also = 0
+source = "gold shares rh as 1+1 in 59 of 62 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rl"
+coda = 1
+source = "gold shares rl as 1+1 in 133 of 133 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rm"
+coda = 1
+source = "gold shares rm as 1+1 in 7287 of 7287 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rn"
+coda = 1
+source = "gold shares rn as 1+1 in 5628 of 5628 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rp"
+coda = 1
+source = "gold shares rp as 1+1 in 4173 of 4173 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rph"
+coda = 1
+source = "gold shares rph as 1+2 in 72 of 72 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rpl"
+coda = 1
+source = "gold shares rpl as 1+2 in 26 of 26 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rpr"
+coda = 1
+source = "gold shares rpr as 1+2 in 41 of 41 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rps"
+coda = 2
+also = 1
+source = "gold shares rps as 2+1 in 46 of 49 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rq"
+coda = 1
+also = 0
+source = "gold shares rq as 1+1 in 1984 of 1986 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rr"
+coda = 1
+also = 2
+source = "gold shares rr as 1+1 in 10882 of 10884 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rrh"
+coda = 1
+source = "gold shares rrh as 1+2 in 279 of 279 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rs"
+coda = 1
+also = 2
+source = "gold shares rs as 1+1 in 5731 of 5733 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rsp"
+coda = 1
+source = "gold shares rsp as 1+2 in 72 of 72 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rsq"
+coda = 2
+also = 1
+source = "gold shares rsq as 2+1 in 47 of 48 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rst"
+coda = 1
+also = 2
+source = "gold shares rst as 1+2 in 135 of 137 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rstr"
+coda = 1
+source = "gold shares rstr as 1+3 in 21 of 21 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rt"
+coda = 1
+also = 0
+source = "gold shares rt as 1+1 in 18511 of 18530 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rth"
+coda = 1
+source = "gold shares rth as 1+2 in 322 of 322 cases, 2026-11-29"
+
+[[cluster]]
+letters = "rtq"
+coda = 2
+source = "gold shares rtq as 2+1 in 30 of 30 cases, 2026-11-29"
+
+[[cluster]]
+letters = "s"
+coda = 0
+also = 1
+source = "gold shares s as 0+1 in 23796 of 24179 cases, 2026-11-29"
+
+[[cluster]]
+letters = "sb"
+coda = 1
+also = 0
+source = "gold shares sb as 1+1 in 127 of 137 cases, 2026-11-29"
+
+[[cluster]]
+letters = "sc"
+coda = 0
+also = 1
+source = "gold shares sc as 0+2 in 6008 of 8878 cases, 2026-11-29"
+
+[[cluster]]
+letters = "sch"
+coda = 1
+also = 0
+source = "gold shares sch as 1+2 in 46 of 49 cases, 2026-11-29"
+
+[[cluster]]
+letters = "scr"
+coda = 1
+also = 0
+source = "gold shares scr as 1+2 in 255 of 302 cases, 2026-11-29"
+
+[[cluster]]
+letters = "sd"
+coda = 1
+source = "gold shares sd as 1+1 in 120 of 120 cases, 2026-11-29"
+
+[[cluster]]
+letters = "sdr"
+coda = 1
+source = "gold shares sdr as 1+2 in 28 of 28 cases, 2026-11-29"
+
+[[cluster]]
+letters = "sg"
+coda = 1
+source = "gold shares sg as 1+1 in 95 of 95 cases, 2026-11-29"
+
+[[cluster]]
+letters = "sm"
+coda = 1
+source = "gold shares sm as 1+1 in 148 of 148 cases, 2026-11-29"
+
+[[cluster]]
+letters = "sn"
+coda = 1
+source = "gold shares sn as 1+1 in 274 of 274 cases, 2026-11-29"
+
+[[cluster]]
+letters = "sp"
+coda = 1
+also = 0
+source = "gold shares sp as 1+1 in 2331 of 4475 cases, 2026-11-29"
+
+[[cluster]]
+letters = "spl"
+coda = 1
+also = 0
+source = "gold shares spl as 1+2 in 33 of 39 cases, 2026-11-29"
+
+[[cluster]]
+letters = "sq"
+coda = 1
+also = 0
+source = "gold shares sq as 1+1 in 10518 of 10550 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ss"
+coda = 1
+also = 2
+source = "gold shares ss as 1+1 in 21367 of 21368 cases, 2026-11-29"
+
+[[cluster]]
+letters = "st"
+coda = 1
+also = 0
+source = "gold shares st as 1+1 in 19768 of 20704 cases, 2026-11-29"
+
+[[cluster]]
+letters = "sth"
+coda = 2
+also = 1
+source = "gold shares sth as 2+1 in 73 of 140 cases, 2026-11-29"
+
+[[cluster]]
+letters = "sthm"
+coda = 1
+source = "gold shares sthm as 1+3 in 40 of 40 cases, 2026-11-29"
+
+[[cluster]]
+letters = "stm"
+coda = 2
+source = "gold shares stm as 2+1 in 31 of 31 cases, 2026-11-29"
+
+[[cluster]]
+letters = "stn"
+coda = 2
+also = 1
+source = "gold shares stn as 2+1 in 54 of 59 cases, 2026-11-29"
+
+[[cluster]]
+letters = "stq"
+coda = 2
+also = 1
+source = "gold shares stq as 2+1 in 597 of 599 cases, 2026-11-29"
+
+[[cluster]]
+letters = "str"
+coda = 1
+also = 0
+source = "gold shares str as 1+2 in 6515 of 6822 cases, 2026-11-29"
+
+[[cluster]]
+letters = "t"
+coda = 0
+also = 1
+source = "gold shares t as 0+1 in 107842 of 111459 cases, 2026-11-29"
+
+[[cluster]]
+letters = "tc"
+coda = 1
+source = "gold shares tc as 1+1 in 30 of 30 cases, 2026-11-29"
+
+[[cluster]]
+letters = "th"
+coda = 0
+source = "gold shares th as 0+2 in 2104 of 2104 cases, 2026-11-29"
+
+[[cluster]]
+letters = "thr"
+coda = 0
+source = "gold shares thr as 0+3 in 107 of 107 cases, 2026-11-29"
+
+[[cluster]]
+letters = "tl"
+coda = 0
+source = "gold shares tl as 0+2 in 101 of 101 cases, 2026-11-29"
+
+[[cluster]]
+letters = "tn"
+coda = 1
+source = "gold shares tn as 1+1 in 207 of 207 cases, 2026-11-29"
+
+[[cluster]]
+letters = "tq"
+coda = 1
+also = 0
+source = "gold shares tq as 1+1 in 6772 of 6773 cases, 2026-11-29"
+
+[[cluster]]
+letters = "tr"
+coda = 0
+also = 1
+source = "gold shares tr as 0+2 in 8114 of 8115 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ts"
+coda = 1
+source = "gold shares ts as 1+1 in 111 of 111 cases, 2026-11-29"
+
+[[cluster]]
+letters = "tt"
+coda = 1
+source = "gold shares tt as 1+1 in 3729 of 3729 cases, 2026-11-29"
+
+[[cluster]]
+letters = "ttr"
+coda = 1
+source = "gold shares ttr as 1+2 in 73 of 73 cases, 2026-11-29"
+
+[[cluster]]
+letters = "x"
+coda = 0
+also = 1
+source = "gold shares x as 0+1 in 8940 of 12271 cases, 2026-11-29"
+
+[[cluster]]
+letters = "xc"
+coda = 1
+source = "gold shares xc as 1+1 in 1199 of 1199 cases, 2026-11-29"
+
+[[cluster]]
+letters = "xcl"
+coda = 1
+source = "gold shares xcl as 1+2 in 159 of 159 cases, 2026-11-29"
+
+[[cluster]]
+letters = "xcr"
+coda = 1
+source = "gold shares xcr as 1+2 in 46 of 46 cases, 2026-11-29"
+
+[[cluster]]
+letters = "xd"
+coda = 1
+also = 0
+source = "gold shares xd as 1+1 in 11 of 21 cases, 2026-11-29"
+
+[[cluster]]
+letters = "xh"
+coda = 1
+source = "gold shares xh as 1+1 in 206 of 206 cases, 2026-11-29"
+
+[[cluster]]
+letters = "xp"
+coda = 1
+source = "gold shares xp as 1+1 in 1151 of 1151 cases, 2026-11-29"
+
+[[cluster]]
+letters = "xpl"
+coda = 1
+source = "gold shares xpl as 1+2 in 237 of 237 cases, 2026-11-29"
+
+[[cluster]]
+letters = "xpr"
+coda = 1
+source = "gold shares xpr as 1+2 in 108 of 108 cases, 2026-11-29"
+
+[[cluster]]
+letters = "xq"
+coda = 1
+source = "gold shares xq as 1+1 in 280 of 280 cases, 2026-11-29"
+
+[[cluster]]
+letters = "xs"
+coda = 1
+source = "gold shares xs as 1+1 in 505 of 505 cases, 2026-11-29"
+
+[[cluster]]
+letters = "xsc"
+coda = 1
+source = "gold shares xsc as 1+2 in 22 of 22 cases, 2026-11-29"
+
+[[cluster]]
+letters = "xsp"
+coda = 1
+source = "gold shares xsp as 1+2 in 197 of 197 cases, 2026-11-29"
+
+[[cluster]]
+letters = "xst"
+coda = 1
+source = "gold shares xst as 1+2 in 158 of 158 cases, 2026-11-29"
+
+[[cluster]]
+letters = "xstr"
+coda = 1
+source = "gold shares xstr as 1+3 in 26 of 26 cases, 2026-11-29"
+
+[[cluster]]
+letters = "xt"
+coda = 1
+source = "gold shares xt as 1+1 in 2028 of 2028 cases, 2026-11-29"
+
+[[cluster]]
+letters = "xtr"
+coda = 1
+source = "gold shares xtr as 1+2 in 1550 of 1550 cases, 2026-11-29"
+
+[[cluster]]
+letters = "z"
+coda = 0
+source = "gold shares z as 0+1 in 149 of 149 cases, 2026-11-29"

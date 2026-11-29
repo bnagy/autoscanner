@@ -1,0 +1,164 @@
+"""Divisions are enumerated, ranked, and bounded, and never depend on the printing."""
+
+from __future__ import annotations
+
+from itertools import pairwise
+
+import pytest
+
+from autoscanner.orthography import KB_ROOT, OrthographyProfile, load_profile, normalise
+from autoscanner.syllabify import (
+    MAX_DIVISIONS,
+    SyllableRules,
+    divisions,
+    load_rules,
+    roles,
+    spans,
+    syllables,
+)
+
+CLASSICAL = KB_ROOT / 'orthography' / 'classical.toml'
+LATIN = KB_ROOT / 'syllabify' / 'latin.toml'
+
+
+@pytest.fixture(scope='module')
+def profile() -> OrthographyProfile:
+    """Return the classical profile.
+
+    Returns:
+        The profile the corpus is written in.
+    """
+    return load_profile(CLASSICAL)
+
+
+@pytest.fixture(scope='module')
+def rules() -> SyllableRules:
+    """Return the Latin syllable rules.
+
+    Returns:
+        The rules mined from the corpus.
+    """
+    return load_rules(LATIN)
+
+
+def _first(word: str, profile: OrthographyProfile, rules: SyllableRules) -> tuple[str, ...]:
+    """Return the cheapest division of *word* as syllables.
+
+    Args:
+        word: The word as printed.
+        profile: The orthography to read it in.
+        rules: The rules in force.
+
+    Returns:
+        The syllables of the cheapest division.
+    """
+    lattice = divisions(normalise(word, profile), profile, rules)
+    return syllables(lattice.word, lattice.divisions[0])
+
+
+@pytest.mark.parametrize(
+    ('word', 'expected'),
+    [
+        ('silva', ('sil', 'ua')),
+        ('silvae', ('sil', 'uae')),
+        ('pinguis', ('pin', 'guis')),
+        ('patrem', ('pa', 'trem')),
+        ('nocte', ('noc', 'te')),
+        ('iam', ('iam',)),
+        ('caelum', ('cae', 'lum')),
+        ('Aenēās', ('ae', 'ne', 'as')),
+    ],
+)
+def test_the_cheapest_division_follows_the_corpus(
+    word: str, expected: tuple[str, ...], profile: OrthographyProfile, rules: SyllableRules
+) -> None:
+    """The ranking puts the corpus's own reading first."""
+    assert _first(word, profile, rules) == expected
+
+
+def test_a_three_syllable_reading_is_always_available(
+    profile: OrthographyProfile, rules: SyllableRules
+) -> None:
+    """`siluae` carries the reading Epodes 13.2 needs, at a cost, not instead of the cheaper one."""
+    lattice = divisions(normalise('siluae', profile), profile, rules)
+    readings = [
+        (syllables(lattice.word, division), division.cost) for division in lattice.divisions
+    ]
+    assert readings[0] == (('sil', 'uae'), 0)
+    assert (('si', 'lu', 'ae'), 1) in readings
+
+
+@pytest.mark.parametrize('spelling', ['silvae', 'siluae'])
+def test_the_spelling_does_not_change_the_lattice(
+    spelling: str, profile: OrthographyProfile, rules: SyllableRules
+) -> None:
+    """Two spellings of one word yield the same divisions, costs and order."""
+    other = 'siluae' if spelling == 'silvae' else 'silvae'
+    one = divisions(normalise(spelling, profile), profile, rules)
+    two = divisions(normalise(other, profile), profile, rules)
+    assert [(d.cuts, d.cost) for d in one.divisions] == [(d.cuts, d.cost) for d in two.divisions]
+
+
+def test_spans_tile_the_printed_word(profile: OrthographyProfile, rules: SyllableRules) -> None:
+    """Every syllable's span is contiguous, they run in order, and together they cover the word."""
+    word = normalise('Aenēās,', profile)
+    lattice = divisions(word, profile, rules)
+    for division in lattice.divisions:
+        pieces = spans(word, division)
+        assert pieces[0][0] == 0
+        assert pieces[-1][1] == 6
+        for (start, end), (next_start, _) in pairwise(pieces):
+            assert start < end
+            assert end == next_start
+
+
+def test_a_word_with_no_vowel_has_no_lattice(
+    profile: OrthographyProfile, rules: SyllableRules
+) -> None:
+    """Consonants alone are not a syllable, and the note says so."""
+    lattice = divisions(normalise('st', profile), profile, rules)
+    assert not lattice.divisions
+    assert lattice.notes == ('no_nucleus',)
+
+
+def test_a_word_with_no_letters_has_no_lattice(
+    profile: OrthographyProfile, rules: SyllableRules
+) -> None:
+    """Punctuation alone produces the empty lattice, with a note."""
+    lattice = divisions(normalise('—', profile), profile, rules)
+    assert not lattice.divisions
+    assert lattice.notes == ('no_letters',)
+
+
+def test_the_lattice_is_bounded(profile: OrthographyProfile, rules: SyllableRules) -> None:
+    """No chosen word comes near the bound, and the bound is declared."""
+    for word in ('aeiouaeiouaeiou', 'siluae', 'Amphitryōniadēs'):
+        lattice = divisions(normalise(word, profile), profile, rules)
+        assert len(lattice.divisions) <= MAX_DIVISIONS
+
+
+def test_qu_is_never_divided(profile: OrthographyProfile, rules: SyllableRules) -> None:
+    """No division of a `qu` word puts a boundary inside `qu`."""
+    word = normalise('quae', profile)
+    lattice = divisions(word, profile, rules)
+    for division in lattice.divisions:
+        for cut in division.cuts:
+            assert word.folded[cut - 1 : cut + 1] != 'qu'
+
+
+def test_roles_mark_only_the_open_letters(profile: OrthographyProfile) -> None:
+    """`u` and `i` before a vowel are open; everything else is settled."""
+    assert roles(normalise('siluae', profile)) == (
+        'consonant',
+        'vowel',
+        'consonant',
+        'ambiguous',
+        'vowel',
+        'vowel',
+    )
+    assert roles(normalise('quae', profile)) == (
+        'consonant',
+        'consonant',
+        'vowel',
+        'vowel',
+    )

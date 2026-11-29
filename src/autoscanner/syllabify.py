@@ -1,0 +1,413 @@
+"""Candidate syllable divisions for a word, as a lattice.
+
+A division says where one syllable ends and the next begins. Which consonants attach to
+which side matters less than how many syllables there are: the metre counts syllables, and
+only the last two or three codas bear on rhyme. The lattice therefore offers every division
+the rules allow, ranked by cost, and lets the decoder choose.
+
+Nothing here reads the character a letter was printed as. The input is a normalised word,
+which has already folded ``v`` to ``u`` and ``j`` to ``i``, so a text that does not
+distinguish the pairs divides the same way as one that does.
+"""
+
+from __future__ import annotations
+
+import tomllib
+from collections.abc import Mapping
+from dataclasses import dataclass
+from itertools import pairwise, product
+from pathlib import Path
+
+from autoscanner.orthography import NormalisedWord, OrthographyProfile
+from autoscanner.text import VOWELS
+
+#: The largest lattice any word may produce. No word in the corpus comes near it; it exists
+#: so that a rule error cannot turn into an unbounded search downstream.
+MAX_DIVISIONS = 64
+
+#: Consonants that a liquid may follow into one onset, for the mute-cum-liquid licence.
+STOPS = frozenset('bcdfgpt')
+LIQUIDS = frozenset('lr')
+
+
+class RulesError(Exception):
+    """A rules file omits something the loader refuses to guess."""
+
+
+@dataclass(frozen=True, slots=True)
+class SyllableRules:
+    """What the rules allow, and what the less usual reading costs."""
+
+    name: str
+    onsets: frozenset[str]
+    indivisible: tuple[str, ...]
+    muta_cum_liquida: str
+    consonantal_cost: int
+    vocalic_cost: int
+    clusters: Mapping[str, tuple[int, ...]]
+    evidence: Mapping[str, str]
+
+    def is_onset(self, cluster: str) -> bool:
+        """Return whether *cluster* can begin a syllable.
+
+        Args:
+            cluster: A string of consonants, possibly empty.
+
+        Returns:
+            True if the cluster is attested, or is the empty onset.
+        """
+        return cluster == '' or cluster in self.onsets
+
+
+@dataclass(frozen=True, slots=True)
+class Division:
+    """One legal division, as the letter index where each syllable after the first starts."""
+
+    cuts: tuple[int, ...]
+    cost: int
+    rules: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class WordLattice:
+    """Every division of one word that the rules allow, cheapest first."""
+
+    word: NormalisedWord
+    divisions: tuple[Division, ...]
+    notes: tuple[str, ...]
+
+
+def _text(entry: Mapping[str, object], key: str, where: str) -> str:
+    """Return *entry[key]* as text, or raise.
+
+    Args:
+        entry: One table from the rules file.
+        key: The field that must be present.
+        where: A description of the table, for the error message.
+
+    Returns:
+        The value of the field.
+
+    Raises:
+        RulesError: If the field is missing.
+    """
+    if key not in entry:
+        raise RulesError(f'{where} has no {key!r}')
+    return str(entry[key])
+
+
+def _integer(entry: Mapping[str, object], key: str, where: str) -> int:
+    """Return *entry[key]* as an integer, or raise.
+
+    Args:
+        entry: One table from the rules file.
+        key: The field that must be present and integral.
+        where: A description of the table, for the error message.
+
+    Returns:
+        The value of the field.
+
+    Raises:
+        RulesError: If the field is missing or is not an integer.
+    """
+    if key not in entry:
+        raise RulesError(f'{where} has no {key!r}')
+    value = entry[key]
+    if not isinstance(value, int) or isinstance(value, bool):
+        raise RulesError(f'{where} has a non-integer {key!r}: {value!r}')
+    return value
+
+
+def load_rules(path: Path) -> SyllableRules:
+    """Read a rules file.
+
+    The onset inventory, the indivisible clusters and the mute-cum-liquid policy are data,
+    because each is a claim about a corpus rather than a law of Latin, and each carries the
+    count that justifies it.
+
+    Args:
+        path: The TOML file to read.
+
+    Returns:
+        The rules it describes.
+
+    Raises:
+        RulesError: If a table is missing a required field.
+    """
+    data = tomllib.loads(path.read_text(encoding='utf-8'))
+    if not data:
+        raise RulesError(f'{path} is empty')
+    boundary: Mapping[str, object] = data.get('boundary', {})
+    ambiguous: Mapping[str, object] = data.get('ambiguous', {})
+    onsets = frozenset(_text(entry, 'letters', 'an onset') for entry in data.get('onset', []))
+    indivisible = tuple(
+        _text(entry, 'letters', 'an indivisible cluster') for entry in data.get('indivisible', [])
+    )
+    clusters = {
+        _text(entry, 'letters', 'a cluster'): (
+            _integer(entry, 'coda', 'a cluster'),
+            *([_integer(entry, 'also', 'a cluster')] if 'also' in entry else []),
+        )
+        for entry in data.get('cluster', [])
+    }
+    return SyllableRules(
+        name=str(boundary.get('name', path.stem)),
+        onsets=onsets | frozenset(indivisible),
+        indivisible=indivisible,
+        muta_cum_liquida=_text(boundary, 'muta_cum_liquida', 'the boundary table'),
+        consonantal_cost=_integer(ambiguous, 'consonantal_cost', 'the ambiguity table'),
+        vocalic_cost=_integer(ambiguous, 'vocalic_cost', 'the ambiguity table'),
+        clusters=clusters,
+        evidence={
+            'muta_cum_liquida': _text(boundary, 'source', 'the boundary table'),
+            'ambiguous': _text(ambiguous, 'source', 'the ambiguity table'),
+        },
+    )
+
+
+def roles(word: NormalisedWord) -> tuple[str, ...]:
+    """Classify each letter as a vowel, a consonant, or a letter whose role is open.
+
+    ``u`` after ``q`` belongs to the ``qu`` before it, which no gold boundary ever divides.
+    A ``u`` or ``i`` before a vowel — including the ``u`` of ``gu`` — may be a nucleus or a
+    glide, and that is the one place where the syllable count is open.
+
+    Args:
+        word: The normalised word.
+
+    Returns:
+        One role per letter: ``vowel``, ``consonant`` or ``ambiguous``.
+    """
+    chars = word.folded
+    out: list[str] = []
+    for index, char in enumerate(chars):
+        following = chars[index + 1] if index + 1 < len(chars) else ''
+        previous = chars[index - 1] if index else ''
+        part_of_qu = char == 'u' and previous == 'q'
+        if char not in VOWELS or part_of_qu:
+            out.append('consonant')
+        elif char in 'iu' and following in VOWELS:
+            out.append('ambiguous')
+        else:
+            out.append('vowel')
+    return tuple(out)
+
+
+
+def _resolutions(
+    sequence: tuple[str, ...], rules: SyllableRules
+) -> list[tuple[tuple[str, ...], int, tuple[str, ...]]]:
+    """Return every way of settling the letters whose role is open.
+
+    Args:
+        sequence: One role per letter, from :func:`roles`.
+        rules: The rules in force, which price each reading.
+
+    Returns:
+        Each resolution with its cost and the rules it used.
+    """
+    open_positions = [index for index, role in enumerate(sequence) if role == 'ambiguous']
+    out: list[tuple[tuple[str, ...], int, tuple[str, ...]]] = []
+    for choices in product(('consonant', 'vowel'), repeat=len(open_positions)):
+        resolved = list(sequence)
+        cost = 0
+        tags: list[str] = []
+        for index, choice in zip(open_positions, choices, strict=True):
+            resolved[index] = choice
+            if choice == 'consonant':
+                cost += rules.consonantal_cost
+                tags.append('glide')
+            else:
+                cost += rules.vocalic_cost
+        out.append((tuple(resolved), cost, tuple(tags)))
+    return out
+
+
+def _groupings(
+    positions: tuple[int, ...],
+    chars: str,
+    long_flags: tuple[bool, ...],
+    profile: OrthographyProfile,
+) -> list[tuple[tuple[tuple[int, ...], ...], int, tuple[str, ...]]]:
+    """Return every way of grouping the vowels of a word into nuclei.
+
+    Adjacent vowels may join into one nucleus or stay apart, and the profile prices the
+    choice; a macron on either element makes the joined reading dearer, because a long vowel
+    does not begin a diphthong.
+
+    Args:
+        positions: The letter indices of the vowels, ascending.
+        chars: The folded letters.
+        long_flags: Whether each letter was printed long.
+        profile: The profile whose nucleus costs apply.
+
+    Returns:
+        Each grouping as nuclei, with its cost and the joins it used.
+    """
+    if not positions:
+        return [((), 0, ())]
+    head, rest = positions[0], positions[1:]
+    out: list[tuple[tuple[tuple[int, ...], ...], int, tuple[str, ...]]] = []
+    paired = bool(rest) and rest[0] == head + 1
+    pair = chars[head] + chars[rest[0]] if paired else ''
+    if paired:
+        marked = long_flags[head] or long_flags[rest[0]]
+        join_cost = profile.join_cost(pair) + (1 if marked else 0)
+        split_cost = 1 if profile.join_cost(pair) == 0 else 0
+    for nuclei, cost, tags in _groupings(rest, chars, long_flags, profile):
+        out.append((((head,), *nuclei), cost + (split_cost if paired else 0), tags))
+    if paired:
+        for nuclei, cost, tags in _groupings(rest[1:], chars, long_flags, profile):
+            out.append(
+                (((head, rest[0]), *nuclei), cost + join_cost, (*tags, f'join:{pair}'))
+            )
+    return out
+
+
+def _boundary_options(span: str, rules: SyllableRules) -> list[tuple[int, int, str]]:
+    """Return the ways of sharing a run of consonants between two syllables.
+
+    Where gold has seen the cluster, its own convention decides, and costs 0: a cluster
+    splits so that the last consonant opens the next syllable, unless the whole cluster is a
+    legal onset, as a mute before a liquid is. Where gold has not seen it, the longest
+    attested onset opens the next syllable. Either way the other reading of a mute plus
+    liquid is offered at cost 1, because the corpus does split those at prefix boundaries:
+    1,520 times against 43,729.
+
+    Args:
+        span: The consonants between two nuclei, possibly empty.
+        rules: The rules in force.
+
+    Returns:
+        Each option as onset length, cost and a tag.
+    """
+    if span and span in rules.clusters:
+        return [
+            (len(span) - coda, 0 if rank == 0 else 1, f'split:{span}={coda}')
+            for rank, coda in enumerate(rules.clusters[span])
+        ]
+    best = 0
+    for length in range(min(len(span), 3), 0, -1):
+        if span[-length:] in rules.onsets:
+            best = length
+            break
+    options = [(best, 0, f'onset:{span[len(span) - best :]}')]
+    if len(span) == 1 and best == 1:
+        options.append((0, 1, f'coda_first:{span}'))
+    return options
+
+
+
+def _keep(
+    found: dict[tuple[int, ...], tuple[int, tuple[str, ...]]],
+    cuts: tuple[int, ...],
+    cost: int,
+    tags: tuple[str, ...],
+) -> None:
+    """Record a division if it is new or cheaper than the one already known.
+
+    Args:
+        found: The divisions gathered so far, keyed by their cuts.
+        cuts: The division to record.
+        cost: What it costs.
+        tags: The rules it used.
+    """
+    known = found.get(cuts)
+    if known is None or cost < known[0]:
+        found[cuts] = (cost, tags)
+
+
+def divisions(
+    word: NormalisedWord, profile: OrthographyProfile, rules: SyllableRules
+) -> WordLattice:
+    """Return every division of *word* the rules allow, cheapest first.
+
+    The enumeration is over the three things that are open: whether each ``u`` or ``i``
+    before a vowel is a glide or a nucleus, how the vowels group into nuclei, and where each
+    run of consonants is shared. Each choice has a cost, the costs add, and the result is the
+    lattice the decoder will search.
+
+    Args:
+        word: The normalised word.
+        profile: The profile whose nucleus costs apply.
+        rules: The rules in force.
+
+    Returns:
+        The lattice, with a note when it is empty or truncated.
+    """
+    chars = word.folded
+    if not chars:
+        return WordLattice(word=word, divisions=(), notes=('no_letters',))
+    roles_of_letters = roles(word)
+    if 'vowel' not in roles_of_letters and 'ambiguous' not in roles_of_letters:
+        return WordLattice(word=word, divisions=(), notes=('no_nucleus',))
+    long_flags = tuple(letter.long for letter in word.letters)
+    found: dict[tuple[int, ...], tuple[int, tuple[str, ...]]] = {}
+    for resolved, role_cost, role_tags in _resolutions(roles_of_letters, rules):
+        positions = tuple(index for index, role in enumerate(resolved) if role == 'vowel')
+        if not positions:
+            continue
+        for nuclei, nucleus_cost, nucleus_tags in _groupings(
+            positions, chars, long_flags, profile
+        ):
+            tags = (*role_tags, *nucleus_tags)
+            base_cost = role_cost + nucleus_cost
+            if len(nuclei) == 1:
+                _keep(found, (), base_cost, tags)
+                continue
+            options = [
+                _boundary_options(chars[left[-1] + 1 : right[0]], rules)
+                for left, right in pairwise(nuclei)
+            ]
+            for combination in product(*options):
+                cost = base_cost + sum(option[1] for option in combination)
+                cuts = tuple(
+                    right[0] - option[0]
+                    for right, option in zip(nuclei[1:], combination, strict=True)
+                )
+                _keep(found, cuts, cost, (*tags, *(option[2] for option in combination)))
+    if not found:
+        return WordLattice(word=word, divisions=(), notes=('no_legal_division',))
+    ordered = sorted(found.items(), key=lambda item: (item[1][0], item[0]))
+    truncated = len(ordered) > MAX_DIVISIONS
+    lattice = tuple(
+        Division(cuts=cuts, cost=value[0], rules=value[1])
+        for cuts, value in ordered[:MAX_DIVISIONS]
+    )
+    notes = ('truncated',) if truncated else ()
+    return WordLattice(word=word, divisions=lattice, notes=notes)
+
+
+def syllables(word: NormalisedWord, division: Division) -> tuple[str, ...]:
+    """Return the syllables of a division, as folded letters.
+
+    Args:
+        word: The normalised word the division belongs to.
+        division: One of the word's divisions.
+
+    Returns:
+        The syllables, in order, without macra and folded.
+    """
+    cuts = (0, *division.cuts, len(word.letters))
+    return tuple(
+        ''.join(letter.char for letter in word.letters[start:end])
+        for start, end in pairwise(cuts)
+    )
+
+
+def spans(word: NormalisedWord, division: Division) -> tuple[tuple[int, int], ...]:
+    """Return each syllable's span in the printed word.
+
+    Args:
+        word: The normalised word the division belongs to.
+        division: One of the word's divisions.
+
+    Returns:
+        One ``(start, end)`` pair per syllable, tiling the word.
+    """
+    cuts = (0, *division.cuts, len(word.letters))
+    return tuple(
+        (word.letters[start].start, word.letters[end - 1].end)
+        for start, end in pairwise(cuts)
+    )
+
