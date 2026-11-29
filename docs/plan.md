@@ -121,10 +121,19 @@ records artefact name, schema version, source hash, generator commit and counts.
 **Licensing of the inputs.** The hypotactic JSON carries CC-BY-SA-4.0 in every author file,
 credited to David Chamberlain (hypotactic.com, June 2025). Share-alike means artefacts mined
 from it are adapted material and must be released CC-BY-SA-4.0, not CC-BY-4.0. The pedecerto
-XML is covered by a custom all-rights-reserved notice: non-commercial, research reproduction
-permitted with attribution and without substantial alteration, scraping forbidden without the
-editorial board's agreement, and derived tables not addressed. Nothing is committed until
-that is agreed in writing.
+XML export declares `<rights><licence>https://creativecommons.org/licenses/by-nc-nd/4.0/legalcode</licence></rights>`
+in each file's `<head>`: non-commercial, **no derivatives**, so nothing mined from those
+scansions can be published. The site footer's "all rights reserved" notice is the website's,
+not the data's, and it also forbids automatic capture without the board's agreement. Nothing
+is committed until all of this is settled in writing.
+
+**The current pedecerto export differs from the 2022 copies** bundled in `mqdq-parser`. In
+`VERG-aene.xml`: `<head>` gains `<resp>` (Udine, Ca' Foscari, and four named people — use it
+for citation) and the `<rights>` block; the line attribute `metre=` is now `meter=` (9,896
+lines); and the unscannable sentinel `pattern="corrupt"` is now `pattern="not scanned"` (56
+lines). The scansion data itself is otherwise unchanged. A reader must accept both attribute
+spellings and both sentinels — `mqdq-parser`'s `line_analyzer` guards on `"corrupt"` and would
+now walk straight into those lines instead of refusing them.
 
 **Meter labels need auditing.** The corpus's own labels are inconsistent in case and
 naming: `hexameter` (219) vs `Hexameter` (5), `elegy` (1663) vs `Elegy` (2), `scazon` (92)
@@ -295,7 +304,7 @@ interpretability; if neither is clearly better, adopt (a) for explainability and
 | Corpus meter labels are inconsistent | M0 inventory; explicit mapping ruled by you; unmappable labels listed, never guessed |
 | Comic meters admit multiple legal scansions, so strict accuracy is not the right target | Equivalence definition (your ruling) plus the strict number always reported |
 | No medieval gold yet | Synthetic medievalisation, macron ablation and validation mode for real texts |
-| Licensing of input data | Hypotactic JSON is CC-BY-SA-4.0, so derived artefacts must be SA; pedecerto/MqDq is a custom notice (non-commercial, research reproduction with attribution, no scraping, derived tables unaddressed); nothing derived is committed until agreed in writing |
+| Licensing of input data | Hypotactic JSON is CC-BY-SA-4.0, so derived artefacts must be SA; pedecerto XML declares CC-BY-NC-ND-4.0 in its `<rights>` element, so nothing mined from those scansions can be published; no scraping without the board's agreement; nothing derived is committed until agreed in writing |
 
 **Deferred.** Stress model and accentual verse (not in scope: no accentual material at
 this stage); rhyme detection (separate project); regional and diachronic variation;

@@ -136,34 +136,49 @@ is a small CRF of our own on the same features, not their stack.
 
 ## Licensing and provenance
 
-Correction of an earlier claim in this note: I asserted that pedecerto material is
-CC-BY-NC-ND. That came from `mqdq-parser`'s README, not from the source, and it is wrong.
+A current download of `VERG-aene.xml` (3,193,365 bytes, November 2026) carries its own
+rights statement in the header, which the 2022 copies bundled in `mqdq-parser` lack:
 
-What pedecerto / MqDq actually publish is a custom all-rights-reserved notice:
+```xml
+<resp>
+    <institution>Università degli Studi di Udine</institution>
+    <institution>Università "Ca' Foscari" di Venezia</institution>
+    <orgName>Pedecerto. Digital Latin Metre <link>https://www.pedecerto.eu</link></orgName>
+    <persName>Emanuela Colombi</persName>
+    <persName>Luca Mondin</persName>
+    <persName>Luigi Tessarolo</persName>
+    <persName>Andrea Bacianini</persName>
+</resp>
+<rights>
+    <licence>https://creativecommons.org/licenses/by-nc-nd/4.0/legalcode</licence>
+</rights>
+```
 
-> Copyright © 2007 — Musisque Deoque; 2011 – Pedecerto. All rights reserved. It is not
-> allowed for any kind of commercial use without prior agreement. Reproductions and
-> circulations in printed format or electronic format (offline) are allowed only to the
-> exclusive scientific, didactical and documentary use, as long as these documents are not
-> altered in any substantial way, and, in particular, are kept with correct indications of
-> date, paternity and original source (by quotation). … Any kind of mirroring (duplications)
-> on other sites is forbidden. Any automatic capture of the texts on other sites, without
-> specifics agreement with the editorial board, is also forbidden.
+So the files are **CC-BY-NC-ND-4.0**. The `mqdq-parser` README was right. An earlier version
+of this note reversed that on the strength of the site footer ("all rights reserved"), which
+is the website's general notice, not the data licence; the file header is what governs, and I
+had it right the first time by accident rather than by evidence.
 
-So: non-commercial; research reproduction permitted with attribution and without substantial
-alteration; scraping expressly forbidden without agreement, which rules out running Anceps's
-`src/mqdq/scraping.py` against MqDq. Derived tables (a mined lexicon) are not addressed.
+Consequences. Non-commercial, and **no derivatives**: a quantity lexicon or meter templates
+mined from pedecerto scansions are adapted material and cannot be published under our CC-BY
+or anything else. ND also sharpens the layering question — if the hypotactic corpus's scansion
+markup derives from pedecerto's scansions, hypotactic's own CC-BY-SA-4.0 does not settle the
+position. That is a question for David Chamberlain and, if it matters for publication, for the
+pedecerto board.
+
+The website additionally forbids automatic capture without the board's agreement, so Anceps's
+`src/mqdq/scraping.py` must not be pointed at MqDq.
 
 The hypotactic JSON, our canonical corpus, carries its own licence in every author file:
 CC-BY-SA-4.0, credited to David Chamberlain (hypotactic.com, June 2025). Share-alike means
-data we mine from it must be released CC-BY-SA-4.0, not CC-BY-4.0.
+data we mine from it must be released CC-BY-SA-4.0.
 
-Neither external repository has a licence (`license: null` for both), so nothing may be
-copied from them: our code is MIT and our docs CC-BY. The three large data files they ship
-derive from MqDq / pedecerto, *Poeti d'Italia in lingua latina*, and Perseus's Morpheus, and
-none may be committed here. Two are regenerable from upstream: the Morpheus TSV by running
-Morpheus, the MqDq dictionary by the mining we already plan for our own lexicon — the latter
-only with the agreement described above.
+Neither external repository has a licence (`license: null` for both), so nothing may be copied
+from them: our code is MIT and our docs CC-BY. The three large data files they ship derive from
+MqDq / pedecerto, *Poeti d'Italia in lingua latina*, and Perseus's Morpheus, and none may be
+committed here. Two are regenerable from upstream: the Morpheus TSV by running Morpheus, the
+MqDq dictionary by the mining we already plan for our own lexicon — the latter only under the
+terms above.
 
 ## Requests to the corpus project
 
