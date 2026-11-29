@@ -116,7 +116,7 @@ systems fails, and a CRF with custom features transfers better than the LSTM.
    and without gold syllabification injected, *is* the error budget.
 3. Short-syllable F1 collapsing to 0.41–0.62 outside dactylic is the empirical case for the
    meter-constraint design: a context-free classifier cannot know that a syllable is short
-   by position without the metre.
+   by position without the meter.
 
 **Use as a baseline.** Cite the published numbers now. Running the code means TensorFlow and
 their parquet; if a reviewer wants an empirical neural comparator, the cheapest honest option
