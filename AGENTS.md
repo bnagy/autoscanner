@@ -76,7 +76,7 @@ to the next. That style is quick to produce and slow to read, because it leaves 
 reconstruct the reasoning that connects one fragment to another. Prefer fewer sentences with
 clearer joints, and let each one finish its thought.
 
-Three further rules, all of which have been broken in this repository's short history:
+Four further rules, all of which have been broken in this repository's short history:
 
 1. Do not address the reader as "you", and do not refer to a conversation, an instruction, an
    email or a private assurance. A document records decisions and the reasons for them, not the
@@ -86,6 +86,9 @@ Three further rules, all of which have been broken in this repository's short hi
    carry the history.
 3. A chat reply is a different register from a document and may be terse. Brevity in
    conversation is not a precedent for the files.
+4. Spell the phenomenon *diaeresis*. The corpus writes `dihaeresis`, and that spelling appears
+   only where the source token itself is quoted — in `raw_features`, in a fixture, or in the
+   sentence that names it. Prose, identifiers and headings use the standard spelling.
 
 Every claim that a reader might want to check should name its source: a file path, a URL, a
 publication, or a measurement together with the date it was taken.

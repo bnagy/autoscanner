@@ -107,7 +107,7 @@ provision is made for it in v1.
 52 distinct tokens occur, most of them explaining why a syllable carries the weight it does.
 Six marks are modelled — synizesis, hiatus, brevis brevians, systole, diastole and correption —
 with the remainder preserved verbatim for auditing. `hypermetric` is recorded as a line flag,
-since it always marks the line's elided final syllable, and `dihaeresis` (94% of whose
+since it always marks the line's elided final syllable, and `diaeresis` (94% of whose
 occurrences sit on a word-final syllable at a metrical boundary) is treated as a structural
 check rather than a syllable feature. The older HTML export is not read.
 

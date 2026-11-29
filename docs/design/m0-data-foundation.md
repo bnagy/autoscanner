@@ -136,12 +136,12 @@ The reader therefore models six marks and leaves the rest alone:
 | `diastole` | `DIASTOLE` | a short vowel scanned long |
 | `correption`, `icorr` | `CORREPTION` | a vowel shortened before another vowel |
 
-`dihaeresis` is **not** modelled. It sits on the last syllable of a word in 98% of its 11,749
-occurrences, three-quarters of them long and before a consonant, and the remainder are short
-finals at a unit boundary — which is to say it marks a word end coinciding with a metrical
-boundary, not an event at the syllable. That is computable from our own parse, like `caesura`,
-so it stays in `raw_features` and earns its keep as a check on foot assignment rather than as
-model input.
+`diaeresis`, which the corpus spells `dihaeresis`, is **not** modelled. It sits on the last
+syllable of a word in 98% of its 11,749 occurrences, three-quarters of them long and before a
+consonant, and the remainder are short finals at a unit boundary — which is to say it marks a
+word end coinciding with a metrical boundary, not an event at the syllable. That is computable
+from our own parse, like `caesura`, so it stays in `raw_features` and earns its keep as a check
+on foot assignment rather than as model input.
 
 Everything else is preserved verbatim in `raw_features` and counted by `label-inventory`,
 and never raises an error. The enumeration uses the project's own spellings, so the
@@ -151,7 +151,7 @@ Two token families read like notes on the annotation rather than on the syllable
 `orshort` (5), and the singleton `orHiatus`. They are the source saying that the scansion it
 recorded is one of at least two legal ones — `orlong` on a syllable it scanned short, `orshort`
 on one it scanned long, `orHiatus` on one it elided. The token always names the weight *not*
-used, and all thirteen sit where the metre is permissive: at a `dihaeresis`, at a `locjac1`, at
+used, and all thirteen sit where the metre is permissive: at a `diaeresis`, at a `locjac1`, at
 a line end, or on an elided syllable. They are therefore not modelled and not mapped onto
 `SYSTOLE` and `DIASTOLE`, which would assert a departure from expectation that the source has
 not asserted. They stay in `raw_features` and are reserved as evidence for the equivalence and
@@ -292,7 +292,7 @@ Flag any of these that are wrong before implementation:
    and `CORREPTION` for weight that departs from the expected — because those are what the
    engine must reproduce. The remaining tokens explain the mechanism, which the engine never
    needs; a non-standard weight and its direction are modelled, its cause is not.
-   `semihiatus` is read as hiatus. `dihaeresis` is a structural annotation, checked against our
+   `semihiatus` is read as hiatus. `diaeresis` is a structural annotation, checked against our
    own parse rather than modelled. `orlong`, `orshort` and `orHiatus` record licensed optionality
    and are kept in `raw_features` for the legality metrics (ADR 0001).
 8. `hypermetric` is a line flag, not a syllable feature, since it always marks the line's
