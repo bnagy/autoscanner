@@ -103,12 +103,15 @@ provision is made for it in v1.
 ## 4. Data
 
 **Canonical gold** is the 2026 hypotactic JSON export, per author, with `segments`,
-`speakers`, per-syllable `length`, `resolution` and `features` (`synizesis`, `hiatus`,
-`dihaeresis`, `bb`, `hypermetric`, `hardening`). The older HTML export is not read.
+`speakers`, per-syllable `length`, `resolution` and `features`. The feature vocabulary is
+open: 49 distinct tokens occur, ranging from ordinary prosodic marks (synizesis, hiatus,
+diaeresis — which the source spells `dihaeresis` — brevis brevians, diastole, systole,
+correption, syncope, apocope) through metrical-structure markers to line-level facts and
+editorial noise. The older HTML export is not read.
 
 Volumes: classical 140,526 lines, drama 42,634 lines. Drama carries 94,658 resolution
-marks, 11,807 `dihaeresis`, 2,627 `synizesis`, 2,189 `hiatus`, and `bb` (brevis brevians)
-throughout — all labelled, not inferred.
+marks, 11,749 diaeresis, 4,905 brevis brevians, 2,675 synizesis and 2,575 hiatus marks,
+all labelled rather than inferred.
 
 **Additional gold**, pending licence confirmation: the pedecerto XML corpus (62,954 lines,
 foot and word-boundary annotation). For now the hypotactic JSON is the only corpus in use;
@@ -236,7 +239,7 @@ the test suite.
 
 **M5 — remaining quantitative meters.** Hendecasyllable, scazon, iambic senarius, then the
 lyric strophes, then the comic meters with resolution, iambic shortening, hiatus and
-`dihaeresis` licences.
+diaeresis licences.
 *Gate:* the per-meter accuracy table, with gold-noise estimates beside it.
 
 **M6 — medieval readiness.** Synthetic medievalisation harness in the evaluation suite;
