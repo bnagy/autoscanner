@@ -32,12 +32,11 @@ class Resolution(StrEnum):
 
 class Feature(StrEnum):
     SYNIZESIS = "synizesis"; HIATUS = "hiatus"; DIAERESIS = "dihaeresis"
-    BREVIS_BREVIANS = "bb"; HYPERMETRIC = "hypermetric"; HARDENING = "hardening"
-    DIASTOLE = "diastole"; SYSTOLE = "systole"; SEMIHIATUS = "semihiatus"
-    CORREPTION = "correption"
+    BREVIS_BREVIANS = "bb"
 
 class LineFlag(StrEnum):
     PARTIAL = "partial"; INCERTUM = "incertum"; WRONG = "wrong"; FIXME = "fixme"
+    HYPERMETRIC = "hypermetric"
 
 @dataclass(frozen=True, slots=True)
 class Syllable:
@@ -118,15 +117,28 @@ class Provenance:
 and an explicit equivalence table (`senarii` → `ia6`, `iambic_strophes` →
 `iambic_strophe`, `iambic trimeter` → `ia6`; `hendecasyllables` and `hen` stay distinct
 because they are different meters). No semantic mapping to meter definitions: that is M3,
-and it is a ruling for Ben. No label is ever dropped or silently coerced.
+and it requires a ruling by the project lead. No label is ever dropped or silently coerced.
 
 **Weights.** `long`, `short`, `elided`, `unk` map directly. An unrecognised value is a
 reader error (none observed; if one appears we want to know).
 
-**Features.** Split on commas (the source contains `hiatus, ph`), strip, case-fold, then
-map: `dihaeresis` → `DIAERESIS`, `bb` → `BREVIS_BREVIANS`. Unrecognised tokens are kept in
-`raw_features` and counted by `label-inventory`. Never an error: the source contains noise
-such as `AccPl3i` and `ph, ph`.
+**Features.** The field is noisy: 52 distinct tokens occur, and most of them explain *why* a
+syllable carries the weight it does (`icorr`, `orlong`, `mcl`, `locjac`, `caesura`, `oq`,
+`bil`, and a long tail of one-offs and typos). The engine only needs to know what happened to
+the syllable, so the reader models the four marks that change the expected analysis —
+`synizesis`, `hiatus`, `dihaeresis` → `DIAERESIS`, `bb` → `BREVIS_BREVIANS` — and nothing
+else. Everything else is preserved verbatim in `raw_features` and counted by
+`label-inventory`, and never raises an error.
+
+`semihiatus` maps to `HIATUS`. All 21 occurrences are a word-final syllable standing before a
+vowel- or h-initial word, marked short and not elided, so the phenomenon is hiatus and the
+weight change is already carried by the weight; one instance is tagged
+`semihiatus, correption` in the source, which is the same analysis. The original token
+survives in `raw_features`.
+
+`hypermetric` is a line-level fact rather than a syllable feature. All 40 occurrences sit on
+the last syllable of the line, and that syllable is always `elided`, so the fact is recorded
+as `LineFlag.HYPERMETRIC` with the elided final syllable as its evidence.
 
 ## 4. Traversal
 
@@ -172,7 +184,7 @@ All are counted in the manifest and in `label-inventory`; none is dropped silent
 | empty segments | 33 segments | retained, counted |
 | duplicate line numbers | every Seneca poem | identity is positional |
 | poem meter ≠ line meter | every elegiac poem | both retained |
-| noisy feature strings | `AccPl3i`, `ph, ph` | preserved in `raw_features`, reported |
+| noisy feature strings | 52 distinct tokens, four modelled | preserved in `raw_features`, reported |
 | non-numeric line labels | `a1`, `1034b`, `897-898` | retained verbatim as `number` |
 | segments without speakers | none observed | `speaker` defaults to the empty string |
 
@@ -229,4 +241,10 @@ Flag any of these that are wrong before implementation:
 5. Segments, speakers and structural markers are kept in the artefact; nothing about drama
    or lyric is flattened away.
 6. Weight, resolution and features keep their raw source forms alongside the parsed ones.
+7. The feature field models only what changes the analysis — synizesis, hiatus, diaeresis and
+   brevis brevians — because the remaining tokens explain why a weight is what it is, which
+   the engine never needs. `semihiatus` is read as hiatus; everything else is preserved
+   verbatim for auditing rather than modelled.
+8. `hypermetric` is a line flag, not a syllable feature, since it always marks the line's
+   elided final syllable.
 
