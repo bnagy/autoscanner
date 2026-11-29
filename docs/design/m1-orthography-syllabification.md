@@ -1,0 +1,418 @@
+# M1 — orthography and syllabification
+
+**Status:** design note for sign-off. No code until this is approved.
+Implements milestone M1 of [`docs/plan.md`](../plan.md) §6.
+
+## 1. What M1 delivers
+
+1. An orthography module that reduces a word as printed to the letters that carry syllable
+   structure, reversibly, recording every character it folded or dropped.
+2. A variant grammar as knowledge-base data: which spellings are equivalent, so that text
+   written in another orthographic tradition reaches the same analysis. The rules are data,
+   not code.
+3. An orthography detection report: what an input text does with `u`/`v`, `i`/`j`, digraphs,
+   macra and editorial marks, measured rather than asserted.
+4. A syllabifier that returns every division of a word that is legal under the rules, each with
+   spans into the original text, ranked, and bounded in number.
+5. A coverage measurement against gold, so that the gate is a number rather than an opinion.
+
+Not in M1: syllable weights, and every decision that depends on quantity — elision, hiatus,
+synizesis, position, meter, feet. M1 produces divisions and nothing else. Where a hiatus or a
+synizesis reading would change a division, M1 offers it as a candidate and does not choose it,
+so a division says where one syllable ends and the next begins, but not how either syllable
+weighs, and not what a following word does to the last of them.
+
+## 2. What the corpus actually contains
+
+Every figure in this section was measured on 2026-11-29 from the artefact written by
+`autoscanner build-gold` over the export in `hypotactic_data_6_17_2025/`, the same artefact whose
+counts reconcile with the source (2,722 poems, 181,821 lines, 1,178,345 words, 2,685,176
+syllables). These are the facts the design has to answer to, and several of them are not what a
+Latinist would guess from a clean textbook text.
+
+**Macra are present, on half the words.** 596,008 words (50.6%) carry at least one vowel with a
+macron: `ī` 192,896, `ō` 161,448, `ē` 146,266, `ā` 138,521, `ū` 72,411 and `ȳ` 1,310 times, plus
+uppercase forms. The signed text is therefore partly quantity-marked, and that marking is
+evidence for M2. M1 must carry it through rather than discard it, and must not treat it as
+decoration: a macron on the first element of a vowel pair rules out reading that pair as a
+diphthong.
+
+**Orthography is classical but not uniform.** Consonantal `u` and `i` are written `v` and `j`
+(`v` 96,397, `j` 19,594 occurrences: `quamvīs`, `ferventia`, `vaccae`, `levat`), while `u` and
+`i` remain for vowels. Case is mixed: 96,126 words begin with a capital. Digraphs are written
+out, never as ligatures: there is no `æ` or `œ` anywhere in the corpus.
+
+**The character inventory is 164 symbols, and not all of them are Latin.** Greek script appears
+in 132 words, mostly quotations and titles. Editorial apparatus appears too: the dagger `†` in
+33 words, single angle brackets in 300, and typographic quotes and dashes. 147 words contain
+no letter at all (`...`, `—`), and 12 words carry no syllables at all.
+
+**Syllable counts are small.** Of 1,178,345 words: 254,063 have one syllable, 469,392 two,
+343,583 three, 96,319 four, 13,811 five, 1,020 six, and 145 have seven or more. The long tail is
+real but short: the longest legitimate forms are names such as `Amphitryōniadēs` at seven
+syllables, and a handful of longer entries are several words run together by the source
+(`allēgāssemaliquemadhocnegōtium`), which the reader already flags when their letters do not
+match their syllables.
+
+**Division is context-free once the text is correctly tokenised.** Gold marks 89,421 syllables
+as elided, and not one of them has empty text: elision changes what is pronounced, not where the
+syllable boundary falls. Of those, 89,408 are the last syllable of their word. The remaining 13
+are all inside words whose text merges two or more words (`secūtaest`,
+`quīcumqueest,istevidētur,`, `flāgitiafaceretē!haectēadmittere`), where prodelision leaves the
+elided syllable in the middle of the printed token. No legitimate word has its division changed
+by its neighbours, and the 13 exceptions are tokenisation defects rather than prosody. This is
+the measurement that settles the scope question in §7.
+
+**Vowel sequences are the main source of alternatives.** Gold places 143,169 syllable boundaries
+between two vowels, and 138,712 of those are not digraph boundaries at all: `ia` 26,952, `iu`
+13,283, `iō` 10,188, `ea` 9,294, `ui` 7,414, `iē` 6,653, `iā` 6,632 and so on. 132,653 words
+(11.3%) contain at least one such boundary. A syllabifier that assumes adjacent vowels form one
+nucleus would be wrong on an eighth of the corpus, and one that assumes they never do would be
+wrong on the digraphs. Nucleus formation is where the candidate lattice comes from.
+
+**Digraphs are not one behaviour but two.** Where a sequence usually read as a diphthong stands
+inside one syllable, and where a boundary falls inside it, gold gives: `ae` 57,334 against 731,
+`au` 19,945 against 107, `oe` 4,499 against 625, `eu` 3,701 against 4,148, `ei` 475 against 3,157.
+So `ae`, `au` and `oe` are diphthongs that are occasionally divided, while `eu` and `ei` are
+divided more often than not, because `ei` is mostly the genitive `-eī` written as two vowels
+(`meī`, `deī`, `Rōmuleīs`) and `eu` is mostly not a diphthong at all (`deus`). A profile that
+treated "digraph" as a single class would rank the corpus's own analysis second for
+`deus` and `meī`. The reading cost is therefore set per digraph from these counts.
+
+**Muta cum liquida is dominated by one reading.** A stop followed by a liquid stands at the head
+of a syllable 43,729 times and is split across a boundary 1,520 times. The splits are almost
+entirely `bl` (853) and `br` (438), with `dl` (141) and `dr` (82) behind them, which is the
+signature of prefix boundaries such as `ab-luō` and `red-luō` rather than of a general licence.
+Both readings must be offered; the single-onset reading is the one to rank first.
+
+**Clusters that are indivisible in practice are indivisible in fact.** No gold boundary falls
+inside `qu` or `gu`: zero occurrences.
+
+**Enclitics are attached, and staying attached is the corpus convention.** 47,222 words end in
+`-que`, against 42 occurrences of `que` standing alone as a token. Elision applies to the final
+syllable of `-que` exactly as it would to a word end, which is consistent with the finding above
+that division does not depend on the neighbour.
+
+**Punctuation is attached to words and stays with the syllable it follows.** A comma appears in
+114,633 words, a full stop in 64,610, a colon in 15,065, a question mark in 14,375, a semicolon
+in 13,347; 6,489 words contain an apostrophe and 16 contain a hyphen. In 574 words the syllable
+texts differ from the word text only in punctuation; in 13 they differ in letters, which is the
+`SOURCE_DEFECT` condition already recorded in the artefact and already excluded from the
+headline metric sample.
+
+
+
+## 3. Interface
+
+Three modules, flat, beside the existing `model`, `corpus`, `evaluate` and `splits`:
+`text.py`, `orthography.py` and `syllabify.py`. Flat rather than packages because each is one
+job, and the existing layout has no package except `corpus`.
+
+```python
+@dataclass(frozen=True, slots=True)
+class Letter:
+    """One letter of a word, with where it came from."""
+    char: str          # folded: lowercased, v->u, j->i, macra removed
+    long: bool         # the source vowel carried a macron
+    start: int         # offset into Word.text
+    end: int
+
+@dataclass(frozen=True, slots=True)
+class NormalisedWord:
+    """A word reduced to the letters that carry syllable structure."""
+    surface: str                          # the word exactly as the corpus prints it
+    letters: tuple[Letter, ...]
+    dropped: tuple[tuple[str, int], ...]  # character, offset, for everything not a letter
+    profile: str
+
+@dataclass(frozen=True, slots=True)
+class Division:
+    """One legal division of a word."""
+    cuts: tuple[int, ...]   # letter indices where a new syllable begins; ascending, never 0
+    cost: int               # 0 for the ranking the corpus prefers
+    rules: tuple[str, ...]  # rule names used, in order, for attribution
+
+@dataclass(frozen=True, slots=True)
+class WordLattice:
+    """Every division of one word that the rules allow."""
+    word: NormalisedWord
+    divisions: tuple[Division, ...]  # least cost first
+    notes: tuple[str, ...]           # truncation, empty lattice, dropped characters
+```
+
+`Division.syllables` is derived from the cuts, and `spans(word, division)` returns each
+syllable's `(start, end)` in `Word.text`, so every syllable points back into the printed word and
+the spans tile it without gaps or overlaps.
+
+Functions:
+
+```python
+def normalise(text: str, profile: OrthographyProfile) -> NormalisedWord
+def divisions(word: NormalisedWord, rules: SyllableRules) -> WordLattice
+def syllabify(word: Word, profile: OrthographyProfile, rules: SyllableRules) -> WordLattice
+def spans(word: NormalisedWord, division: Division) -> tuple[tuple[int, int], ...]
+```
+
+Both KB objects are loaded once and passed in, so the syllabifier is pure and can be tested
+without a file system.
+
+**Knowledge base layout.** `knowledge/orthography/classical.toml`,
+`knowledge/orthography/medieval.toml`, `knowledge/syllabify/latin.toml`. Every entry carries a
+`source` field and the loader refuses to start without one, as ruling C2 requires. An entry whose
+justification is the project lead's judgement rather than a published description carries
+`provisional = true` and is counted in the report, as ruling C4 requires.
+
+```toml
+# knowledge/orthography/classical.toml
+[profile]
+name = "classical"
+
+[[fold]]
+from = "v"
+to = "u"
+context = "consonantal"
+source = "the corpus writes consonantal u as v, 96,397 occurrences, 2026-11-29"
+
+[[fold]]
+from = "j"
+to = "i"
+context = "consonantal"
+source = "the corpus writes consonantal i as j, 19,594 occurrences, 2026-11-29"
+
+[[nucleus]]
+letters = "ae"
+kind = "diphthong"
+cost = 0
+source = "stands inside one syllable 57,334 times against 731 boundaries inside it, 2026-11-29"
+
+[[nucleus]]
+letters = "ei"
+kind = "separate"
+cost = 0
+source = "is divided 3,157 times against 475 times standing inside one syllable, 2026-11-29"
+```
+
+```toml
+# knowledge/syllabify/latin.toml
+[boundary]
+muta_cum_liquida = "single_onset_first"   # 43,729 against 1,520 in gold
+source = "counted in gold, 2026-11-29"
+
+[[indivisible]]
+letters = "qu"
+source = "no gold boundary falls inside qu"
+
+[[onset]]
+letters = "str"
+source = "attested word-initially"
+```
+
+The rules list legal onsets rather than illegal ones, because the set of onsets is short and
+closed while the set of illegal clusters is neither.
+
+## 4. Invariants
+
+These hold for every input, and the test plan asserts each of them over the whole corpus rather
+than over examples.
+
+1. **Reversibility.** `Word.text` is recoverable from a `NormalisedWord`: the letters carry their
+   offsets, the macra are recorded per letter, and everything else appears in `dropped` with its
+   offset. No character is lost without being named.
+2. **Tiling.** For any division, `spans` covers every letter exactly once, in order, and the
+   concatenation of the syllable texts equals the concatenation of the letters.
+3. **One nucleus per syllable.** Every syllable contains exactly one nucleus under the profile's
+   nucleus rules, and no syllable is empty.
+4. **Determinism.** The same word and the same KB yield the same divisions in the same order.
+   No dependence on hash order, locale, or the order words were seen in.
+5. **Completeness before ranking.** Ranking assigns costs; it never removes a division the rules
+   allow. The only removal permitted is the lattice bound, and a truncated lattice says so in
+   `notes`.
+6. **Boundedness.** A lattice carries at most 64 divisions. No word in the corpus reaches the
+   bound under the rules proposed here; the control exists so that a rule error cannot produce an
+   unbounded search at M3.
+7. **Attribution.** Every division names the rules that produced it, so a wrong division can be
+   traced to a rule rather than to a black box.
+8. **Purity.** `normalise` and `divisions` perform no I/O and read no global state.
+
+## 5. Algorithm
+
+**Normalisation.** Fold case; fold `v` to `u` and `j` to `i`; strip any punctuation, quotation
+marks, editorial brackets and dagger into `dropped`; record a macron as `Letter.long` and remove
+it from the letter. Two things are deliberately not folded: digraphs (`ae` stays two letters, and
+becomes one nucleus by rule rather than by rewriting, so that a hiatus reading remains available)
+and geminates (`ss` stays two letters, because a doubled consonant bears on the weight of the
+syllable before it, which is M2's business). Greek script is not transliterated.
+
+**Nuclei.** Each maximal vowel run is partitioned into nuclei from left to right, and at every
+site both readings are offered. The profile's reading costs 0, and the profile is not uniform:
+`ae`, `au` and `oe` default to one nucleus while `eu` and `ei` default to two, each figure taken
+from the counts in §2. The other reading costs 1: a digraph may stand as two nuclei, which is
+hiatus or synizesis written one way, and a non-digraph pair may stand as one nucleus, which is
+synizesis. A macron on either element raises the cost of the digraph reading, since a long vowel
+does not begin a diphthong in Latin; this is what separates `āera` from `aestās`. This keeps the
+lattice complete without assuming either analysis: gold marks 2,675 synizesis and keeps most
+vowel pairs apart, and both facts have to be reachable. `qu` and `gu` are a single consonant
+whose `u` is not a nucleus, which is why no gold boundary falls inside them.
+
+**Boundaries.** Between two nuclei a single consonant begins the second syllable. A cluster is
+divided so that the longest suffix that is a legal onset begins the second syllable, and the
+remainder closes the first. Where a stop plus liquid could go either way, both divisions are
+emitted, the single-onset reading first, because that is the corpus's own preference 43,729 to
+1,520.
+
+**Ranking.** Cost is the number of departures from the corpus's preferred reading, so the corpus
+convention costs 0, the alternative costs 1, and a division needing two alternatives costs 2. Cost
+is additive and comparable across words, which is the property M3's decoder needs.
+
+**Complexity.** Nucleus partitioning and boundary placement are both linear in the length of the
+word, and the lattice is the product of the choices at each site. The bound in invariant 6 caps
+that product; the measured distribution of lattice size is part of the gate report.
+**Detection report.** Before anything is analysed, `autoscanner orthography-report` describes what
+a text is written in: how often `v` and `j` appear against `u` and `i`, whether digraphs are
+written as two letters or as ligatures, whether `ae` is written `e`, how much of the text carries
+macra, and which characters fall outside the profile's alphabet, with counts and examples. The
+report is a description, not a decision: it does not choose a profile or rewrite anything, and it
+is emitted beside any coverage or scansion output so that a reader knows which orthographic
+tradition the input is in. It is also how the medieval profile is validated once real medieval
+text exists, because it measures the difference between the text in hand and the corpus the rules
+were written from.
+
+
+
+## 6. Coverage
+
+A gold word is **covered** when the gold division appears among the candidates. The comparison is
+on letters: strip punctuation from both sides, case-fold, fold `u`/`v` and `i`/`j`, ignore macra.
+
+Comparing letter strings rather than boundary offsets is not a weakening. The two definitions
+agree on every word whose syllable texts spell its word text, which is 1,177,758 of 1,178,345
+words (99.9502%); the 587 that differ split into 574 where only punctuation differs, on which
+offsets and letters agree once punctuation is stripped, and 13 where letters differ, which are
+`SOURCE_DEFECT` and excluded from the sample. Letter comparison is chosen because it is what the
+corpus encodes and because it is indifferent to where a comma was placed.
+
+Covered in the denominator: every word of a line in the headline metric sample. Excluded and
+reported as their own strata, never silently dropped: the 147 words with no letter, the 12 with
+no syllable, the 132 Greek-script words, the 13 words whose letters do not spell them, and the
+3 words whose text carries a word space. A further stratum is reported without being excluded:
+the 30 words of eight syllables or more, which are mostly several words run together and are the
+likeliest place for a division to fail.
+
+Two figures are reported. **Coverage** is the share of gold words covered. **Top-1** is the share
+where the cheapest candidate equals the gold division, which measures ranking rather than
+generation and is the number that predicts M3's accuracy. Reporting coverage without top-1 would
+hide a lattice that covers everything by offering everything.
+
+
+## 7. Scope: the word lattice, not the line lattice
+
+M1 emits one lattice per word and stops there. The argument is the measurement in §2: division
+does not depend on the neighbours, since all 89,408 elided syllables that are word-final keep
+their text and the 13 exceptions are words that are not single words. What the neighbour changes
+is the *weight* of the final syllable and whether it is pronounced at all, and both of those
+belong to later modules — elision, prodelision, hiatus and final position to `phonology`,
+weights to `quantity`, composition across boundaries to `lattice`.
+
+Two consequences follow, and both are visible in the interface rather than hidden in it. First,
+`-que` is not split off: the enclitic stays in the word, as the corpus prints it 47,222 times
+against 42 separate tokens, and its final syllable behaves as a word end. Second, a word whose
+text merges two words cannot be divided, because a single division of a non-word is not a fact
+about Latin; it produces a lattice with a note and is counted in its own stratum.
+
+This is only safe because the corpus was measured. Had elision changed divisions, the word
+lattice would have been the wrong unit and M1 would have had to compose across boundaries now.
+
+## 8. Failure modes
+
+Each of these is a named outcome with a note on the lattice, never an exception thrown at a
+caller and never a silent guess.
+
+| condition | outcome |
+|---|---|
+| no letters after normalisation (`...`, `—`) | empty lattice, note `no_letters`, counted in its own stratum |
+| Greek script | empty lattice, note `non_latin_script`; no transliteration is attempted |
+| no vowel in the letters (`†`, `st`) | empty lattice, note `no_nucleus` |
+| more than 64 divisions | the 64 cheapest kept, note `truncated`, count reported |
+| a stop plus liquid | two divisions, single onset first |
+| a vowel pair | two divisions at every site, profile reading first |
+| text merging two words | lattice produced, note `merged_word` |
+| macron on a consonant, combining marks, unexpected diacritic | character dropped into `dropped` with its offset, note `unexpected_mark` |
+| a syllable with no letters, as the source writes `['cōn','se','qu','']` | the reader's `SOURCE_DEFECT` flag applies; M1 does not attempt repair |
+
+
+## 9. Test plan
+
+Unit tests, one per rule, with the corpus count that justifies each rule in the docstring:
+
+- normalisation: case folding, `v`/`j` folding, macra extraction, punctuation and bracket
+  dropping, offsets into the original text, the reversibility invariant;
+- nuclei: digraphs, non-digraph pairs, a macron on the first element, `qu` and `gu`, synizesis
+  as the alternative reading;
+- boundaries: single consonant, legal onset maximality, stop plus liquid both ways, and the
+  ranking that puts the corpus convention first;
+- the invariants of §4 as property tests over a sample of 5,000 words from the artefact, with a
+  full-corpus run available as a slow test.
+
+Targeted fixtures, taken from the corpus rather than invented, each with the division gold gives it
+and the reason it is hard: `Aenēās` → `Ae|nē|ās,` (digraph at the start of a word, macron on the
+second element, capital); `caelum` → `cae|lum,` (digraph before a closed syllable); `praesidium` →
+`prae|si|di|um` (digraph, then hiatus); `siluae` → `sil|u|ae` (a vowel `u` before a diphthong);
+`pinguis` → `pin|guis` (`gu` indivisible); `silva` → `sil|va` (consonantal `v` printed as `v`);
+`Amphitryōniadēs` → `Am|phi|try|ō|ni|a|dēs,` (seven syllables, `ph` and `tr` onsets, `y`, and a
+hiatus); `flāgitia` → `flā|gi|ti|a,` (a vowel run of two); `cōnsequē` → `cōn|se|qu|` and `Aegaeō` →
+`Ae|gae|` (the empty syllable of a defect, which must not be repaired); `secūtaest` (two words
+printed as one); `†` and `...` (no letters).
+
+Golden-file tests for the KB: the three files load; the loader fails on an entry without
+`source`; the report lists provisional entries.
+
+The measurement itself is a command rather than a test fixture:
+
+```
+autoscanner coverage --artefact ARTEFACT --profile classical --sample 20
+```
+
+`--sample N` reads every Nth line, which makes the CI figure deterministic and cheap; the full
+run is done locally before sign-off and its numbers entered in §10. Coverage, top-1 and the
+lattice-size distribution print together, and `--json` emits the same figures for the scheduled
+full-corpus job.
+
+Medievalisation is a test transform, not part of M1's normalisation: `evaluate.medievalise`
+rewrites gold text with the medieval profile (`u`/`v`, `i`/`j`, `ae`→`e`, `oe`→`e`, geminate
+collapse, `h` inserted and dropped, `ti`→`ci`, `qu`→`cu`) while leaving the scansion untouched,
+and coverage is measured again on the result. Macra survive the rewrite. A second ablation strips
+macra from unrewritten gold, which isolates how much of the coverage depends on the corpus being
+quantity-marked.
+
+## 10. Gate
+
+The milestone gate from [`docs/plan.md`](../plan.md) §6, made measurable:
+
+| | |
+|---|---|
+| coverage | ≥99.9% of gold words in the headline metric sample, classical profile |
+| top-1 | reported per meter and per author, no threshold: it predicts M3 rather than passing or failing |
+| lattice size | distribution reported, with the maximum and the count at the bound |
+| medievalised | coverage measured and reported; a fall is a finding, not a failure |
+| macron-ablated | coverage measured and reported; likewise |
+
+The gate is signed off on numbers produced by the command in §9, entered into this note with the
+date and the artefact digest. A gate number quoted without those two is not a gate number.
+
+## 11. Rulings requested
+
+1. **Coverage compared by letters rather than offsets** (§6). Recommended, and the measurements
+   make the choice nearly empty: the two agree on 99.95% of words, and the remainder are
+   punctuation, which agrees once stripped, or the 13 flagged defects.
+2. **The word lattice as M1's unit, boundary phenomena deferred to `phonology` and `lattice`**
+   (§7). Recommended on the strength of the elision measurement. The alternative is to compose
+   across word boundaries now, which puts a decoder-shaped problem in a milestone that has no
+   decoder.
+3. **`-que` not split from its host** (§7). Recommended, since the corpus keeps it attached and
+   division is unaffected. The alternative treats enclisis as a boundary phenomenon, which needs a
+   segmenter and changes the coverage denominator.
+
+If any of the three is ruled the other way, the affected section is rewritten and the gate's
+denominator changes with it. The rulings therefore need to be taken before tests are written,
+not after the first measurement.
+

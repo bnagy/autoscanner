@@ -393,12 +393,11 @@ Rulings taken from `questions.md`, with status. Full answers remain in that file
 
 ## 10. Pending before code
 
-1. Sign-off on this plan.
-2. Sign-off on §7 (spike scope and decision rule) — the evidence required for B1 and B3.
-3. Repository creation: `gh repo create bnagy/autoscanner --public --source=. --remote=origin --push`,
-   and the local directory renamed from `/Users/ben/code/autoscan` to `autoscanner`.
-4. Then `docs/design/m0-data-foundation.md`: interfaces, invariants, schema, test plan.
-   No code until that is signed off.
+1. Sign-off on [`docs/design/m1-orthography-syllabification.md`](design/m1-orthography-syllabification.md),
+   including the three rulings it requests in §11. No M1 code until that is done.
+
+M0 is complete and its gate met; the note that specifies it is
+[`docs/design/m0-data-foundation.md`](design/m0-data-foundation.md).
 
 
 
