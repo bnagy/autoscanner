@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import tomllib
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -11,13 +12,54 @@ from autoscanner.corpus.artefact import build_artefact
 from autoscanner.corpus.hypotactic import read_document
 from autoscanner.corpus.labels import LabelInventory
 from autoscanner.evaluate import CoverageReport, measure_coverage
+from autoscanner.mine import mine_syllable_rules, write_rules
 from autoscanner.model import Line
 from autoscanner.orthography import KB_ROOT, load_profile
 from autoscanner.syllabify import load_rules
 
+#: The pre-registered transfer split, which names the works held out of training.
+TRANSFER_SPLIT = KB_ROOT.parent / 'splits' / 'transfer.toml'
+
+
+def _held_works() -> set[tuple[str, str]]:
+    """Return the works withheld by the transfer split.
+
+    Returns:
+        The author and work pairs the split holds out.
+    """
+    data = tomllib.loads(TRANSFER_SPLIT.read_text(encoding='utf-8'))
+    return {(str(work[0]), str(work[1])) for work in data['works']}
+
+
+def _read_lines(artefact: Path, sample: int, split: str) -> list[Line]:
+    """Read an artefact, keeping the lines the requested split asks for.
+
+    Args:
+        artefact: Directory holding ``gold.jsonl``.
+        sample: Read every Nth line, so that a quick run is reproducible.
+        split: ``all``, ``training`` or ``held-out``.
+
+    Returns:
+        The lines, in artefact order.
+    """
+    held = _held_works() if split != 'all' else set()
+    lines: list[Line] = []
+    with (artefact / 'gold.jsonl').open(encoding='utf-8') as handle:
+        for index, raw in enumerate(handle):
+            if sample > 1 and index % sample:
+                continue
+            record = json.loads(raw)
+            key = (str(record['poem']['author']), str(record['poem']['work']))
+            if split == 'held-out' and key not in held:
+                continue
+            if split == 'training' and key in held:
+                continue
+            lines.append(Line.from_dict(record['line']))
+    return lines
+
 
 def _coverage(
-    artefact: Path, orthography: Path, rules: Path, sample: int, medieval: bool
+    artefact: Path, orthography: Path, rules: Path, sample: int, medieval: bool, split: str
 ) -> CoverageReport:
     """Measure the syllabifier's coverage of an artefact.
 
@@ -27,18 +69,16 @@ def _coverage(
         rules: The syllable rules to divide with.
         sample: Read every Nth line, so that a quick run is reproducible.
         medieval: Whether to rewrite the text into a medieval spelling first.
+        split: Which half of the transfer split to measure.
 
     Returns:
         The coverage report.
     """
-    lines = []
-    with (artefact / 'gold.jsonl').open(encoding='utf-8') as handle:
-        for index, raw in enumerate(handle):
-            if sample > 1 and index % sample:
-                continue
-            lines.append(Line.from_dict(json.loads(raw)['line']))
     return measure_coverage(
-        lines, load_profile(orthography), load_rules(rules), medieval=medieval
+        _read_lines(artefact, sample, split),
+        load_profile(orthography),
+        load_rules(rules),
+        medieval=medieval,
     )
 
 
@@ -86,6 +126,31 @@ def main(argv: Sequence[str] | None = None) -> int:
         '--medieval', action='store_true', help='rewrite the text into a medieval spelling first'
     )
     coverage.add_argument('--json', action='store_true', help='emit JSON instead of a table')
+    coverage.add_argument(
+        '--split',
+        choices=('all', 'training', 'held-out'),
+        default='all',
+        help='measure the whole corpus, or one half of the transfer split',
+    )
+
+    mine = commands.add_parser(
+        'mine-syllable-rules', help='count the syllable rules over part of the corpus'
+    )
+    mine.add_argument('--artefact', type=Path, required=True, help='built artefact directory')
+    mine.add_argument('--out', type=Path, required=True, help='file to write the rules to')
+    mine.add_argument(
+        '--orthography',
+        type=Path,
+        default=KB_ROOT / 'orthography' / 'classical.toml',
+        help='orthography profile',
+    )
+    mine.add_argument(
+        '--split',
+        choices=('all', 'training', 'held-out'),
+        default='training',
+        help='which half of the transfer split to mine, training by default',
+    )
+    mine.add_argument('--sample', type=int, default=1, help='read every Nth line')
 
     args = parser.parse_args(argv)
 
@@ -99,8 +164,23 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"artefact: {args.out / 'gold.jsonl'} sha256={manifest.artefact['sha256']}")
         return 0
 
+    if args.command == 'mine-syllable-rules':
+        mined = mine_syllable_rules(
+            _read_lines(args.artefact, args.sample, args.split),
+            load_profile(args.orthography),
+        )
+        origin = f'the {args.split} half of the transfer split, {args.artefact}'
+        path = write_rules(mined, args.out, origin)
+        print(
+            f'clusters={len(mined.clusters)} onsets={len(mined.onsets)} words={mined.sounds}'
+        )
+        print(f'rules: {path}')
+        return 0
+
     if args.command == 'coverage':
-        report = _coverage(args.artefact, args.orthography, args.rules, args.sample, args.medieval)
+        report = _coverage(
+            args.artefact, args.orthography, args.rules, args.sample, args.medieval, args.split
+        )
         if args.json:
             print(json.dumps(report.as_dict(), indent=2, sort_keys=True))
             return 0

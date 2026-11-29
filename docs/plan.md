@@ -248,8 +248,9 @@ lint and types green. No scanning code yet.
 
 **M1 — orthography and syllabification.** Variant grammar as KB data; orthography
 detection report; syllabifier producing candidate divisions; word-level spans.
-*Gate:* the gold analysis is present among the candidates for ≥99.9% of gold words; top-1
-and lattice-size statistics reported; the same coverage re-measured on synthetic
+*Gate:* the gold analysis is present among the candidates for ≥99.9% of gold words, with the
+rules mined from the training half of the transfer split and measured on the held-out works;
+top-1 and lattice-size statistics reported; the same coverage re-measured on synthetic
 medievalised gold.
 
 **M2 — quantity.** Canonical phonological keys; lexicon mined from gold; morphology-based
@@ -389,6 +390,7 @@ Rulings taken from `questions.md`, with status. Full answers remain in that file
 | D5 | Medieval seed set deferred until material exists | deferred |
 | D6 | Error-budget harness built from the start | settled |
 | D7 | Coverage is compared on letters, not character offsets | settled |
+| D8 | The M1 rules are mined from the training half and measured on the held-out works, because mined counts cannot measure generalisation otherwise | settled |
 | E1 | Python 3.11 floor; dependencies permitted as needed | settled |
 | E2 | `argparse` | settled |
 | E3 | Flask + Jinja2 | settled |

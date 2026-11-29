@@ -493,9 +493,22 @@ autoscanner coverage --artefact ARTEFACT --profile classical --sample 20
 ```
 
 `--sample N` reads every Nth line, which makes the CI figure deterministic and cheap; the full
-run is done locally before sign-off and its numbers entered in §10. Coverage, top-1 and the
-lattice-size distribution print together, and `--json` emits the same figures for the scheduled
-full-corpus job.
+run is done locally before sign-off and its numbers entered in §10. Coverage, syllable count, top-1
+and the lattice-size distribution print together, and `--json` emits the same figures for the
+scheduled full-corpus job.
+
+Because the rules are counts, measuring them over the whole corpus would measure memorisation. Two
+further commands make the honest version possible:
+
+```
+autoscanner mine-syllable-rules --artefact ARTEFACT --out rules-training.toml
+autoscanner coverage --artefact ARTEFACT --split held-out --rules rules-training.toml
+```
+
+The first counts the rules over the training half of the transfer split and writes them as a file
+the syllabifier loads; the second measures only the works that half never saw. `--split` accepts
+`all`, `training` and `held-out` on both commands, and the default for mining is `training`, so the
+easy path is the honest one.
 
 Medievalisation is a test transform, not part of M1's normalisation: `evaluate.medievalise`
 rewrites gold text with the medieval profile (`u`/`v`, `i`/`j`, `ae`→`e`, `oe`→`e`, geminate
@@ -526,6 +539,15 @@ with the classical profile and the rules as committed:
 |---|---|---|---|---|
 | classical | 1,177,558 | **99.9447%** | 99.9767% | 86.8048% |
 | medievalised | 1,087,773 | **99.9457%** | 99.9910% | 80.6031% |
+| held-out works, rules mined from the training half | 120,656 | **99.9354%** | 99.9702% | 86.7508% |
+| the training half those rules came from | 1,056,902 | 99.9476% | 99.9775% | 86.8132% |
+
+The first two rows use the committed rules, which were counted over the whole corpus and therefore
+cannot measure generalisation. The third and fourth are the honest pair: `mine-syllable-rules` wrote
+the rules from the training half alone, so the held-out figure is produced by a table that has never
+seen those works. The gap between the two is 0.012 points of coverage, 0.007 of syllable count and
+0.06 of top-1, which says the rules are not fitted to particular authors; the held-out figure is
+still above the gate.
 
 The coverage gate is met on both runs. Before the ruling in §7 that `x` and `z` close the
 syllable, top-1 was 87.2952% and 81.0756%; following the phonetic division costs about half a point
