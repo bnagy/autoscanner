@@ -10,9 +10,13 @@ vowels goes with the following syllable, of a group of consonants at least the f
 preceding syllable, and a plosive plus a liquid may go either way. Allen's own caveat, that these
 rules fix quantity rather than the exact boundary, is why the boundary is ranked and not decided.
 
-Nothing here reads the character a letter was printed as. The input is a normalised word,
-which has already folded ``v`` to ``u`` and ``j`` to ``i``, so a text that does not
-distinguish the pairs divides the same way as one that does.
+A digraph that stands for one consonant counts as one consonant for division: ``ph``, ``th`` and
+``ch`` are the aspirated plosives of Greek, single sounds written with two letters (Allen, p. 40),
+and Greek zeta is a double consonant written with one letter, which the ``double`` table handles.
+
+Nothing here reads the character a letter was printed as. The input is a normalised word, which
+has already folded ``v`` to ``u``, ``j`` to ``i``, and Greek script to Latin letters, so a text
+that does not distinguish a pair divides the same way as one that does.
 """
 
 from __future__ import annotations
@@ -47,6 +51,7 @@ class SyllableRules:
     onsets: frozenset[str]
     indivisible: tuple[str, ...]
     doubles: frozenset[str]
+    singles: frozenset[str]
     muta_cum_liquida: str
     consonantal_cost: int
     vocalic_cost: int
@@ -152,6 +157,9 @@ def load_rules(path: Path) -> SyllableRules:
     doubles = frozenset(
         _text(entry, 'letters', 'a double consonant') for entry in data.get('double', [])
     )
+    singles = frozenset(
+        _text(entry, 'letters', 'a single sound') for entry in data.get('single', [])
+    )
     clusters = {
         _text(entry, 'letters', 'a cluster'): (
             _integer(entry, 'coda', 'a cluster'),
@@ -164,6 +172,7 @@ def load_rules(path: Path) -> SyllableRules:
         onsets=onsets | frozenset(indivisible),
         indivisible=indivisible,
         doubles=doubles,
+        singles=singles,
         muta_cum_liquida=_text(boundary, 'muta_cum_liquida', 'the boundary table'),
         consonantal_cost=_integer(ambiguous, 'consonantal_cost', 'the ambiguity table'),
         vocalic_cost=_integer(ambiguous, 'vocalic_cost', 'the ambiguity table'),
@@ -285,6 +294,12 @@ def _boundary_options(span: str, rules: SyllableRules) -> list[tuple[int, int, s
     89-90), which is why both readings are present and why the corpus's preference, 43,729 to
     1,520, ranks the whole group first.
 
+    A digraph in the ``single`` table stands for one consonant and is divided as one: the whole
+    digraph begins the next syllable or closes the previous one. The reading that splits it is
+    kept at cost 1, because gold uses it where a compound divides there, as in ``post|hāc``.
+    That table is consulted before the cluster table for the reason the ``double`` table is: a
+    two-letter span is also a cluster span, and the narrower rule is the true one.
+
     Args:
         span: The consonants between two nuclei, possibly empty.
         rules: The rules in force.
@@ -295,6 +310,15 @@ def _boundary_options(span: str, rules: SyllableRules) -> list[tuple[int, int, s
     if len(span) == 1 and span in rules.doubles:
         # Two consonants written as one: the first closes the syllable, as if expanded.
         return [(0, 0, f'double:{span}'), (1, 1, f'onset:{span}')]
+    if span in rules.singles:
+        # Two letters written for one consonant: it heads the next syllable, or closes this one.
+        # The reading that splits the digraph stays in the lattice, since gold uses it for a
+        # compound whose grammar divides there.
+        return [
+            (len(span), 0, f'onset:{span}'),
+            (len(span) - 1, 1, f'split:{span}'),
+            (0, 1, f'coda:{span}'),
+        ]
     if span and span in rules.clusters:
         return [
             (len(span) - coda, 0 if rank == 0 else 1, f'split:{span}={coda}')

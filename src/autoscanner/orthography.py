@@ -19,7 +19,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from autoscanner.text import MACRA, VOWELS, fold, is_foreign_letter, is_letter
+from autoscanner.text import (
+    IOTA_SUBSCRIPT,
+    MACRA,
+    VOWELS,
+    decompose,
+    fold,
+    is_foreign_letter,
+    is_greek_letter,
+    is_letter,
+)
 
 #: The characters that print one vowel by writing a ligature of two.
 LIGATURES = frozenset({'æ', 'œ'})
@@ -230,6 +239,18 @@ def load_profile(path: Path) -> OrthographyProfile:
     )
 
 
+def _letters(expanded: str) -> bool:
+    """Return whether *expanded* is a run of letters the analyser can read.
+
+    Args:
+        expanded: What a profile makes of one character.
+
+    Returns:
+        True if the text is non-empty and every character in it is a letter.
+    """
+    return bool(expanded) and all(piece.isalpha() for piece in expanded)
+
+
 def normalise(text: str, profile: OrthographyProfile) -> NormalisedWord:
     """Reduce *text* to the letters that carry syllable structure.
 
@@ -237,6 +258,12 @@ def normalise(text: str, profile: OrthographyProfile) -> NormalisedWord:
     a Latin letter is recorded as dropped with its offset. A fold may expand one character
     into several letters, in which case the letters share the span of the character they came
     from.
+
+    A letter of another script is decomposed first, because Greek is printed with its accents
+    and breathings composed into the vowel: the base character is folded through the profile,
+    the marks are dropped, and the combining iota is read as the second letter it stands for.
+    A Greek word therefore reduces to Latin letters through a Greek profile, and to nothing at
+    all through a Latin one, which has no fold for the base character.
 
     Args:
         text: A word exactly as the text prints it.
@@ -250,25 +277,35 @@ def normalise(text: str, profile: OrthographyProfile) -> NormalisedWord:
     for index, char in enumerate(text):
         plain, marked = fold(char)
         expanded = profile.fold(plain)
-        if not expanded:
-            dropped.append((char, index))
-            continue
-        if not all(piece.isalpha() for piece in expanded):
-            dropped.append((char, index))
-            continue
-        if not (is_letter(char) or expanded != plain):
-            dropped.append((char, index))
-            continue
-        for piece in expanded:
-            letters.append(
-                Letter(
-                    char=piece,
-                    long=marked and len(expanded) == 1,
-                    source=char,
-                    start=index,
-                    end=index + 1,
+        if _letters(expanded) and (is_letter(char) or expanded != plain):
+            for piece in expanded:
+                letters.append(
+                    Letter(
+                        char=piece,
+                        long=marked and len(expanded) == 1,
+                        source=char,
+                        start=index,
+                        end=index + 1,
+                    )
                 )
-            )
+            continue
+        if is_foreign_letter(char):
+            base, marks = decompose(char)
+            folded = profile.fold(base)
+            if _letters(folded) and folded != base:
+                for piece in folded:
+                    letters.append(
+                        Letter(char=piece, long=False, source=char, start=index, end=index + 1)
+                    )
+                for mark in marks:
+                    if mark == IOTA_SUBSCRIPT:
+                        letters.append(
+                            Letter(char='i', long=False, source=char, start=index, end=index + 1)
+                        )
+                    else:
+                        dropped.append((mark, index))
+                continue
+        dropped.append((char, index))
     return NormalisedWord(
         surface=text,
         letters=tuple(letters),
@@ -277,6 +314,29 @@ def normalise(text: str, profile: OrthographyProfile) -> NormalisedWord:
     )
 
 
+@dataclass(frozen=True, slots=True)
+class OrthographyProfiles:
+    """The profiles one document is read through, and the choice between them.
+
+    A line of verse mixes scripts: the corpus quotes Greek inside Latin hexameters. The two
+    scripts are written in different orthographies, since Greek has diphthongs Latin does not
+    and Latin has ``v`` for a consonantal ``u``, so each word is read through the profile its
+    own script chooses.
+    """
+
+    latin: OrthographyProfile
+    greek: OrthographyProfile
+
+    def for_text(self, text: str) -> OrthographyProfile:
+        """Return the profile the word *text* is read through.
+
+        Args:
+            text: A word exactly as the text prints it.
+
+        Returns:
+            The Greek profile if the word contains a Greek letter, the Latin one otherwise.
+        """
+        return self.greek if any(is_greek_letter(char) for char in text) else self.latin
 
 @dataclass(frozen=True, slots=True)
 class OrthographyReport:
@@ -291,6 +351,7 @@ class OrthographyReport:
     ligatures: int
     macra_words: int
     foreign_words: int
+    greek_words: int
     outside_alphabet: tuple[tuple[str, int], ...]
 
     def as_dict(self) -> dict[str, Any]:
@@ -309,6 +370,7 @@ class OrthographyReport:
             'ligatures': self.ligatures,
             'macra_words': self.macra_words,
             'foreign_words': self.foreign_words,
+            'greek_words': self.greek_words,
             'outside_alphabet': dict(self.outside_alphabet),
         }
 
@@ -318,9 +380,9 @@ def detect(texts: Iterable[str]) -> OrthographyReport:
 
     The report is a description, not a decision: it says whether consonantal ``u`` is written
     ``v`` or ``u``, whether digraphs are spelled out or ligatured, how much of the text carries
-    macra, and which characters fall outside the Latin alphabet with the counts. It is emitted
-    beside a coverage run so that a reader knows which orthography an input is in, and it
-    never changes an analysis.
+    macra, how many words are printed in Greek script, and which characters fall outside the
+    Latin alphabet with the counts. It is emitted beside a coverage run so that a reader knows
+    which orthography an input is in, and it never changes an analysis.
 
     Args:
         texts: The words to describe, as printed.
@@ -331,6 +393,7 @@ def detect(texts: Iterable[str]) -> OrthographyReport:
     digraphs: Counter[str] = Counter()
     outside: Counter[str] = Counter()
     consonants_u = consonants_i = vowels_u = vowels_i = ligatures = macra = foreign = 0
+    greek = 0
     words = 0
     for text in texts:
         words += 1
@@ -339,6 +402,8 @@ def detect(texts: Iterable[str]) -> OrthographyReport:
             macra += 1
         if any(char in LIGATURES for char in lowered):
             ligatures += 1
+        if any(is_greek_letter(char) for char in text):
+            greek += 1
         if any(is_foreign_letter(char) for char in text):
             foreign += 1
         stripped = ''.join(char for char in lowered if is_letter(char) or char in LIGATURES)
@@ -373,5 +438,6 @@ def detect(texts: Iterable[str]) -> OrthographyReport:
         ligatures=ligatures,
         macra_words=macra,
         foreign_words=foreign,
+        greek_words=greek,
         outside_alphabet=tuple(outside.most_common(20)),
     )

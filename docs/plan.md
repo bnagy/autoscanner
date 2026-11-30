@@ -120,6 +120,22 @@ empty segments, 318 syllables with no recorded weight, 40 hypermetric lines, 75 
 meter is uncertain, and 13 lines carrying a source defect — which together put 116 lines,
 0.06% of the corpus, outside the headline metric sample.
 
+**Lexical sources for quantity.** Vowel length is taken from dictionaries rather than from the
+corpus's macra, which record weight (ADR 0003). Two lexical sources are used, in this order:
+
+- **Lewis & Short**, in the Perseus encoding of the 1879 *A Latin Dictionary*: 51,596 entries, 71,910
+  headwords of which 58,027 carry a mark, and the marks give **both** lengths — a macron long, a breve
+  short (`būcĭna`, `ăbȳdos`). 1,593 of the corpus's 24,329 otherwise silent keys are covered directly,
+  almost all of them names and compounds. The text is public domain and the encoding is CC-BY-SA.
+- **Wiktionary**, through the kaikki.org Latin extract and the inflection index built from it
+  (`~/code/wiktionary-latin`): a form-to-readings lookup covering 75,001 of the 99,330 corpus keys.
+
+Where both speak, Wiktionary is preferred: it indexes inflected forms, while Lewis & Short has
+lemmas, and its extra answers are right about 69% of the time where Wiktionary is silent (ADR 0005,
+superseding the ranking of ADR 0004). The dictionary is therefore a gap-filler. The XML is downloaded
+locally and gitignored, like the corpus, and nothing derived from it is committed except the manifest
+of the artefact built from it.
+
 **Additional gold**, pending licence confirmation: the pedecerto XML corpus (62,954 lines,
 foot and word-boundary annotation). For now the hypotactic JSON is the only corpus in use;
 `hypotactic_data_6_17_2025/` is confirmed as the latest export, and nothing else is read.
@@ -181,7 +197,8 @@ flagged, excluded from headline metrics, and reported as a separate stratum.
   Always reported beside the word-level figures, because a division that moves a boundary without
   changing the count still scans, so the count and the division measure different things and a
   fall in one is not a fall in the other;
-- weight accuracy, aligned on gold syllable boundaries;
+- syllable-weight accuracy, aligned on gold syllable boundaries, and vowel-length accuracy where the
+  annotation determines it (ADR 0003);
 - elision precision and recall;
 - unscannable rate (lines with no legal parse) — always reported, never hidden;
 - mean cost margin between the chosen parse and the second-best.
@@ -254,16 +271,19 @@ rules mined from the training half of the transfer split and measured on the hel
 top-1 and lattice-size statistics reported; the same coverage re-measured on synthetic
 medievalised gold.
 
-**M2 — quantity.** Canonical phonological keys; lexicon mined from gold; morphology-based
-fallback; input macra as weighted evidence with overrides logged.
-*Gate:* lexicon hit rate and nucleus-weight accuracy on the transfer split; residual
-ambiguity rate after positional rules; macron-ablation numbers.
+**M2 — quantity.** Canonical phonological keys; a lexicon built from Lewis & Short and the Wiktionary
+index, with morphology-based derivation and Allen's stated classes of natural quantity; gold read only
+where the meter cannot have decided a vowel's weight, and its macra read as weight marks rather than as
+vowel length (ADR 0003, ADR 0004).
+*Gate:* lexicon hit rate and vowel-length accuracy where length is determinable, on the transfer
+split; the ambiguity that survives the positional rules; macron-ablation numbers.
 
 **M3 — meters and decoder.** Meter definitions (mined templates plus hand-curated core);
 label mapping applied; DP decoder with k-best; cost accounting including which syllable-count
 lever each line used, since a parse that reaches for one on every line is satisfying the template
-for the wrong reason. The comparison of lattice
-representations and scorer schemes (§7) happens here, on real lattice output rather than a
+for the wrong reason. The decoder treats division and weight as one choice, so a division that
+leaves a syllable light cannot serve a heavy position (ADR 0003, M2 note §7). The comparison of
+lattice representations and scorer schemes (§7) happens here, on real lattice output rather than a
 hand-built toy, and its result is part of this milestone's gate.
 *Gate:* hexameter and pentameter accuracy against the §5 targets on both splits, with the
 error taxonomy attached, and a written comparison report ruled on by the project lead.
@@ -384,6 +404,9 @@ Rulings taken from `questions.md`, with status. Full answers remain in that file
 | C8 | An enclitic is not split from its host; `-que` words are divided as words | settled |
 | C9 | `gn` and `mn` head a syllable as one unit, following the corpus and Allen's [ŋn] rather than his first rule; the closing reading stays at cost 1 | settled |
 | C10 | `x` and `z` divide as the two consonants they stand for, closing the preceding syllable, with the spelling untouched; the rewrite to `cs`/`dz` is `phonology`'s own stage | settled |
+| C11 | Greek is transliterated letter for letter through a profile of its own, and a word is read in the script it is printed in; Greek coverage is reported as its own stratum (ADR 0002) | settled |
+| C12 | Vowels are long or short, syllables heavy or light; only certain long vowels are marked, and a syllable heavy by position never carries a macron (ADR 0003) | settled |
+| C13 | Lewis & Short (Perseus) is a lexical source for vowel length, filling gaps where Wiktionary is silent; a macron is long, a breve short, and an unmarked vowel unknown (ADR 0004, ranking superseded by 0005) | settled |
 | D1 | Both splits (seeded interpolation and author-held-out transfer) | settled; membership pending |
 | D2 | Equivalence definition to be written before the metrics module | open |
 | D3 | Gold-noise estimate plus stratified hand audit | settled |

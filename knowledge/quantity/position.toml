@@ -1,0 +1,87 @@
+# Position, and the vowel classes that Allen states are long whatever the word.
+#
+# A syllable's weight follows from its vowel's length and from the letters around it. The rules are
+# W. Sidney Allen, Vox Latina: A Guide to the Pronunciation of Classical Latin, 2nd edn (Cambridge,
+# 2004): open and closed syllables, p. 64; the consonants that close a syllable, p. 89; the
+# lengthening classes, pp. 65-74; h, p. 43; qu and gu, pp. 16-17 and 25; x and z, p. 45; final m,
+# p. 30. Each entry names its page because these are claims about the language, not counts.
+
+[position]
+source = "Allen pp. 64-65 (open and closed syllables), p. 89 (division)"
+
+# h is not a consonant for position: it neither closes a syllable nor makes one heavy.
+h_makes_position = false
+
+# A letter that stands for two consonants counts as two when it closes a syllable, and as one when
+# it begins one.
+x_counts_as = 2
+z_counts_as = 2
+
+# qu and gu are single sounds, so their u never makes position.
+qu_counts_as = 1
+gu_counts_as = 1
+
+# A plosive plus liquid may be read either way. In dactylic verse a light syllable implies a short
+# vowel, and a heavy one implies nothing; in comedy a heavy one implies a long vowel unless the group
+# is divided by a compound boundary (Allen p. 64 n. 1). A division that puts the group in the onset
+# reads the syllable light on a short vowel, with the heavy reading behind it at a cost.
+stop_plus_liquid = "both"
+
+# A word-final m makes the last syllable heavy before an initial consonant and elides before a vowel.
+final_m = "position_before_consonant"
+
+# Vowels that Allen states are long whatever the word, counted from the vowel forwards. `before` is
+# the run of letters that follows the vowel; `then_consonant` requires one more consonant after it;
+# `word_final` requires the run to end the word.
+
+[[lengthening]]
+before = "ns"
+length = "long"
+source = "the vowel before ns is always long (Allen p. 65)"
+
+[[lengthening]]
+before = "nf"
+length = "long"
+source = "the vowel before nf is always long (Allen p. 65)"
+
+[[lengthening]]
+before = "nct"
+length = "long"
+source = "the vowel before nct is long (Allen p. 66)"
+
+[[lengthening]]
+before = "nx"
+length = "long"
+source = "the vowel before nx is long (Allen p. 66)"
+
+[[lengthening]]
+before = "x"
+length = "long"
+source = "the vowel before x is long, since x stands for cs (Allen pp. 45, 67)"
+
+[[lengthening]]
+before = "ps"
+length = "long"
+source = "the vowel before ps is long (Allen p. 67)"
+
+[[lengthening]]
+before = "sc"
+length = "long"
+source = "the vowel before sc is long (Allen p. 68)"
+
+[[lengthening]]
+before = "gn"
+length = "long"
+source = "the vowel before gn is long (Allen p. 71)"
+
+[[lengthening]]
+before = "r"
+then_consonant = true
+length = "long"
+source = "the vowel before r plus a consonant is long (Allen p. 73)"
+
+[[lengthening]]
+before = "m"
+word_final = true
+length = "long"
+source = "the vowel before a word-final m is long (Allen p. 74)"

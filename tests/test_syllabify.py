@@ -19,6 +19,7 @@ from autoscanner.syllabify import (
 from autoscanner.text import is_foreign_letter
 
 CLASSICAL = KB_ROOT / 'orthography' / 'classical.toml'
+GREEK = KB_ROOT / 'orthography' / 'greek.toml'
 LATIN = KB_ROOT / 'syllabify' / 'latin.toml'
 
 
@@ -30,6 +31,17 @@ def profile() -> OrthographyProfile:
         The profile the corpus is written in.
     """
     return load_profile(CLASSICAL)
+
+
+@pytest.fixture(scope='module')
+def greek() -> OrthographyProfile:
+    """Return the Greek profile.
+
+    Returns:
+        The profile Greek script is read through.
+    """
+    return load_profile(GREEK)
+
 
 
 @pytest.fixture(scope='module')
@@ -162,6 +174,56 @@ def test_qu_is_never_divided(profile: OrthographyProfile, rules: SyllableRules) 
     for division in lattice.divisions:
         for cut in division.cuts:
             assert word.folded[cut - 1 : cut + 1] != 'qu'
+
+
+def test_a_greek_word_divides_as_its_transliteration(
+    greek: OrthographyProfile, rules: SyllableRules
+) -> None:
+    """Gold divisions of Greek words are reproduced from the transliterated letters."""
+    assert _first('ἄνδρα', greek, rules) == ('an', 'dra')
+    assert _first('κοινὰ', greek, rules) == ('coi', 'na')
+    assert _first('ψυχή', greek, rules) == ('psu', 'che')
+
+    # Gold's division of Ἀλάτριον is morphological: it closes the first syllable with `l` and
+    # puts the glide in a syllable of its own. Both are reachable; the ranking prefers the other.
+    lattice = divisions(normalise('Ἀλάτριον', greek), greek, rules)
+    readings = [syllables(lattice.word, division) for division in lattice.divisions]
+    assert ('a', 'la', 'tri', 'on') in readings
+    assert readings[0] == ('a', 'latr', 'ion')
+
+
+def test_the_digraph_consonant_is_one_consonant(
+    greek: OrthographyProfile, profile: OrthographyProfile, rules: SyllableRules
+) -> None:
+    """`ph`, `th` and `ch` are one sound each (Allen p. 40), so the cheapest reading never splits a
+    digraph; a division that does split one is present, at a cost."""
+    digraphs = ('ph', 'th', 'ch')
+    for text, which in (('philosophia', profile), ('ἐφέλκεται', greek), ('Achaea', profile)):
+        lattice = divisions(normalise(text, which), which, rules)
+        assert lattice.divisions
+        cheapest = lattice.divisions[0]
+        for cut in cheapest.cuts:
+            assert lattice.word.folded[cut - 1 : cut + 1] not in digraphs
+        for division in lattice.divisions:
+            if any(lattice.word.folded[cut - 1 : cut + 1] in digraphs for cut in division.cuts):
+                assert division.cost >= 1
+        assert any(
+            lattice.word.folded[cut - 1 : cut + 1] in digraphs
+            for division in lattice.divisions
+            for cut in division.cuts
+        )
+
+
+def test_gold_closes_a_greek_syllable_with_the_digraph(
+    greek: OrthographyProfile, rules: SyllableRules
+) -> None:
+    """The corpus divides ἐφ|έλ|κε|ται, which waits in the lattice behind the onset reading."""
+    lattice = divisions(normalise('ἐφέλκεται', greek), greek, rules)
+    readings = [
+        (syllables(lattice.word, division), division.cost) for division in lattice.divisions
+    ]
+    assert readings[0] == (('e', 'phel', 'ce', 'tai'), 0)
+    assert (('eph', 'el', 'ce', 'tai'), 1) in readings
 
 
 def test_a_letter_standing_for_two_consonants_closes_the_syllable(

@@ -1,7 +1,9 @@
 # M1 — orthography and syllabification
 
 **Status:** approved 2026-11-29 by the project lead, with the three rulings in §11 taken as
-recommended. Implements milestone M1 of [`docs/plan.md`](../plan.md) §6.
+recommended. Implements milestone M1 of [`docs/plan.md`](../plan.md) §6. Amended 2026-11-30 with §14:
+Greek script is read by transliteration, under [ADR 0002](../decisions/0002-greek-script.md). Signed
+off 2026-11-30 by the project lead on the figures in §10, the Greek stratum in §14 included.
 
 ## 1. What M1 delivers
 
@@ -19,6 +21,8 @@ recommended. Implements milestone M1 of [`docs/plan.md`](../plan.md) §6.
    ligatures, macra and characters outside the alphabet, measured rather than asserted.
 7. A miner that counts the rules over one half of the pre-registered transfer split, so that the
    gate can be measured on works the rules have never seen.
+8. A Greek orthographic profile and the character handling behind it, so that a word printed in
+   Greek script is divided rather than set aside (§14).
 
 Not in M1: syllable weights, and every decision that depends on quantity — elision, hiatus,
 synizesis, position, meter, feet. M1 produces divisions and nothing else. Where a hiatus or a
@@ -277,7 +281,8 @@ punctuation, quotation marks, editorial brackets and dagger into `dropped`; reco
 (`ae` stays two letters, and becomes one nucleus by rule rather than by rewriting, so that a
 hiatus reading remains available) and geminates (`ss` stays two letters, because a doubled
 consonant bears on the weight of the syllable before it, which is M2's business). Greek script is
-not transliterated.
+transliterated to Latin letters, through a profile of its own, when a word is printed in it; §14
+gives the table and the reasoning.
 
 **Nuclei.** Each maximal run of vowels is partitioned into nuclei from left to right, and at every
 site both readings are offered. `qu` and `gu` are a single consonant whose `u` is not a nucleus, and
@@ -312,7 +317,7 @@ Latin word, and M1 owns three of them:
 | a vowel pair read as synizesis or a diphthong | −1 | this section, the cost 0 reading |
 | elision or prodelision of a final syllable | −1 | `phonology`, at M3 |
 
-A cost is a ranking and never a prohibition (invariant 6). The metre is what decides: if a template
+A cost is a ranking and never a prohibition (invariant 6). The meter is what decides: if a template
 needs another syllable at a position, a cost 1 reading that supplies one is the only way to satisfy
 it, and the decoder takes it. Cost ordering matters only where two readings both parse, and then
 the corpus's majority convention is the better guess. The consequence to keep in view is that these
@@ -393,12 +398,15 @@ offsets and letters agree once punctuation is stripped, and 13 where letters dif
 `SOURCE_DEFECT` and excluded from the sample. Letter comparison is chosen because it is what the
 corpus encodes and because it is indifferent to where a comma was placed.
 
-Covered in the denominator: every word of a line in the headline metric sample. Excluded and
-reported as their own strata, never silently dropped: the 147 words with no letter, the 12 with
-no syllable, the 132 Greek-script words, the 13 words whose letters do not spell them, and the
-3 words whose text carries a word space. A further stratum is reported without being excluded:
-the 30 words of eight syllables or more, which are mostly several words run together and are the
-likeliest place for a division to fail.
+Covered in the denominator: every word of a line in the headline metric sample, including the
+words printed in Greek script, which are read by transliteration (§14) and reported as their own
+stratum. A word whose lattice is cut at the bound of 64 divisions stays in the denominator and is
+measured against the divisions that survived; if gold is not among them the word is a miss, because
+a scanner that offers only those 64 has failed on it. Excluded and reported as their own strata,
+never silently dropped: the 147 words with no letter, the 12 with no syllable, the 13 words whose
+letters do not spell them, and the 3 words whose text carries a word space. A further stratum is
+reported without being excluded: the 30 words of eight syllables or more, which are mostly several
+words run together and are the likeliest place for a division to fail.
 
 Four figures are reported, always together, and two of them are pairs that must not be confused.
 **Coverage** is the share of gold words whose division appears among the candidates. **Syllable
@@ -406,10 +414,10 @@ count available** is the share whose gold count appears among the candidates; th
 about the lattice, not about the analysis, because whenever gold's division is present its count is
 present too, so it is bounded below by coverage and on its own says almost nothing. **Syllable
 count cheapest** is the share where the cheapest candidate has the gold count, which is the count
-the analyser would report with no metre to guide it. **Top-1** is the share where the cheapest
-candidate equals the gold division. Counting syllables is genuinely open: 73% of word tokens have
-one possible count in their lattice and 27% have more than one, so the interesting number is the
-cheapest one, not the available one.
+the analyser would report with no meter to guide it. **Top-1** is the share where the cheapest
+candidate equals the gold division. Counting syllables is genuinely open: 859,251 word tokens
+(72.9569%) have one possible count in their lattice and 318,501 (27.0431%) have more than one, measured
+on 2026-11-30, so the interesting number is the cheapest one, not the available one.
 
 
 ## 7. Scope: the word lattice, not the line lattice
@@ -446,9 +454,9 @@ caller and never a silent guess.
 | condition | outcome |
 |---|---|
 | no letters after normalisation (`...`, `—`) | empty lattice, note `no_letters`, counted in its own stratum |
-| Greek script | empty lattice, note `non_latin_script`; no transliteration is attempted |
+| a script the analyser has no profile for | empty lattice, note `non_latin_script`; Greek has a profile and is read (§14) |
 | no vowel in the letters (`†`, `st`) | empty lattice, note `no_nucleus` |
-| more than 64 divisions | the 64 cheapest kept, note `truncated`, count reported |
+| more than 64 divisions | the 64 cheapest kept and the word measured against them, note `truncated`, count reported; gold outside the 64 is a miss |
 | a stop plus liquid | two divisions, single onset first |
 | a vowel pair | two divisions at every site, profile reading first |
 | text merging two words | lattice produced, note `merged_word` |
@@ -539,15 +547,15 @@ The milestone gate from [`docs/plan.md`](../plan.md) §6, made measurable:
 The gate is signed off on numbers produced by the command in §9, entered into this note with the
 date and the artefact digest. A gate number quoted without those two is not a gate number.
 
-**Measured 2026-11-29** against the artefact whose `gold.jsonl` digests to `5b443da823ef4bb7`,
-with the classical profile and the rules as committed:
+**Measured 2026-11-30** against the artefact whose `gold.jsonl` digests to `5b443da823ef4bb7`,
+with the classical and Greek profiles and the rules as committed:
 
 | run | words | coverage | count available | count cheapest | top-1 |
 |---|---|---|---|---|---|
-| classical | 1,177,558 | **99.9473%** | 99.9767% | 89.5906% | 86.8068% |
-| medievalised | 1,087,773 | **99.9469%** | 99.9910% | 88.9529% | 80.6037% |
-| held-out works, rules mined from the training half | 120,656 | **99.9354%** | 99.9702% | 89.5969% | 86.7508% |
-| the training half those rules came from | 1,056,902 | 99.9476% | 99.9775% | 89.5899% | 86.8132% |
+| classical | 1,177,751 | **99.9471%** | 99.9767% | 89.5885% | 86.8040% |
+| medievalised | 1,088,263 | **99.9457%** | 99.9910% | 88.9369% | 80.5787% |
+| held-out works, rules mined from the training half | 120,667 | **99.9354%** | 99.9702% | 89.5962% | 86.7495% |
+| the training half those rules came from | 1,057,084 | 99.9473% | 99.9775% | 89.5876% | 86.8101% |
 
 The first two rows use the committed rules, which were counted over the whole corpus and therefore
 cannot measure generalisation. The third and fourth are the honest pair: `mine-syllable-rules` wrote
@@ -556,20 +564,27 @@ seen those works. The gap between the two is 0.012 points of coverage, 0.007 of 
 0.06 of top-1, which says the rules are not fitted to particular authors; the held-out figure is
 still above the gate.
 
+Greek words are inside every row of the table: 132 of them in the classical and medieval runs, 6 in
+the held-out works and 126 in the training half. They are covered completely and ranked at 87.8788%
+top-1 (83.3333% on the six held-out words), and they are reported as their own stratum beside the
+headline rather than averaged into it, so that a small hard population cannot hide inside a large
+easy one. §14 gives the figures and what the residual is.
+
 The coverage gate is met on both runs. Before the ruling in §7 that `x` and `z` close the
 syllable, top-1 was 87.2952% and 81.0756%; following the phonetic division costs about half a point
 of ranking and nothing at all of coverage, and the figures above are the ones the analyser produces.
-Three qualifications belong with those numbers. The medieval run
-excludes 89,473 words (7.6%) whose gold boundary falls inside a unit the rewrite merges — `a|est`
+Two qualifications belong with those numbers. The medieval run
+excludes 89,488 words (7.6%) whose gold boundary falls inside a unit the rewrite merges — `a|est`
 becomes `e` plus `est` — which is information the medieval spelling genuinely no longer carries
 and is reported as `rewrite_merges_boundary` rather than counted either way. And top-1 is lower
 than the coverage figure by design: every medial `u` and `i` starts as a glide, because the printed
-character is never read (§12), so the corpus's vocalic readings cost 1 until the metre forces them.
+character is never read (§12), so the corpus's vocalic readings cost 1 until the meter forces them.
 
-Strata, from the classical run: 8 words with no letters, 131 with Greek script, 20 with no nucleus,
-61 whose lattice hit its bound, 2 with an empty syllable, and 116 lines outside the headline
-sample. None is silently dropped, and a Greek word is reported as Greek rather than as an
-unscannable Latin one.
+Strata, from the classical run: 8 words with no letters, 20 with no nucleus, 1 with an empty syllable,
+and 116 lines outside the headline sample. None is silently dropped, and no word is set aside for
+being Greek any longer: the 132 Greek words are measured, and reported as their own stratum. A
+further 69 words have a lattice cut at the bound of 64 divisions; they are measured against the
+divisions that survived, and three of them are misses because gold fell outside the cut.
 
 ## 11. Rulings taken
 
@@ -601,7 +616,7 @@ Two points that might otherwise be reopened, settled before the note was submitt
    corpus's aggregated behaviour rather than either spelling of it (29,785 against 103 for `u`,
    4,096 to 2,181 for `i`), and it agrees with the standard onset treatment, which gives
    `sil|uae` for `siluae`. The vocalic reading stays in the lattice at cost 1, and it is not a
-   fallback: the metre is what decides, and some lines cannot be parsed without it. Horace's Epodes
+   fallback: the meter is what decides, and some lines cannot be parsed without it. Horace's Epodes
    13.2 is one, where `siluae` must be three syllables for the line to scan at all, so the vocalic
    reading is the only reading that fits and the cost never comes into it.
 
@@ -628,6 +643,14 @@ The two open letters are classified by whether they fall inside a syllable's ons
 they begin one: a glide can sit inside an onset cluster (`tia`), and counting it as a nucleus there
 was a bug that cost a quarter of the ambiguous sites before it was found.
 
+Each word is read through the profile its script chooses, so a Greek word is counted as its
+transliteration and reaches the same rules file. Most of what Greek contributes falls below the
+threshold — the corpus has 132 Greek words in total — so the Greek material adds little to the
+committed clusters, which is the honest outcome: there is not enough of it to be evidence about
+anything general. The `single` entries for `ph`, `th` and `ch` are written into every mined file
+because they are rules rather than counts, and a mined file that lacked them would divide Greek
+worse than the committed one for a reason that has nothing to do with generalisation.
+
 **Invariants.** Mining writes only what it counted; every entry's `source` names the subset and the
 count; `minimum` bounds what becomes a rule, and a lower value is a test convenience rather than a
 policy. The rendered file loads through the same loader as the committed one, so nothing about the
@@ -647,4 +670,118 @@ fixture: `coverage --split held-out --rules rules-training.toml`.
 **What it established.** With rules mined from the training half alone, held-out coverage is
 99.9354% against 99.9476% on the half they came from — a gap of 0.012 points, which says the rules
 describe Latin rather than those eleven works. §10 carries the figures.
+
+## 14. Greek script
+
+**What the corpus contains.** 132 words printed in Greek script, in 60 lines across 34 poems: 78
+words in Plautus, 43 in Martial, 5 in Juvenal and 6 in the Priapea, all of them with a gold
+division. A line mixes the scripts, since the Greek stands inside a Latin verse, and elision can
+join a Greek word to its neighbour: `δ᾽ἀπαμειβόμενος.` is one token whose gold division is
+`δ᾽ἀ|πα|μει|βό|με|νος.`. The source prints polytonic Greek, 77 distinct characters over the 132
+words, and most of them are precomposed vowels carrying an accent, a breathing, or both.
+
+**Why an empty lattice was not the answer.** Division needs the consonant and vowel skeleton of a
+word, and Greek prints that skeleton in another alphabet. Refusing the word is honest, and was the
+first ruling, but it reports a known gap rather than closing it, and the gap is not random: it falls
+on one author and one genre. Transliteration preserves the skeleton exactly, so a Greek word can be
+divided by the rules the Latin material already uses. ADR 0002 records the alternatives.
+
+**The transliteration.** Each Greek letter becomes the Latin letter Latin used for it: α a, β b,
+γ g, δ d, ε e, ζ z, η e, θ th, ι i, κ c, λ l, μ m, ν n, ξ x, ο o, π p, ρ r, σ and ς s, τ t, υ u,
+φ ph, χ ch, ψ ps, ω o. The choices that are not obvious carry their citation: θ φ χ are the
+aspirated plosives Latin wrote `th` `ph` `ch` (Allen, *Vox Latina*, p. 40); υ was rendered as Latin
+`u` in early borrowings, *bursa* from βύρσα (p. 42), so the same letter is used here; ζ keeps the
+letter Latin took from it, whose value is a double consonant (p. 45); ξ stands for `ks`, the value of
+Latin `x` (p. 45); κ is written `c` because that is the letter Latin uses for it.
+
+η and ω are always long and are written plain `e` and `o`. The length is not recorded, because
+division does not need it and quantity is M2's to model; when M2 arrives the macron belongs to the
+quantity stage, not to this one.
+
+**Accents, breathings and the iota.** Greek is printed precomposed: `ἄ` is one character standing
+for *alpha* with a smooth breathing and an acute. Normalisation decomposes a letter of another
+script, takes the base character, folds it through the profile and records the combining marks as
+dropped with the offset of the character they came from. The combining iota is the exception,
+because it stands for a second letter: `ῷ` is *omega* with an iota written under it, `κοινῷ` is
+`coinoi`, and the i is appended from the character itself.
+
+**A script per word.** The corpus chooses the script for a word, not for a line, so a word
+containing any Greek letter is read through the Greek profile and everything else through the Latin
+one. A word carrying both scripts is Greek, and the Greek profile repeats the two Latin folds so
+that the Latin letters in such a word fold exactly as they would anywhere else. Two consequences are
+worth stating plainly. The Greek profile is not a variant of the Latin one: the same letter pair
+means different things in the two scripts, since `ei` and `eu` are diphthongs in Greek and split by
+default in Latin, so the alternative to a second profile would be entries that contradict each
+other. And one source defect is read as the letter it looks like: `πρоπίνειν` and `σαπρоφαγεῖς`
+print a Cyrillic omicron, and that fold is marked provisional in the knowledge base and counted by
+the report like any other provisional entry.
+
+**The Greek diphthongs, with their counts.** Over the 132 Greek words, αι stands inside one gold
+syllable 25 times with no boundary inside it, ει 8, οι 11, ου 13, αυ 3 and ευ 3, and each therefore
+costs 0. υι is absent, and *υἱός* divides between its two vowels, so the pair keeps the default
+reading of two nuclei and costs 1. The pairs that do cross a gold boundary in Greek are εα, ια, ιε,
+ιο, εο and οε, none of which the profile lists, so each costs the default 1.
+
+**The digraph consonants.** `ph`, `th` and `ch` are single sounds written with two letters (Allen,
+p. 40), and the rules treat them as one consonant: the whole digraph heads the following syllable at
+cost 0, or closes the preceding syllable at cost 1. The reading that splits the digraph stays in the
+lattice at cost 1 as well, because gold uses it where a compound divides there — `post|hāc` — and
+dropping it would lose those words. That table is consulted before the cluster table, for the same
+reason the `double` table is: a two-letter span is also a cluster span, and the narrower rule is the
+true one.
+
+**Measured 2026-11-30.** Against the same artefact, with the committed rules:
+
+| run | Greek words | coverage | count available | count cheapest | top-1 |
+|---|---|---|---|---|---|
+| classical | 132 | **100.0000%** | 100.0000% | 96.2121% | 87.8788% |
+| held-out works, rules mined from the training half | 6 | **100.0000%** | 100.0000% | 100.0000% | 83.3333% |
+
+Under the medieval rewrite the Greek figures are identical, because the rewrite touches the Latin
+letters of a word and the Greek material carries none.
+
+**What the residual is.** Every Greek gold division is in the lattice; 16 of the 132 are not the
+cheapest. Eleven of those sixteen keep gold's syllable count and differ only in where a boundary
+falls; five change the count, which is why the count the cheapest candidate gives is right for
+96.2121%. All sixteen are one convention apart from the ranking, and four patterns account for them.
+Gold closes a syllable before a single consonant that the Latin rules would attach to the next
+syllable, as in `πρόσ|ωπον`, `ἐξ|απατῶν`, `ἱσ|το|ρί|αν` and `παρ|έχεις`, which is gold reading
+morphology (`πρός`, `ἐξ`, `ἱστορία`, `παρά`) rather than phonology. Gold treats ζ as a single
+consonant heading the next syllable, `πε|ζὰ`, `με|ρί|ζει`, `Ἀλα|ζών`, where C10 reads Latin `z` as
+a double consonant. Gold reads an `i` between vowels as a vowel, `Κύ|ρι|έ`, `δι|καί|α`, where the
+Latin ranking prefers the glide because that is what the corpus's Latin does. And gold closes a
+syllable with a whole digraph in `ἐφ|έλ|κε|ται`, which is at cost 1 by design.
+
+Changing the ranking to follow Greek practice would need a second rules file, chosen by script the
+way the profile is: ζ as a single consonant, the vocalic reading of `i` free, and a single consonant
+allowed to close a syllable freely. That is a ranking decision, not a correction, and it would be
+made on more Greek than 132 words. The size of the prize is known: top-1 on the Greek stratum is
+87.8788%, and Greek is 0.011% of the corpus, so the headline would not move.
+
+**Effect on the Latin figures.** Greek words enter the denominator, 132 of them. The digraph rule
+also pushed eight words past the lattice bound, and the bound is part of the measurement rather than
+a reason to set a word aside, so those eight enter it too: 69 bounded words are measured against the
+64 divisions that survived, and three are misses because gold fell outside the cut. Latin coverage
+reads 99.9471% where it read 99.9473% before either change, and that difference is the price of
+counting the bounded words: they are the long compounds and the run-together blobs, where the
+ranking has most room to go wrong. Excluding them, as an earlier reading of the metric did, made the
+figure a statement about the words the analyser found easy.
+
+**Failure modes.** A word of a script the analyser has no profile for still yields the empty lattice
+and the `non_latin_script` note. No such word exists in this corpus — the detection report counts
+132 foreign words and all 132 are Greek — but the note is what distinguishes a script this analyser
+cannot read from a word that has no letters. A Greek word with no nucleus, and a Greek word whose
+letters do not spell its syllables, are reported in the same strata as their Latin counterparts.
+
+**Tests.** That a Greek letter is recognised as Greek and a homoglyph is not; that decomposition
+separates base letters from accent, breathing and iota subscript; that a Greek word reduces to Latin
+letters with spans into the printed characters; that the marks are recorded as dropped and the iota
+is read as a letter; that a Latin profile reduces the same word to nothing; that the script chooses
+the profile, including for a word that carries both scripts; that the Greek profile loads with its
+evidence and its provisional entry; that gold's own divisions of `ἄνδρα`, `κοινὰ` and `ψυχή` are
+reproduced, and that `Ἀλάτριον` has gold's morphological division available though not cheapest;
+that no cheapest reading splits a digraph while the split stays available at a cost; that coverage
+is tallied per script and the strata add up to the whole; that a lattice cut at the bound is measured
+against the 64 that survived, with gold inside them a hit and gold outside a miss; that mining reads
+Greek through its own profile and writes the digraph rules into the mined file.
 

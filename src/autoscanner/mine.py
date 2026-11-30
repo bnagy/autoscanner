@@ -18,7 +18,7 @@ from itertools import pairwise
 from pathlib import Path
 
 from autoscanner.model import Line
-from autoscanner.orthography import NormalisedWord, OrthographyProfile, normalise
+from autoscanner.orthography import NormalisedWord, OrthographyProfiles, normalise
 from autoscanner.text import VOWELS
 
 #: A cluster must occur this often in the mining half to become a rule. Below it the count is
@@ -91,13 +91,18 @@ def _boundaries(word: NormalisedWord, parts: tuple[str, ...]) -> list[int]:
 
 
 def mine_syllable_rules(
-    lines: Iterable[Line], profile: OrthographyProfile
+    lines: Iterable[Line], profiles: OrthographyProfiles
 ) -> MinedRules:
     """Count what gold does with clusters, onsets and the letters that may be either.
 
+    Each word is read through the profile its script chooses, so Greek rounds are counted with
+    the Latin ones and reach the same rules file. Greek material is scarce, so most of what it
+    contributes falls below the threshold and never becomes a rule; what it has in common with
+    Latin does.
+
     Args:
         lines: The verses to mine.
-        profile: The orthography to read the text in.
+        profiles: The orthographies to read them in, one per script.
 
     Returns:
         The counts, ready to be rendered as a rules file.
@@ -108,6 +113,7 @@ def mine_syllable_rules(
     consonantal = vocalic = sounds = 0
     for line in lines:
         for word in line.words:
+            profile = profiles.for_text(word.text)
             normalised = normalise(word.text, profile)
             parts = tuple(normalise(part.text, profile).folded for part in word.syllables)
             if not parts or not all(parts) or ''.join(parts) != normalised.folded:
@@ -177,6 +183,10 @@ def render_rules(mined: MinedRules, origin: str, minimum: int = MIN_OCCURRENCES)
         '# least the first closes the preceding syllable, and a plosive plus a liquid may go',
         '# either way. gn and mn are one onset, because g before n is the velar nasal [ŋn]',
         '# (Allen pp. 23ff.).',
+        '#',
+        '# Greek is transliterated before it is divided, so a Greek word is counted here as its',
+        '# Latin letters. The aspirated digraphs ph, th and ch are single consonants (Allen p. 40)',
+        '# and are recorded as such, not counted as clusters.',
         f'# Source: {origin}',
         '',
         '[boundary]',
@@ -200,6 +210,18 @@ def render_rules(mined: MinedRules, origin: str, minimum: int = MIN_OCCURRENCES)
         'letters = "z"',
         'source = "z stands for a double consonant, dz (Allen p. 45)"',
     ]
+    for digraph in ('ph', 'th', 'ch'):
+        lines.extend(
+            [
+                '',
+                '[[single]]',
+                f'letters = "{digraph}"',
+                (
+                    f'source = "the Greek aspirated plosive {digraph} is one consonant, '
+                    'written with two letters (Allen p. 40), so it is never split"'
+                ),
+            ]
+        )
     for cluster in ('qu', 'gu'):
         lines.extend(
             [

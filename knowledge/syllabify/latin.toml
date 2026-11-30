@@ -38,6 +38,24 @@ source = "x stands for cs (Allen p. 45), so it closes the syllable before it"
 letters = "z"
 source = "z stands for a double consonant, dz (Allen p. 45)"
 
+# The aspirated plosives of Greek are single consonants written with two letters (Allen p. 40),
+# so the whole digraph heads the next syllable or closes the previous one. Greek words in the
+# corpus are transliterated, which is why they are written this way here. The reading that splits
+# the digraph stays in the lattice at cost 1, because gold uses it where a compound divides there
+# (`post|hāc`).
+
+[[single]]
+letters = "ph"
+source = "ph is the Greek aspirated plosive, one consonant (Allen p. 40); gold heads a syllable with it 1,165 times and splits it twice, 2026-11-30"
+
+[[single]]
+letters = "th"
+source = "th is the Greek aspirated plosive, one consonant (Allen p. 40); gold heads a syllable with it 2,104 times and never splits it, 2026-11-30"
+
+[[single]]
+letters = "ch"
+source = "ch is the Greek aspirated plosive, one consonant (Allen p. 40); gold heads a syllable with it 1,468 times, splits it 8 times and divides after it twice, 2026-11-30"
+
 [[indivisible]]
 letters = "qu"
 source = "no gold boundary falls inside qu in 1,178,345 words, 2026-11-29"

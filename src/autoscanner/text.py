@@ -13,6 +13,12 @@ import unicodedata
 #: The vowels, including ``y``, which Latin uses for Greek words.
 VOWELS = frozenset('aeiouy')
 
+#: The Greek and Greek Extended blocks, which the corpus uses where a poem quotes Greek.
+GREEK_RANGES = ((0x0370, 0x03FF), (0x1F00, 0x1FFF))
+
+#: The combining iota, which Greek prints under a vowel and which is a second letter.
+IOTA_SUBSCRIPT = '\u0345'
+
 #: Long vowels, and the plain vowel each stands for. The macron is quantity, not spelling,
 #: so it is recorded on the letter rather than folded away silently.
 MACRA = {
@@ -76,3 +82,38 @@ def is_foreign_letter(char: str) -> bool:
         return False
     decomposed = unicodedata.normalize('NFD', char)
     return any(unicodedata.category(piece).startswith('L') for piece in decomposed)
+
+
+def is_greek_letter(char: str) -> bool:
+    """Return whether *char* is a letter of the Greek alphabet.
+
+    The corpus quotes Greek in Greek script rather than transliterating it, and a Greek
+    word is read through its own profile. The test is on the character's block, so an
+    accented or breath-marked vowel counts as the letter it is written with.
+
+    Args:
+        char: One character as printed.
+
+    Returns:
+        True if the character lies in the Greek or Greek Extended block.
+    """
+    code = ord(char)
+    return any(low <= code <= high for low, high in GREEK_RANGES)
+
+
+def decompose(char: str) -> tuple[str, tuple[str, ...]]:
+    """Return the lowercase base character *char* is written with, and its combining marks.
+
+    A Greek vowel is printed as one precomposed character that carries its accent and
+    breathing: ``ἄ`` is *alpha* with a smooth breathing and an acute. The base character is
+    what the analyser reads, so the marks are returned separately rather than folded away
+    silently.
+
+    Args:
+        char: One character as printed.
+
+    Returns:
+        The base character, lowercased, and the combining marks that followed it.
+    """
+    pieces = unicodedata.normalize('NFD', char.lower())
+    return pieces[0], tuple(pieces[1:])

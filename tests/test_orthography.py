@@ -9,6 +9,7 @@ import pytest
 from autoscanner.orthography import (
     KB_ROOT,
     OrthographyProfile,
+    OrthographyProfiles,
     ProfileError,
     detect,
     load_profile,
@@ -17,6 +18,7 @@ from autoscanner.orthography import (
 
 CLASSICAL = KB_ROOT / 'orthography' / 'classical.toml'
 MEDIEVAL = KB_ROOT / 'orthography' / 'medieval.toml'
+GREEK = KB_ROOT / 'orthography' / 'greek.toml'
 
 
 @pytest.fixture(scope='module')
@@ -37,6 +39,16 @@ def medieval() -> OrthographyProfile:
         The profile for text that does not distinguish the pairs.
     """
     return load_profile(MEDIEVAL)
+
+
+@pytest.fixture(scope='module')
+def greek() -> OrthographyProfile:
+    """Return the profile Greek script is read through.
+
+    Returns:
+        The Greek transliteration profile.
+    """
+    return load_profile(GREEK)
 
 
 def test_the_corpus_profiles_load(
@@ -172,4 +184,65 @@ def test_the_report_is_json_ready() -> None:
     payload = detect(['caelum']).as_dict()
     assert payload['words'] == 1
     assert payload['digraphs']['ae'] == 1
+
+
+def test_the_greek_profile_loads(greek: OrthographyProfile) -> None:
+    """The Greek profile names itself, and every entry carries its evidence."""
+    assert greek.name == 'greek'
+    assert all(entry.evidence for entry in greek.folds)
+    assert all(entry.evidence for entry in greek.nuclei)
+    assert greek.join_cost('ai') == 0
+    assert greek.join_cost('ui') == 1
+
+
+def test_a_greek_word_reduces_to_latin_letters(greek: OrthographyProfile) -> None:
+    """Accents and breathings are dropped, and every letter keeps the character it came from."""
+    word = normalise('ἄνδρα', greek)
+    assert word.folded == 'andra'
+    assert [letter.source for letter in word.letters] == list('ἄνδρα')
+    assert [(letter.start, letter.end) for letter in word.letters] == [
+        (index, index + 1) for index in range(5)
+    ]
+
+
+def test_the_iota_subscript_is_a_second_letter(greek: OrthographyProfile) -> None:
+    """`ῷ` is omega with an iota written under it, and the iota is read as a letter."""
+    word = normalise('κοινῷ', greek)
+    assert word.folded == 'coinoi'
+    assert word.letters[-1].char == 'i'
+    assert word.letters[-1].source == 'ῷ'
+    assert ('\u0342', 4) in word.dropped
+
+
+def test_a_latin_profile_reads_no_greek(
+    classical: OrthographyProfile, greek: OrthographyProfile
+) -> None:
+    """The same letters are nothing to a profile that has no fold for them."""
+    assert normalise('ἄνδρα', greek).folded == 'andra'
+    assert normalise('ἄνδρα', classical).folded == ''
+    assert len(normalise('ἄνδρα', classical).dropped) == 5
+
+
+def test_a_script_chooses_the_profile(
+    classical: OrthographyProfile, greek: OrthographyProfile
+) -> None:
+    """A word is read in the script it is printed in, and one Greek letter decides it."""
+    profiles = OrthographyProfiles(latin=classical, greek=greek)
+    assert profiles.for_text('arma') is classical
+    assert profiles.for_text('ἄνδρα') is greek
+    assert profiles.for_text('σαπρoφαγεῖς') is greek  # noqa: RUF001
+
+
+def test_a_homoglyph_is_read_as_the_letter_it_looks_like(greek: OrthographyProfile) -> None:
+    """A Cyrillic omicron is a defect in the source; it is read as omicron and flagged."""
+    word = normalise('πρоπίνειν', greek)
+    assert word.folded == 'propinein'
+    assert any(fold.provisional for fold in greek.folds)
+
+
+def test_the_report_counts_the_words_in_greek_script() -> None:
+    """The detection report says how much of the text is Greek, since it is read differently."""
+    report = detect(['arma', 'ἄνδρα', 'σαπρoφαγεῖς'])  # noqa: RUF001
+    assert report.greek_words == 2
+    assert report.foreign_words == 2
 

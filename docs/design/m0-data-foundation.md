@@ -151,7 +151,7 @@ Two token families read like notes on the annotation rather than on the syllable
 `orshort` (5), and the singleton `orHiatus`. They are the source saying that the scansion it
 recorded is one of at least two legal ones — `orlong` on a syllable it scanned short, `orshort`
 on one it scanned long, `orHiatus` on one it elided. The token always names the weight *not*
-used, and all thirteen sit where the metre is permissive: at a `diaeresis`, at a `locjac1`, at
+used, and all thirteen sit where the meter is permissive: at a `diaeresis`, at a `locjac1`, at
 a line end, or on an elided syllable. They are therefore not modelled and not mapped onto
 `SYSTOLE` and `DIASTOLE`, which would assert a departure from expectation that the source has
 not asserted. They stay in `raw_features` and are reserved as evidence for the equivalence and

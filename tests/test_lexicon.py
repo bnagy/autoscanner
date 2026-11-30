@@ -1,0 +1,130 @@
+"""The lexicon artefact: what it says about a form, and what it leaves to the rules."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from pathlib import Path
+
+from autoscanner.corpus.lexicon import (
+    LEXICON_NAME,
+    MANIFEST_NAME,
+    build_lexicon,
+    form_lengths,
+    key_of,
+    lewis_short_lengths,
+)
+from autoscanner.quantity import Length, Lexicon
+
+
+def _index(path: Path) -> Path:
+    """Write a small index with the schema the builder expects.
+
+    Args:
+        path: Where to write the SQLite database.
+
+    Returns:
+        The path written.
+    """
+    connection = sqlite3.connect(path)
+    connection.execute(
+        'CREATE TABLE forms (key TEXT, form TEXT, lemma TEXT, pos TEXT, tags TEXT, source TEXT)'
+    )
+    rows = [
+        ('mensa', 'mēnsa', 'mensa', 'noun', 'nominative+singular', 'wiktionary'),
+        ('mensa', 'mēnsā', 'mensa', 'noun', 'ablative+singular', 'wiktionary'),
+        ('mensa', 'mēnsa', 'mensus', 'verb', 'participle+feminine', 'wiktionary'),
+        ('patris', 'patris', 'pater', 'noun', 'genitive+singular', 'wiktionary'),
+        ('silua', 'silua', 'silva', 'noun', 'nominative+singular', 'wiktionary'),
+    ]
+    connection.executemany('INSERT INTO forms VALUES (?, ?, ?, ?, ?, ?)', rows)
+    connection.commit()
+    connection.close()
+    return path
+
+
+def test_a_form_gives_one_length_per_vowel() -> None:
+    """A macron marks a long vowel, its absence a short one, and both marks mean doubt."""
+    assert form_lengths('mensa') == ('short', 'short')
+    assert form_lengths('mēnsā') == ('long', 'long')
+    assert form_lengths('hī̆rsūta') == ('unk', 'long', 'short')
+    assert form_lengths('quae') == ('short', 'short')
+    assert form_lengths('abavus') == ('short', 'short', 'short')
+
+
+def test_the_key_folds_what_the_analyser_folds() -> None:
+    """The key is the string the analyser compares on, which is what makes an entry findable."""
+    assert key_of('silvae') == 'siluae'
+    assert key_of('jam') == 'iam'
+    assert key_of('Aenēās,') == 'aeneas'
+
+
+def test_the_builder_writes_a_lexicon_and_a_manifest(tmp_path: Path) -> None:
+    """The artefact loads through the same reader the analyser uses, and the manifest hashes it."""
+    index = _index(tmp_path / 'index.sqlite')
+    out = tmp_path / 'lexicon'
+    manifest = build_lexicon(index, out)
+    assert manifest.entries == 3
+    assert manifest.readings >= 3
+    payload = json.loads((out / MANIFEST_NAME).read_text(encoding='utf-8'))
+    assert payload['counts']['keys'] == manifest.entries
+    assert payload['artefact']['sha256'] == manifest.artefact_sha256
+    lexicon = Lexicon.load(out / LEXICON_NAME)
+    readings = lexicon.readings('mensa')
+    assert {reading.lengths for reading in readings} == {
+        (Length.LONG, Length.SHORT),
+        (Length.LONG, Length.LONG),
+    }
+    assert {reading.pos for reading in readings} == {'noun', 'verb'}
+
+
+def test_a_vocabulary_restricts_what_is_built(tmp_path: Path) -> None:
+    """Only the keys asked for are written, and a key with no reading is left out."""
+    index = _index(tmp_path / 'index.sqlite')
+    out = tmp_path / 'lexicon'
+    manifest = build_lexicon(index, out, vocabulary=['patris', 'absent'])
+    assert manifest.entries == 1
+    lexicon = Lexicon.load(out / LEXICON_NAME)
+    assert lexicon.readings('patris')
+    assert not lexicon.readings('absent')
+
+
+def test_a_lewis_and_short_headword_states_both_lengths() -> None:
+    """A macron is long, a breve short, and an unmarked vowel unknown rather than short."""
+    assert lewis_short_lengths('būcĭna') == ('long', 'short', 'unk')
+    assert lewis_short_lengths('ăbȳdos') == ('short', 'long', 'unk')
+    assert lewis_short_lengths('bulla') == ('unk', 'unk')
+
+
+def test_the_builder_merges_lewis_and_short_with_it(tmp_path: Path) -> None:
+    """The dictionary's readings come first, so they can outrank the index's."""
+    index = _index(tmp_path / 'index.sqlite')
+    xml = tmp_path / 'ls.xml'
+    xml.write_text(
+        '<entryFree><orth extent="full" lang="la">mēnsa</orth></entryFree>',
+        encoding='utf-8',
+    )
+    out = tmp_path / 'lexicon'
+    manifest = build_lexicon(index, out, vocabulary=['mensa'], lewis_short=xml)
+    lexicon = Lexicon.load(out / LEXICON_NAME)
+    readings = lexicon.readings('mensa')
+    assert readings[0].source == 'lewis-short'
+    assert readings[0].lengths == (Length.LONG, Length.UNKNOWN)
+    assert any(reading.source == 'wiktionary' for reading in readings)
+    assert manifest.lexical == xml
+
+
+def test_the_parser_takes_one_headword_per_entry(tmp_path: Path) -> None:
+    """An entry's main headword is read, and a variant inside it is not a second entry."""
+    index = _index(tmp_path / 'index.sqlite')
+    xml = tmp_path / 'ls.xml'
+    xml.write_text(
+        '<entryFree><orth lang="la">būcĭna</orth> (not <orth lang="la">buccĭna</orth>)</entryFree>'
+        '<entryFree><orth lang="la">ab-ĭgo</orth></entryFree>',
+        encoding='utf-8',
+    )
+    out = tmp_path / 'lexicon'
+    build_lexicon(index, out, vocabulary=['bucina', 'abigo'], lewis_short=xml)
+    lexicon = Lexicon.load(out / LEXICON_NAME)
+    assert [r.lemma for r in lexicon.readings('bucina') if r.source == 'lewis-short'] == ['būcĭna']
+    assert not lexicon.readings('abigo')

@@ -38,6 +38,30 @@ The 2022 copies bundled in `/Users/ben/code/mqdq-parser/mqdq/` are a subset (8 f
 62,954 lines) and differ from this export: no `<resp>` or `<rights>` block, `metre=` rather
 than `meter=`, and `pattern="corrupt"` rather than `pattern="not scanned"`.
 
+## Lewis & Short, Perseus edition — `datasets/perseus-ls/` (gitignored)
+
+The Latin dictionary used for vowel quantity (ADR 0004), from the Perseus Digital Library's
+`PerseusDL/lexica` repository:
+<https://raw.githubusercontent.com/PerseusDL/lexica/master/CTS_XML_TEI/perseus/pdllex/lat/ls/lat.ls.perseus-eng1.xml>.
+Downloaded 2026-11-30; the text is Lewis & Short, *A Latin Dictionary* (Oxford, 1879), public
+domain, and the Perseus encoding is CC-BY-SA-4.0.
+
+| | |
+|---|---|
+| file | `datasets/perseus-ls/lat.ls.perseus-eng1.xml`, 77,249,035 bytes |
+| sha256 | `421782f2b444f2705077745e7b0455314bb0ebaee3d66acf0110f88e4b5a121c` |
+| entries | 51,596 `<entryFree>`; 71,910 Latin `<orth>` headwords, 58,027 of them marked |
+
+Headwords carry both lengths, macra and breves: the entry for *bucina* prints `būcĭna`, and
+others print `ăbȳdos` and `ăchaemĕnĭus`. A macron states a long vowel, a breve a short one, and an unmarked
+vowel states nothing. 1,593 of the corpus's 24,329 otherwise silent keys are covered, 1,404 of
+them with a mark.
+
+The same data underlies Logeion (<https://logeion.uchicago.edu/>), whose backend stores the
+marked spelling beside the stripped lemma; the repository at
+<https://github.com/logeion/logeion-backend> documents the parsing conventions and was what
+identified this source.
+
 ## hypotactic corpus — not in this repository
 
 The 2026 JSON export at

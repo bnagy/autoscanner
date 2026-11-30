@@ -7,14 +7,17 @@ anything yet.
 
 from __future__ import annotations
 
+import unicodedata
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
-from autoscanner.model import Line, LineFlag, Weight
-from autoscanner.orthography import OrthographyProfile, normalise
+from autoscanner.model import Line, LineFlag, Syllable, Weight
+from autoscanner.orthography import OrthographyProfiles, normalise
+from autoscanner.quantity import DIPHTHONGS, Length, Lexicon, PositionRules, Reading, rank_of
 from autoscanner.syllabify import SyllableRules, divisions, syllables
+from autoscanner.text import VOWELS
 
 #: Every evaluation run reports these, and only these, per split, per meter, per author.
 #:
@@ -139,17 +142,19 @@ def medievalise(text: str) -> str:
 
 
 @dataclass(frozen=True, slots=True)
-class CoverageReport:
-    """How much of the gold division the syllabifier's candidates account for."""
+class CoverageCounts:
+    """How many words were measured, and how many of them the lattice accounted for.
 
-    words: int
-    covered: int
-    count_present: int
-    count_cheapest: int
-    top1: int
-    lattice_sizes: tuple[tuple[int, int], ...]
-    skipped: tuple[tuple[str, int], ...]
-    examples: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...]
+    ``count_present`` and ``count_cheapest`` are kept apart for the reason given on
+    :class:`CoverageReport`: the first is a property of the lattice, the second the count an
+    analyser with no metre to guide it would report.
+    """
+
+    words: int = 0
+    covered: int = 0
+    count_present: int = 0
+    count_cheapest: int = 0
+    top1: int = 0
 
     @property
     def coverage(self) -> float:
@@ -199,6 +204,129 @@ class CoverageReport:
         return self.top1 / self.words if self.words else 0.0
 
     def as_dict(self) -> dict[str, Any]:
+        """Return the counts as a JSON-ready mapping.
+
+        Returns:
+            A mapping with the counts and the four rates derived from them.
+        """
+        return {
+            'words': self.words,
+            'covered': self.covered,
+            'count_present': self.count_present,
+            'count_cheapest': self.count_cheapest,
+            'top1': self.top1,
+            'coverage': self.coverage,
+            'syllable_count_rate': self.syllable_count_rate,
+            'syllable_count_top1_rate': self.syllable_count_top1_rate,
+            'top1_rate': self.top1_rate,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class CoverageReport:
+    """How much of the gold division the syllabifier's candidates account for.
+
+    The counts are reported three times: over every measured word, over the Latin ones and over
+    the Greek ones. Greek is a handful of words quoted inside Latin poems, and its divisions are
+    partly morphological, so folding it into the headline would hide a small real difference
+    inside a very large number. A reader adds the two strata to recover the whole, and a test
+    asserts that they do add up.
+
+    ``bounded`` counts the words whose lattice was cut at the module's ``MAX_DIVISIONS``. They are
+    measured like any other word, against the divisions that survived: if gold is not among them the
+    word is a miss, because a scanner that offers only those 64 has failed on it.
+    """
+
+    counts: CoverageCounts
+    latin: CoverageCounts
+    greek: CoverageCounts
+    bounded: int
+    lattice_sizes: tuple[tuple[int, int], ...]
+    skipped: tuple[tuple[str, int], ...]
+    examples: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...]
+
+    @property
+    def words(self) -> int:
+        """Return how many words were measured.
+
+        Returns:
+            The number of words in the denominator.
+        """
+        return self.counts.words
+
+    @property
+    def covered(self) -> int:
+        """Return how many gold divisions were among the candidates.
+
+        Returns:
+            The number of covered words.
+        """
+        return self.counts.covered
+
+    @property
+    def count_present(self) -> int:
+        """Return how many words had the gold syllable count available.
+
+        Returns:
+            The number of words whose lattice contains the gold count.
+        """
+        return self.counts.count_present
+
+    @property
+    def count_cheapest(self) -> int:
+        """Return how many words had the gold syllable count cheapest.
+
+        Returns:
+            The number of words whose cheapest candidate has the gold count.
+        """
+        return self.counts.count_cheapest
+
+    @property
+    def top1(self) -> int:
+        """Return how many words had the gold division cheapest.
+
+        Returns:
+            The number of words where the cheapest candidate is the gold division.
+        """
+        return self.counts.top1
+
+    @property
+    def coverage(self) -> float:
+        """Return the share of words whose gold division is among the candidates.
+
+        Returns:
+            The coverage, between 0 and 1.
+        """
+        return self.counts.coverage
+
+    @property
+    def syllable_count_rate(self) -> float:
+        """Return the share of words whose gold syllable count is among the candidates.
+
+        Returns:
+            The share, between 0 and 1.
+        """
+        return self.counts.syllable_count_rate
+
+    @property
+    def syllable_count_top1_rate(self) -> float:
+        """Return the share of words whose cheapest candidate has the gold syllable count.
+
+        Returns:
+            The share, between 0 and 1.
+        """
+        return self.counts.syllable_count_top1_rate
+
+    @property
+    def top1_rate(self) -> float:
+        """Return the share of words whose cheapest candidate is the gold division.
+
+        Returns:
+            The top-1 agreement, between 0 and 1.
+        """
+        return self.counts.top1_rate
+
+    def as_dict(self) -> dict[str, Any]:
         """Return the report as a JSON-ready mapping.
 
         Returns:
@@ -212,14 +340,18 @@ class CoverageReport:
             'top1': self.top1,
             'coverage': self.coverage,
             'syllable_count_rate': self.syllable_count_rate,
+            'syllable_count_top1_rate': self.syllable_count_top1_rate,
             'top1_rate': self.top1_rate,
+            'latin': self.latin.as_dict(),
+            'greek': self.greek.as_dict(),
+            'bounded': self.bounded,
             'lattice_sizes': dict(self.lattice_sizes),
             'skipped': dict(self.skipped),
         }
 
 def measure_coverage(
     lines: Iterable[Line],
-    profile: OrthographyProfile,
+    profiles: OrthographyProfiles,
     rules: SyllableRules,
     medieval: bool = False,
     examples: int = 10,
@@ -231,13 +363,17 @@ def measure_coverage(
     enter. The syllable count is counted separately, because a candidate that moves a
     boundary without changing the count still scans.
 
-    Words that cannot be measured are reported as their own strata rather than dropped: a
-    word with no letters, one with no nucleus, a lattice that hit its bound, and a word whose
-    syllables do not spell it.
+    Each word is read through the profile its script chooses, and the figures are tallied per
+    script as well as overall, so that the Greek stratum is visible rather than averaged away.
+
+    Words that cannot be divided at all are reported as their own strata rather than dropped: a
+    word with no letters, one with no nucleus, and a word whose syllables do not spell it. A word
+    whose lattice is cut at the bound is not one of them: it is measured against the divisions that
+    survived the cut, and gold outside those is a miss.
 
     Args:
         lines: The verses to measure, already sampled by the caller.
-        profile: The orthography to read the text in.
+        profiles: The orthographies to read the text in, one per script.
         rules: The syllable rules in force.
         medieval: Whether to rewrite the text into a medieval spelling first.
         examples: How many missed words to keep as illustrations.
@@ -248,7 +384,8 @@ def measure_coverage(
     counts: Counter[str] = Counter()
     sizes: Counter[int] = Counter()
     misses: list[tuple[str, tuple[str, ...], tuple[str, ...]]] = []
-    words = covered = count_present = count_cheapest = top1 = 0
+    tallies = {'latin': Counter[str](), 'greek': Counter[str]()}
+    bounded = 0
     for line in lines:
         if not in_headline_sample(line):
             counts['line_excluded'] += 1
@@ -258,10 +395,13 @@ def measure_coverage(
             parts = [medievalise(part.text) for part in word.syllables] if medieval else [
                 part.text for part in word.syllables
             ]
+            profile = profiles.for_text(surface)
             lattice = divisions(normalise(surface, profile), profile, rules)
-            if lattice.notes:
+            if not lattice.divisions:
                 counts[lattice.notes[0]] += 1
                 continue
+            if lattice.notes:
+                bounded += 1
             gold = tuple(normalise(part, profile).folded for part in parts)
             if any(not part for part in gold):
                 counts['empty_syllable'] += 1
@@ -269,26 +409,349 @@ def measure_coverage(
             if ''.join(gold) != lattice.word.folded:
                 counts['rewrite_merges_boundary' if medieval else 'letters_differ'] += 1
                 continue
-            words += 1
-            candidates = [syllables(lattice.word, division) for division in lattice.divisions]
+            tally = tallies['greek' if profile is profiles.greek else 'latin']
+            tally['words'] += 1
             sizes[len(lattice.divisions)] += 1
+            candidates = [syllables(lattice.word, division) for division in lattice.divisions]
             if len(gold) in {len(candidate) for candidate in candidates}:
-                count_present += 1
+                tally['count_present'] += 1
             if len(candidates[0]) == len(gold):
-                count_cheapest += 1
+                tally['count_cheapest'] += 1
             if gold in candidates:
-                covered += 1
+                tally['covered'] += 1
             elif len(misses) < examples:
                 misses.append((surface, gold, candidates[0]))
             if candidates[0] == gold:
-                top1 += 1
+                tally['top1'] += 1
+    latin = _counts(tallies['latin'])
+    greek = _counts(tallies['greek'])
     return CoverageReport(
-        words=words,
-        covered=covered,
-        count_present=count_present,
-        count_cheapest=count_cheapest,
-        top1=top1,
+        counts=_counts(tallies['latin'] + tallies['greek']),
+        latin=latin,
+        greek=greek,
+        bounded=bounded,
         lattice_sizes=tuple(sorted(sizes.items())),
         skipped=tuple(sorted(counts.items())),
         examples=tuple(misses),
+    )
+
+
+
+
+#: Licence marks that change a syllable's weight, so its reading says nothing about the vowel.
+LICENCES = frozenset(
+    {'bb', 'diastole', 'systole', 'correption', 'synizesis', 'hiatus', 'semihiatus'}
+)
+
+
+@dataclass(frozen=True, slots=True)
+class QuantityReport:
+    """How much of the corpus's determinable vowel length the lexicon accounts for."""
+
+    words: int
+    types: int
+    hit_words: int
+    hit_types: int
+    determinable: int
+    correct: int
+    wrong: int
+    silent: int
+    divided: int
+
+    @property
+    def hit_rate(self) -> float:
+        """Return the share of word tokens with a lexicon reading.
+
+        Returns:
+            The share, between 0 and 1.
+        """
+        return self.hit_words / self.words if self.words else 0.0
+
+    @property
+    def type_hit_rate(self) -> float:
+        """Return the share of word types with a lexicon reading.
+
+        Returns:
+            The share, between 0 and 1.
+        """
+        return self.hit_types / self.types if self.types else 0.0
+
+    @property
+    def accuracy(self) -> float:
+        """Return the share of determinable vowels the lexicon gets right.
+
+        Returns:
+            The accuracy over vowels the lexicon speaks for, between 0 and 1.
+        """
+        spoken = self.correct + self.wrong
+        return self.correct / spoken if spoken else 0.0
+
+    @property
+    def ambiguity_rate(self) -> float:
+        """Return the share of spoken vowels whose readings disagree.
+
+        Returns:
+            The share, between 0 and 1.
+        """
+        spoken = self.correct + self.wrong + self.divided
+        return self.divided / spoken if spoken else 0.0
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return the report as a JSON-ready mapping.
+
+        Returns:
+            A mapping with the counts and the rates derived from them.
+        """
+        return {
+            'words': self.words,
+            'types': self.types,
+            'hit_words': self.hit_words,
+            'hit_types': self.hit_types,
+            'hit_rate': self.hit_rate,
+            'type_hit_rate': self.type_hit_rate,
+            'determinable': self.determinable,
+            'correct': self.correct,
+            'wrong': self.wrong,
+            'silent': self.silent,
+            'divided': self.divided,
+            'accuracy': self.accuracy,
+            'ambiguity_rate': self.ambiguity_rate,
+        }
+
+def _counts(tally: Counter[str]) -> CoverageCounts:
+    """Return a stratum's counters as a reportable value.
+
+    Args:
+        tally: The counters gathered for one script, or for both added together.
+
+    Returns:
+        The counts, with absent keys read as zero.
+    """
+    return CoverageCounts(
+        words=tally['words'],
+        covered=tally['covered'],
+        count_present=tally['count_present'],
+        count_cheapest=tally['count_cheapest'],
+        top1=tally['top1'],
+    )
+
+
+def strip_macra(text: str) -> str:
+    """Return *text* with its macra removed, for the ablation measurement.
+
+    Args:
+        text: A word as printed.
+
+    Returns:
+        The same text with long vowels written plain.
+    """
+    decomposed = unicodedata.normalize('NFD', text)
+    return unicodedata.normalize('NFC', decomposed.replace('\u0304', ''))
+
+
+def count_vowels(key: str) -> int:
+    """Return how many vowel letters *key* has, excluding the `u` of `qu`.
+
+    Args:
+        key: A canonical key.
+
+    Returns:
+        The number of vowels a reading must cover.
+    """
+    total = 0
+    previous = ''
+    for char in key:
+        if char in VOWELS and not (char == 'u' and previous == 'q'):
+            total += 1
+        if char.isalpha():
+            previous = char
+    return total
+
+
+def _onset_of(text: str) -> str:
+    """Return the consonants that open *text*, stopping at its first vowel.
+
+    Args:
+        text: A syllable as printed.
+
+    Returns:
+        The consonants before the first vowel, folded to lowercase.
+    """
+    onset = ''
+    for char in strip_macra(text).lower():
+        if char in VOWELS:
+            break
+        if char.isalpha():
+            onset += char
+    return onset
+def _vowels_in(text: str) -> list[int]:
+    """Return the positions of the vowel letters in a syllable, the `u` of `qu` excluded.
+
+    Args:
+        text: A syllable as printed.
+
+    Returns:
+        The positions within the syllable's letters.
+    """
+    letters = [
+        char for char in strip_macra(text).lower() if char.isascii() and char.isalpha()
+    ]
+    places = []
+    for place, char in enumerate(letters):
+        if char not in VOWELS:
+            continue
+        if char == 'u' and place and letters[place - 1] == 'q':
+            continue
+        places.append(place)
+    return places
+
+
+def _reading_length(reading: Reading, vowels: int, place: int) -> Length:
+    """Return the length a reading gives the *place*-th vowel of a word.
+
+    Args:
+        reading: The reading in question.
+        vowels: How many vowel letters the word has.
+        place: Which vowel is being asked about.
+
+    Returns:
+        The length, or unknown when the reading does not cover the vowel.
+    """
+    if len(reading.lengths) != vowels:
+        return Length.UNKNOWN
+    return reading.lengths[place]
+
+
+def spoken_lengths(
+    readings: tuple[Reading, ...], vowels: int, place: int
+) -> set[Length]:
+    """Return the lengths the best-ranked source states for one vowel.
+
+    Silence is not evidence, so an unmarked vowel at a higher rank does not mask a marked one at a
+    lower rank: the ranks are tried in order until one of them states a length. A rank whose own
+    readings disagree yields both lengths, which is what makes a vowel divided.
+
+    Args:
+        readings: Every reading the lexicon holds for the word.
+        vowels: How many vowel letters the word has.
+        place: Which vowel is being asked about.
+
+    Returns:
+        The lengths stated at the best rank that states any, or an empty set when none does.
+    """
+    by_rank: dict[int, set[Length]] = {}
+    for reading in readings:
+        length = _reading_length(reading, vowels, place)
+        by_rank.setdefault(rank_of(reading), set()).add(length)
+    for rank in sorted(by_rank):
+        stated = by_rank[rank] - {Length.UNKNOWN}
+        if stated:
+            return stated
+    return set()
+
+
+def measure_quantity(
+    lines: Iterable[Line],
+    profiles: OrthographyProfiles,
+    lexicon: Lexicon,
+    rules: PositionRules,
+    ablate: bool = False,
+) -> QuantityReport:
+    """Measure the lexicon against the lengths gold determines.
+
+    A gold syllable is evidence about its vowel only where the meter could not have made it heavy:
+    open, followed by at most one consonant, not at the end of a line, and carrying no licence mark
+    (Allen p. 64). Over those vowels the report counts how often the lexicon speaks, whether it
+    agrees with gold, and how often its own readings disagree with each other.
+
+    Args:
+        lines: The verses to measure, already sampled by the caller.
+        profiles: The orthographies to read the text in, one per script.
+        lexicon: The lexicon to test.
+        rules: The position rules that decide openness.
+        ablate: Whether to strip macra from the text before reading it.
+
+    Returns:
+        The report.
+    """
+    words = types = hit_words = hit_types = 0
+    determinable = correct = wrong = silent = divided = 0
+    seen: set[str] = set()
+    for line in lines:
+        if not in_headline_sample(line):
+            continue
+        prepared: list[tuple[str, tuple[Reading, ...], int]] = []
+        for word in line.words:
+            text = strip_macra(word.text) if ablate else word.text
+            profile = profiles.for_text(text)
+            key = normalise(text, profile).folded
+            readings = lexicon.readings(key)
+            prepared.append((key, readings, count_vowels(key)))
+            words += 1
+            if key not in seen:
+                seen.add(key)
+                types += 1
+                if readings:
+                    hit_types += 1
+            if readings:
+                hit_words += 1
+        flat: list[tuple[int, Syllable, str]] = [
+            (word_index, syllable, syllable.text)
+            for word_index, word in enumerate(line.words)
+            for syllable in word.syllables
+        ]
+        for index, (word_index, syllable, text) in enumerate(flat):
+            _, readings, vowel_total = prepared[word_index]
+            places = _vowels_in(text)
+            if not places:
+                continue
+            letters = [
+                char for char in strip_macra(text).lower() if char.isascii() and char.isalpha()
+            ]
+            if letters[places[-1] + 1 :]:
+                continue
+            nucleus = places[-1]
+            if nucleus and ''.join(letters[nucleus - 1 : nucleus + 1]) in DIPHTHONGS:
+                continue
+            marks = set(syllable.raw_features.split()) | {
+                feature.value for feature in syllable.features
+            }
+            if marks & LICENCES:
+                continue
+            if index == len(flat) - 1:
+                continue
+            if rules.closing(_onset_of(flat[index + 1][2])) >= 2:
+                continue
+            if syllable.weight is Weight.LONG:
+                expected = Length.LONG
+            elif syllable.weight is Weight.SHORT:
+                expected = Length.SHORT
+            else:
+                continue
+            before = sum(
+                len(_vowels_in(prior[2]))
+                for prior in flat[:index]
+                if prior[0] == word_index
+            )
+            place = before + len(places) - 1
+            determinable += 1
+            spoken = spoken_lengths(readings, vowel_total, place)
+            if not spoken:
+                silent += 1
+            elif len(spoken & {Length.LONG, Length.SHORT}) > 1:
+                divided += 1
+            elif expected in spoken:
+                correct += 1
+            else:
+                wrong += 1
+    return QuantityReport(
+        words=words,
+        types=types,
+        hit_words=hit_words,
+        hit_types=hit_types,
+        determinable=determinable,
+        correct=correct,
+        wrong=wrong,
+        silent=silent,
+        divided=divided,
     )

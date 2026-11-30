@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from autoscanner.text import fold, is_letter
+from autoscanner.text import decompose, fold, is_greek_letter, is_letter
 
 
 @pytest.mark.parametrize(
@@ -34,3 +34,32 @@ def test_letters_are_letters(char: str) -> None:
 def test_non_letters_are_not_letters(char: str) -> None:
     """Greek, digits, punctuation and editorial marks are not Latin letters."""
     assert not is_letter(char)
+
+
+@pytest.mark.parametrize('char', ['α', 'ὐ', 'Ἄ', 'ῷ', 'ς'])  # noqa: RUF001
+def test_greek_letters_are_recognised(char: str) -> None:
+    """A Greek letter counts as Greek whether or not it carries marks."""
+    assert is_greek_letter(char)
+
+
+@pytest.mark.parametrize('char', ['a', 'ā', '†', ',', 'о'])  # noqa: RUF001
+def test_a_latin_letter_or_another_script_is_not_greek(char: str) -> None:
+    """Latin is not Greek, and Cyrillic is a third script rather than a Greek one."""
+    assert not is_greek_letter(char)
+
+
+@pytest.mark.parametrize(
+    ('char', 'expected'),
+    [
+        ('α', ('α', ())),  # noqa: RUF001
+        ('Α', ('α', ())),  # noqa: RUF001
+        ('ἄ', ('α', ('\u0313', '\u0301'))),  # noqa: RUF001
+        ('ᾳ', ('α', ('\u0345',))),  # noqa: RUF001
+        ('ῷ', ('ω', ('\u0342', '\u0345'))),
+    ],
+)
+def test_decompose_separates_the_base_letter_from_its_marks(
+    char: str, expected: tuple[str, tuple[str, ...]]
+) -> None:
+    """The accent, the breathing and the iota subscript are marks, the vowel is the letter."""
+    assert decompose(char) == expected

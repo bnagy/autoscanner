@@ -6,8 +6,20 @@ from pathlib import Path
 
 from autoscanner.mine import mine_syllable_rules, render_rules
 from autoscanner.model import Line, Segment, Syllable, Weight, Word
-from autoscanner.orthography import KB_ROOT, load_profile
+from autoscanner.orthography import KB_ROOT, OrthographyProfiles, load_profile
 from autoscanner.syllabify import load_rules
+
+
+def _profiles() -> OrthographyProfiles:
+    """Return the two profiles a document is read through.
+
+    Returns:
+        The Latin and Greek profiles, with the choice between them.
+    """
+    return OrthographyProfiles(
+        latin=load_profile(KB_ROOT / 'orthography' / 'classical.toml'),
+        greek=load_profile(KB_ROOT / 'orthography' / 'greek.toml'),
+    )
 
 
 def _line(text: str, syllables: tuple[str, ...]) -> Line:
@@ -30,31 +42,45 @@ def _line(text: str, syllables: tuple[str, ...]) -> Line:
 
 def test_a_cluster_is_counted_where_gold_splits_it() -> None:
     """`patrem` gives `tr` shared one and one only if gold says so, and the count is kept."""
-    profile = load_profile(KB_ROOT / 'orthography' / 'classical.toml')
     lines = [_line('patrem', ('pat', 'rem')), _line('patrem', ('pat', 'rem'))]
-    mined = mine_syllable_rules(lines, profile)
+    mined = mine_syllable_rules(lines, _profiles())
     assert mined.clusters['tr'][1] == 2
     assert mined.sounds == 2
 
 
 def test_the_open_letters_are_counted_by_their_reading() -> None:
     """A vocalic `i` before a vowel counts as a nucleus, a glide counts as an onset."""
-    profile = load_profile(KB_ROOT / 'orthography' / 'classical.toml')
-    vocalic = mine_syllable_rules([_line('gratia', ('gra', 'ti', 'a'))], profile)
-    glide = mine_syllable_rules([_line('gratia', ('gra', 'tia'))], profile)
+    vocalic = mine_syllable_rules([_line('gratia', ('gra', 'ti', 'a'))], _profiles())
+    glide = mine_syllable_rules([_line('gratia', ('gra', 'tia'))], _profiles())
     assert vocalic.vocalic == 1
     assert vocalic.consonantal == 0
     assert glide.consonantal == 1
     assert glide.vocalic == 0
 
 
+def test_a_greek_word_is_mined_as_its_transliteration() -> None:
+    """Greek is read through its own profile, so a Greek word's clusters are counted too."""
+    mined = mine_syllable_rules([_line('ἄνδρα', ('ἄν', 'δρα'))], _profiles())
+    assert mined.sounds == 1
+    assert mined.clusters['ndr'][1] == 1
+
+
+def test_the_rendered_rules_carry_the_digraph_consonants(tmp_path: Path) -> None:
+    """`ph`, `th` and `ch` are rules rather than counts, so they are in every mined file."""
+    path = tmp_path / 'rules.toml'
+    path.write_text(
+        render_rules(mine_syllable_rules([_line('silva', ('sil', 'va'))], _profiles()), 'a test'),
+        encoding='utf-8',
+    )
+    assert load_rules(path).singles == frozenset({'ph', 'th', 'ch'})
+
+
 def test_the_rendered_rules_load_back(tmp_path: Path) -> None:
     """What the miner writes is a rules file the syllabifier can read."""
-    profile = load_profile(KB_ROOT / 'orthography' / 'classical.toml')
     lines = [_line('patrem', ('pat', 'rem')), _line('silva', ('sil', 'va'))]
     path = tmp_path / 'rules.toml'
     path.write_text(
-        render_rules(mine_syllable_rules(lines, profile), 'a test', minimum=1),
+        render_rules(mine_syllable_rules(lines, _profiles()), 'a test', minimum=1),
         encoding='utf-8',
     )
     rules = load_rules(path)
@@ -62,15 +88,15 @@ def test_the_rendered_rules_load_back(tmp_path: Path) -> None:
     assert rules.clusters['tr'][0] == 1
     assert 'qu' in rules.indivisible
     assert rules.doubles == frozenset({'x', 'z'})
+    assert rules.singles == frozenset({'ph', 'th', 'ch'})
     assert rules.is_onset('p')
     assert not rules.is_onset('tr')
 
 
 def test_the_majority_reading_is_the_free_one(tmp_path: Path) -> None:
     """The cost ordering follows the counts rather than a fixed preference."""
-    profile = load_profile(KB_ROOT / 'orthography' / 'classical.toml')
     lines = [_line('gratia', ('gra', 'ti', 'a')), _line('gratia', ('gra', 'ti', 'a'))]
-    mined = mine_syllable_rules(lines, profile)
+    mined = mine_syllable_rules(lines, _profiles())
     assert mined.vocalic > mined.consonantal
     path = tmp_path / 'rules.toml'
     path.write_text(render_rules(mined, 'a test', minimum=1), encoding='utf-8')

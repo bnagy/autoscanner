@@ -11,11 +11,13 @@ from pathlib import Path
 from autoscanner.corpus.artefact import build_artefact
 from autoscanner.corpus.hypotactic import read_document
 from autoscanner.corpus.labels import LabelInventory
-from autoscanner.evaluate import CoverageReport, measure_coverage
+from autoscanner.corpus.lexicon import build_lexicon
+from autoscanner.evaluate import CoverageReport, measure_coverage, measure_quantity
 from autoscanner.mine import mine_syllable_rules, write_rules
 from autoscanner.model import Line
-from autoscanner.orthography import KB_ROOT, detect, load_profile
-from autoscanner.syllabify import load_rules
+from autoscanner.orthography import KB_ROOT, OrthographyProfiles, detect, load_profile
+from autoscanner.quantity import Lexicon, load_position_rules
+from autoscanner.syllabify import MAX_DIVISIONS, load_rules
 
 #: The pre-registered transfer split, which names the works held out of training.
 TRANSFER_SPLIT = KB_ROOT.parent / 'splits' / 'transfer.toml'
@@ -59,13 +61,20 @@ def _read_lines(artefact: Path, sample: int, split: str) -> list[Line]:
 
 
 def _coverage(
-    artefact: Path, orthography: Path, rules: Path, sample: int, medieval: bool, split: str
+    artefact: Path,
+    orthography: Path,
+    greek_orthography: Path,
+    rules: Path,
+    sample: int,
+    medieval: bool,
+    split: str,
 ) -> CoverageReport:
     """Measure the syllabifier's coverage of an artefact.
 
     Args:
         artefact: Directory holding ``gold.jsonl``.
-        orthography: The profile to read the text in.
+        orthography: The profile to read Latin text in.
+        greek_orthography: The profile to read Greek text in.
         rules: The syllable rules to divide with.
         sample: Read every Nth line, so that a quick run is reproducible.
         medieval: Whether to rewrite the text into a medieval spelling first.
@@ -76,10 +85,23 @@ def _coverage(
     """
     return measure_coverage(
         _read_lines(artefact, sample, split),
-        load_profile(orthography),
+        _profiles(orthography, greek_orthography),
         load_rules(rules),
         medieval=medieval,
     )
+
+
+def _profiles(latin: Path, greek: Path) -> OrthographyProfiles:
+    """Load the two profiles a document is read through.
+
+    Args:
+        latin: The profile to read Latin text in.
+        greek: The profile to read Greek text in.
+
+    Returns:
+        The profiles, with the choice between them.
+    """
+    return OrthographyProfiles(latin=load_profile(latin), greek=load_profile(greek))
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -116,7 +138,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         '--orthography',
         type=Path,
         default=KB_ROOT / 'orthography' / 'classical.toml',
-        help='orthography profile',
+        help='orthography profile for Latin text',
+    )
+    coverage.add_argument(
+        '--greek-orthography',
+        type=Path,
+        default=KB_ROOT / 'orthography' / 'greek.toml',
+        help='orthography profile for Greek text',
     )
     coverage.add_argument(
         '--rules', type=Path, default=KB_ROOT / 'syllabify' / 'latin.toml', help='syllable rules'
@@ -142,7 +170,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         '--orthography',
         type=Path,
         default=KB_ROOT / 'orthography' / 'classical.toml',
-        help='orthography profile',
+        help='orthography profile for Latin text',
+    )
+    mine.add_argument(
+        '--greek-orthography',
+        type=Path,
+        default=KB_ROOT / 'orthography' / 'greek.toml',
+        help='orthography profile for Greek text',
     )
     mine.add_argument(
         '--split',
@@ -159,7 +193,98 @@ def main(argv: Sequence[str] | None = None) -> int:
     describe.add_argument('--sample', type=int, default=1, help='read every Nth line')
     describe.add_argument('--json', action='store_true', help='emit JSON instead of a table')
 
+    lexicon = commands.add_parser('build-lexicon', help='build the quantity lexicon artefact')
+    lexicon.add_argument('--index', type=Path, required=True, help='the wikt SQLite index')
+    lexicon.add_argument('--out', type=Path, required=True, help='directory for the artefact')
+    lexicon.add_argument(
+        '--vocabulary', type=Path, default=None, help='file of keys to cover, one per line'
+    )
+    lexicon.add_argument(
+        '--lewis-short',
+        type=Path,
+        default=None,
+        help='the Perseus Lewis & Short XML, whose readings rank above the index',
+    )
+
+    quantities = commands.add_parser(
+        'quantity-coverage', help='measure the lexicon against the lengths gold determines'
+    )
+    quantities.add_argument('--artefact', type=Path, required=True, help='built artefact directory')
+    quantities.add_argument(
+        '--lexicon', type=Path, required=True, help='lexicon artefact, or the directory holding it'
+    )
+    quantities.add_argument(
+        '--orthography',
+        type=Path,
+        default=KB_ROOT / 'orthography' / 'classical.toml',
+        help='orthography profile for Latin text',
+    )
+    quantities.add_argument(
+        '--greek-orthography',
+        type=Path,
+        default=KB_ROOT / 'orthography' / 'greek.toml',
+        help='orthography profile for Greek text',
+    )
+    quantities.add_argument(
+        '--position',
+        type=Path,
+        default=KB_ROOT / 'quantity' / 'position.toml',
+        help='the position rules',
+    )
+    quantities.add_argument('--sample', type=int, default=1, help='read every Nth line')
+    quantities.add_argument(
+        '--split',
+        choices=('all', 'training', 'held-out'),
+        default='all',
+        help='which half of the transfer split to measure',
+    )
+    quantities.add_argument(
+        '--macron-ablation', action='store_true', help='strip macra from the text first'
+    )
+    quantities.add_argument('--json', action='store_true', help='emit JSON instead of a table')
+
     args = parser.parse_args(argv)
+
+    if args.command == 'build-lexicon':
+        vocabulary = None
+        if args.vocabulary is not None:
+            vocabulary = [
+                line.strip()
+                for line in args.vocabulary.read_text(encoding='utf-8').splitlines()
+                if line.strip()
+            ]
+        lexicon_manifest = build_lexicon(args.index, args.out, vocabulary, args.lewis_short)
+        name = args.out / 'lexicon.jsonl'
+        print(
+            f'keys={lexicon_manifest.entries} readings={lexicon_manifest.readings} '
+            f'bytes={lexicon_manifest.artefact_bytes}'
+        )
+        print(f'artefact: {name} sha256={lexicon_manifest.artefact_sha256}')
+        return 0
+
+    if args.command == 'quantity-coverage':
+        source = args.lexicon / 'lexicon.jsonl' if args.lexicon.is_dir() else args.lexicon
+        quantities_report = measure_quantity(
+            _read_lines(args.artefact, args.sample, args.split),
+            _profiles(args.orthography, args.greek_orthography),
+            Lexicon.load(source),
+            load_position_rules(args.position),
+            ablate=args.macron_ablation,
+        )
+        if args.json:
+            print(json.dumps(quantities_report.as_dict(), indent=2, sort_keys=True))
+            return 0
+        found = quantities_report
+        print(
+            f'words={found.words} types={found.types} hit={found.hit_rate:.4%} '
+            f'type_hit={found.type_hit_rate:.4%}'
+        )
+        print(
+            f'determinable={found.determinable} correct={found.correct} '
+            f'wrong={found.wrong} silent={found.silent} divided={found.divided}'
+        )
+        print(f'accuracy={found.accuracy:.4%} ambiguity={found.ambiguity_rate:.4%}')
+        return 0
 
     if args.command == 'build-gold':
         manifest = build_artefact(args.source, args.out, args.limit)
@@ -174,7 +299,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == 'mine-syllable-rules':
         mined = mine_syllable_rules(
             _read_lines(args.artefact, args.sample, args.split),
-            load_profile(args.orthography),
+            _profiles(args.orthography, args.greek_orthography),
         )
         origin = f'the {args.split} half of the transfer split, {args.artefact}'
         path = write_rules(mined, args.out, origin)
@@ -200,7 +325,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             f'consonants_written_i={description.consonants_written_i} '
             f'vowels_written_u={description.vowels_written_u} '
             f'vowels_written_i={description.vowels_written_i} '
-            f'ligatures={description.ligatures} foreign_words={description.foreign_words}'
+            f'ligatures={description.ligatures} foreign_words={description.foreign_words} '
+            f'greek_words={description.greek_words}'
         )
         print('digraphs: ' + ', '.join(f'{pair}={count}' for pair, count in description.digraphs))
         print(
@@ -211,7 +337,13 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == 'coverage':
         report = _coverage(
-            args.artefact, args.orthography, args.rules, args.sample, args.medieval, args.split
+            args.artefact,
+            args.orthography,
+            args.greek_orthography,
+            args.rules,
+            args.sample,
+            args.medieval,
+            args.split,
         )
         if args.json:
             print(json.dumps(report.as_dict(), indent=2, sort_keys=True))
@@ -224,7 +356,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         print('  syllable_count is the lattice containing gold\'s count; '
               'syllable_count_top1 is the cheapest candidate having it')
+        for name, stratum in (('latin', report.latin), ('greek', report.greek)):
+            print(
+                f'  {name}: words={stratum.words} coverage={stratum.coverage:.4%} '
+                f'top1={stratum.top1_rate:.4%}'
+            )
         print('skipped: ' + ', '.join(f'{name}={count}' for name, count in report.skipped))
+        print(f'bounded at {MAX_DIVISIONS} divisions: {report.bounded} words measured')
         print(
             'lattice sizes: '
             + ', '.join(f'{size}:{count}' for size, count in report.lattice_sizes[:8])

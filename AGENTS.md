@@ -98,6 +98,10 @@ publication, or a measurement together with the date it was taken.
 - The study of verse rhythm, and every pattern belonging to it, is spelled **meter** and never
   "metre", in code, docstrings, tests and prose alike. Source field names that use the other
   spelling are quoted verbatim where they must be read, and normalised on ingestion.
+- A **vowel** is long or short; a **syllable** is heavy or light. A macron marks a vowel whose
+  length is known to be long, never a syllable that is heavy only by position, and never a vowel
+  whose length is unknown. The corpus's own macra record syllable weight and are not evidence of
+  vowel length.
 - Commit messages are a single line, twenty-five words at most.
 - `questions.md` is a working worksheet rather than a document. It is scheduled for deletion
   once its content has been settled into `docs/plan.md` and the ADRs.

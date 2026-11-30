@@ -53,3 +53,16 @@ def test_label_inventory_emits_json(capsys: pytest.CaptureFixture[str]) -> None:
     assert status == 0
     assert payload['normalised']['ia6'] == 3
     assert {'label': 'incertum', 'count': 1} in payload['unmapped']
+
+
+def test_coverage_reports_the_two_scripts_separately(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The coverage run prints the headline and then the Latin and Greek strata."""
+    main(['build-gold', '--source', str(FIXTURE_DIR), '--out', str(tmp_path)])
+    status = main(['coverage', '--artefact', str(tmp_path)])
+    captured = capsys.readouterr().out
+    assert status == 0
+    assert 'coverage=' in captured
+    assert 'latin: words=' in captured
+    assert 'greek: words=0' in captured
