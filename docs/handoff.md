@@ -65,7 +65,10 @@ run takes about a minute, the lexicon build about four, the measurement about th
    so this is an ending table and a lookup rather than a new source.
 2. **The attribution audit.** Read a sample of weightings and check that each names what actually
    decided it.
-3. **M3.** Build the lattice by joining each division to its weightings, and write the decoder, where a
+3. **Decide what the lexicon is for scanning.** The corpus-restricted artefact is a measurement
+   convenience; a text the corpus never contained needs the whole index, either as an artefact built
+   without `--vocabulary` (about 700 MB) or, better, as a read-only lookup over the index at scan time.
+4. **M3.** Build the lattice by joining each division to its weightings, and write the decoder, where a
    division whose weight cannot serve a position becomes inadmissible (M2 note §7). Reopen the L&S
    ranking there: the meter arbitrates per line, not a corpus metric per vowel.
 

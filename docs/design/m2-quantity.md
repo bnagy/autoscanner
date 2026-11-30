@@ -168,6 +168,12 @@ positional statements as data with citations, in the form M1's `SyllableRules` e
 `knowledge/quantity/position.toml`, committed, every entry with its page and, where the corpus
 corroborates it, its count.
 
+The artefact may be built from the whole index by omitting the vocabulary, and for scanning text the
+corpus never contained it should be: the corpus-restricted build exists so the gate is cheap and
+reproducible, not because the product only needs those keys. Querying the index directly, read-only and
+per word, is the alternative and probably the better one, since it cannot go stale; that choice is
+recorded as open in the handoff and belongs before M3.
+
 The generated lexicon is an artefact, not knowledge: it is built locally from the Wiktionary index,
 recorded in a manifest with its source digest, and not committed. The licence is not the obstacle —
 share-alike is acceptable for artefacts derived from a share-alike source, and the project's own data
