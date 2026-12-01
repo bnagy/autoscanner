@@ -1,0 +1,29 @@
+# The enclitics Latin writes as part of the word before them.
+#
+# Each entry states the clitic's text in both spellings, its own vowel lengths as text, and what
+# the entry rests on. The enclitic is always the word's last syllable, and a word-final vowel's
+# length is never determined by the corpus's weights, so the lengths below are stated from the
+# grammar and marked as entered by hand rather than counted. Allen, Vox Latina, 2nd edn (2004),
+# supplementary note to pp. 78 f., names -que, -ne and -ue as the enclitics whose final vowel is
+# the one elision most often removes.
+
+[[clitic]]
+text = "que"
+written = "que"
+slot = "coordinating"
+lengths = ["short"]
+source = "the vowel of -que is short; entered by hand 2026-12-01, because a word-final vowel's length is not determined by the corpus's weights"
+
+[[clitic]]
+text = "ne"
+written = "ne"
+slot = "interrogative"
+lengths = ["short"]
+source = "the vowel of -ne is short; entered by hand 2026-12-01, for the reason above"
+
+[[clitic]]
+text = "ue"
+written = "ve"
+slot = "disjunctive"
+lengths = ["short"]
+source = "the vowel of -ve is short; entered by hand 2026-12-01, for the reason above; the text prints v and the key folds it to u"

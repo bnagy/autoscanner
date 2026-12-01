@@ -246,14 +246,20 @@ def test_a_greek_long_vowel_comes_from_the_script(
     assert 'greek-letter' in found[0].rules
 
 
-def test_a_printed_v_is_not_a_vowel(
+def test_a_printed_v_occupies_a_slot_the_division_resolves(
     classical: OrthographyProfile, latin: SyllableRules, position: PositionRules
 ) -> None:
-    """`silva` and `silua` divide alike, and a reading aligned to the first spelling fits it."""
+    """`silva` and `silua` divide alike, and a reading states a length for every slot.
+
+    The `v` of `silva` is a slot in the normalised word, because a reading cannot know how the
+    text spelled it; the division resolves that slot as a consonant, so it is not a nucleus.
+    """
     word, division = _division('silva', classical, latin, ('sil', 'ua'))
-    lexicon = Lexicon({'silua': (_reading(Length.SHORT, Length.SHORT),)})
+    lexicon = Lexicon({'silua': (_reading(Length.SHORT, Length.UNKNOWN, Length.SHORT),)})
     found = weightings(word, division, lexicon, position)
     assert found[0].rules[0] == 'test:noun'
+    assert found[0].syllables[1].onset == 'u'
+    assert found[0].syllables[1].nucleus.letters == 'a'
 
 
 def test_wiktionary_outranks_lewis_and_short(

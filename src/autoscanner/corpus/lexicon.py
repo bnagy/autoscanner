@@ -90,7 +90,11 @@ def form_lengths(form: str) -> tuple[str, ...]:
             index += 1
         if not char.isalpha():
             continue
-        if char in 'aeiouy' and not (char == 'u' and previous == 'q'):
+        if char in 'vj':
+            # A printed consonant folds to a vowel letter, and the slot it leaves carries no
+            # evidence of its own: the division decides whether it is a nucleus.
+            out.append('unk')
+        elif char in 'aeiouy' and not (char == 'u' and previous == 'q'):
             if MACRON in marks and BREVE in marks:
                 out.append('unk')
             elif BREVE in marks:
@@ -126,7 +130,9 @@ def lewis_short_lengths(headword: str) -> tuple[str, ...]:
             index += 1
         if not char.isalpha():
             continue
-        if char in 'aeiouy' and not (char == 'u' and previous == 'q'):
+        if char in 'vj':
+            out.append('unk')
+        elif char in 'aeiouy' and not (char == 'u' and previous == 'q'):
             if MACRON in marks and BREVE not in marks:
                 out.append('long')
             elif BREVE in marks and MACRON not in marks:

@@ -72,9 +72,15 @@ class SyllableRules:
 
 @dataclass(frozen=True, slots=True)
 class Division:
-    """One legal division, as the letter index where each syllable after the first starts."""
+    """One legal division, with the role each letter was resolved to.
+
+    ``cuts`` says where each syllable after the first starts, and ``roles`` says which letters
+    were read as nuclei; a ``u`` or ``i`` before a vowel is one or the other, and the division
+    records which reading it took.
+    """
 
     cuts: tuple[int, ...]
+    roles: tuple[str, ...]
     cost: int
     rules: tuple[str, ...]
 
@@ -337,10 +343,11 @@ def _boundary_options(span: str, rules: SyllableRules) -> list[tuple[int, int, s
 
 
 def _keep(
-    found: dict[tuple[int, ...], tuple[int, tuple[str, ...]]],
+    found: dict[tuple[int, ...], tuple[int, tuple[str, ...], tuple[str, ...]]],
     cuts: tuple[int, ...],
     cost: int,
     tags: tuple[str, ...],
+    resolved: tuple[str, ...],
 ) -> None:
     """Record a division if it is new or cheaper than the one already known.
 
@@ -349,10 +356,11 @@ def _keep(
         cuts: The division to record.
         cost: What it costs.
         tags: The rules it used.
+        resolved: The role each letter was resolved to.
     """
     known = found.get(cuts)
     if known is None or cost < known[0]:
-        found[cuts] = (cost, tags)
+        found[cuts] = (cost, tags, resolved)
 
 
 def divisions(
@@ -382,7 +390,7 @@ def divisions(
     if 'vowel' not in roles_of_letters and 'ambiguous' not in roles_of_letters:
         return WordLattice(word=word, divisions=(), notes=('no_nucleus',))
     long_flags = tuple(letter.long for letter in word.letters)
-    found: dict[tuple[int, ...], tuple[int, tuple[str, ...]]] = {}
+    found: dict[tuple[int, ...], tuple[int, tuple[str, ...], tuple[str, ...]]] = {}
     for resolved, role_cost, role_tags in _resolutions(roles_of_letters, rules):
         positions = tuple(index for index, role in enumerate(resolved) if role == 'vowel')
         if not positions:
@@ -393,7 +401,7 @@ def divisions(
             tags = (*role_tags, *nucleus_tags)
             base_cost = role_cost + nucleus_cost
             if len(nuclei) == 1:
-                _keep(found, (), base_cost, tags)
+                _keep(found, (), base_cost, tags, resolved)
                 continue
             options = [
                 _boundary_options(chars[left[-1] + 1 : right[0]], rules)
@@ -405,13 +413,19 @@ def divisions(
                     right[0] - option[0]
                     for right, option in zip(nuclei[1:], combination, strict=True)
                 )
-                _keep(found, cuts, cost, (*tags, *(option[2] for option in combination)))
+                _keep(
+                    found,
+                    cuts,
+                    cost,
+                    (*tags, *(option[2] for option in combination)),
+                    resolved,
+                )
     if not found:
         return WordLattice(word=word, divisions=(), notes=('no_legal_division',))
     ordered = sorted(found.items(), key=lambda item: (item[1][0], item[0]))
     truncated = len(ordered) > MAX_DIVISIONS
     lattice = tuple(
-        Division(cuts=cuts, cost=value[0], rules=value[1])
+        Division(cuts=cuts, roles=value[2], cost=value[0], rules=value[1])
         for cuts, value in ordered[:MAX_DIVISIONS]
     )
     notes = ('truncated',) if truncated else ()

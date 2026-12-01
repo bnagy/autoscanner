@@ -583,7 +583,10 @@ def _onset_of(text: str) -> str:
             onset += char
     return onset
 def _vowels_in(text: str) -> list[int]:
-    """Return the positions of the vowel letters in a syllable, the `u` of `qu` excluded.
+    """Return the positions of the vowel slots in a syllable, the `u` of `qu` excluded.
+
+    A printed `v` or `j` occupies a slot, because a reading states one length per normalised
+    vowel letter and the division decides which slots are nuclei.
 
     Args:
         text: A syllable as printed.
@@ -592,7 +595,9 @@ def _vowels_in(text: str) -> list[int]:
         The positions within the syllable's letters.
     """
     letters = [
-        char for char in strip_macra(text).lower() if char.isascii() and char.isalpha()
+        {'v': 'u', 'j': 'i'}.get(char, char)
+        for char in strip_macra(text).lower()
+        if char.isascii() and char.isalpha()
     ]
     places = []
     for place, char in enumerate(letters):
@@ -709,8 +714,10 @@ def measure_quantity(
             if letters[places[-1] + 1 :]:
                 continue
             if len(places) >= 2 and places[-1] == places[-2] + 1:
-                # Two adjacent vowels are one nucleus, and a diphthong is long by nature.
-                continue
+                pair = ''.join(letters[places[-2] : places[-1] + 1])
+                if profiles.for_text(text).join_cost(pair) == 0:
+                    # An unambiguous diphthong is long by nature; an ambiguous pair is scored.
+                    continue
             marks = set(syllable.raw_features.split()) | {
                 feature.value for feature in syllable.features
             }

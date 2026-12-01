@@ -433,25 +433,24 @@ def _slices(division: Division, total: int) -> tuple[tuple[int, int], ...]:
     return tuple(pairwise((0, *division.cuts, total)))
 
 
-def _vowel_positions(word: NormalisedWord) -> tuple[int, ...]:
-    """Return the letter indices that are vowels, with the `u` of `qu` excluded.
+def _vowel_letters(letters: str) -> tuple[int, ...]:
+    """Return the positions of the letters that can be nuclei, the `u` of `qu` excluded.
+
+    A letter that was printed as a consonant still occupies a slot here, because a reading
+    states one length per normalised vowel letter and the division decides which of them are
+    nuclei.
 
     Args:
-        word: The normalised word.
+        letters: The word's normalised letters.
 
     Returns:
         The vowel letters' positions, ascending.
     """
-    out: list[int] = []
-    for index, letter in enumerate(word.letters):
-        if letter.char not in VOWELS:
-            continue
-        if letter.source.lower() in ('v', 'j'):
-            continue
-        if letter.char == 'u' and index and word.letters[index - 1].char == 'q':
-            continue
-        out.append(index)
-    return tuple(out)
+    return tuple(
+        index
+        for index, char in enumerate(letters)
+        if char in VOWELS and not (char == 'u' and index and letters[index - 1] == 'q')
+    )
 
 
 def parts_of(text: str) -> tuple[str, str, str] | None:
@@ -518,37 +517,39 @@ def structure(
         division does not describe syllables.
     """
     letters = word.normalised
+    roles = division.roles
     spans = _slices(division, len(word.letters))
-    vowels = _vowel_positions(word)
+    if len(roles) != len(letters):
+        return ()
+    vowels = _vowel_letters(letters)
     if not vowels:
         return ()
+    ordinals = {index: ordinal for ordinal, index in enumerate(vowels)}
     built: list[tuple[str, Nucleus, str, int, str]] = []
     for start, end in spans:
-        inside = [ordinal for ordinal, index in enumerate(vowels) if start <= index < end]
+        inside = [index for index in vowels if start <= index < end and roles[index] == 'vowel']
         if not inside:
             return ()
-        places = tuple(vowels[ordinal] for ordinal in inside)
-        if len(places) > 2 or any(
-            letters[index] not in VOWELS for index in range(places[0], places[-1] + 1)
-        ):
+        if len(inside) > 2 or inside[-1] - inside[0] != len(inside) - 1:
             return ()
+        places = tuple(inside)
         text = ''.join(letters[index] for index in places)
         if kind_of(text) is NucleusKind.DIPHTHONG:
             nucleus = Nucleus(
                 letters=text,
                 places=places,
-                ordinals=tuple(inside),
+                ordinals=tuple(ordinals[index] for index in places),
                 kind=NucleusKind.DIPHTHONG,
                 length=Length.LONG,
                 evidence='diphthong',
             )
             cost, evidence = 0, 'diphthong'
         else:
-            length, evidence, cost = lengths[inside[0]]
+            length, evidence, cost = lengths[ordinals[places[0]]]
             nucleus = Nucleus(
                 letters=text,
                 places=places,
-                ordinals=tuple(inside),
+                ordinals=tuple(ordinals[index] for index in places),
                 kind=NucleusKind.VOWEL,
                 length=length,
                 evidence=evidence,
@@ -739,7 +740,7 @@ def weightings(
         The weightings, cheapest first; empty when a syllable has no vowel to weight.
     """
     letters = word.normalised
-    vowels = _vowel_positions(word)
+    vowels = _vowel_letters(letters)
     if not vowels:
         return ()
     candidates: list[tuple[tuple[tuple[Length, str, int], ...], int, tuple[str, ...]]] = []

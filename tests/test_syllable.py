@@ -190,7 +190,7 @@ def test_a_span_without_a_vowel_is_not_a_syllable(
 ) -> None:
     """A division that cuts between two consonants produces no syllables at all."""
     word = normalise('astra', classical)
-    cuts = Division(cuts=(1, 2), cost=0, rules=())
+    cuts = Division(cuts=(1, 2), roles=('vowel',) + ('consonant',) * 4, cost=0, rules=())
     assert structure(word, cuts, _lengths(*(Length.SHORT,) * 2), position) == ()
 
 

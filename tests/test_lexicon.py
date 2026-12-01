@@ -43,13 +43,18 @@ def _index(path: Path) -> Path:
     return path
 
 
-def test_a_form_gives_one_length_per_vowel() -> None:
-    """A macron marks a long vowel, its absence a short one, and both marks mean doubt."""
+def test_a_form_gives_one_length_per_vowel_slot() -> None:
+    """A macron marks a long vowel, its absence a short one, and both marks mean doubt.
+
+    A printed `v` or `j` folds to a vowel letter and leaves a slot with no evidence in it,
+    because the division decides whether that slot is a nucleus.
+    """
     assert form_lengths('mensa') == ('short', 'short')
     assert form_lengths('mēnsā') == ('long', 'long')
     assert form_lengths('hī̆rsūta') == ('unk', 'long', 'short')
     assert form_lengths('quae') == ('short', 'short')
-    assert form_lengths('abavus') == ('short', 'short', 'short')
+    assert form_lengths('abavus') == ('short', 'short', 'unk', 'short')
+    assert form_lengths('abauus') == ('short', 'short', 'short', 'short')
 
 
 def test_the_key_normalises_as_the_analyser_does() -> None:

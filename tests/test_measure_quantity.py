@@ -192,13 +192,13 @@ def test_the_ablation_strips_only_macra() -> None:
 
 
 def test_a_word_printed_with_v_aligns_its_reading() -> None:
-    """A printed `v` is a consonant, so a reading aligned to that spelling is not silent.
+    """A printed `v` occupies a vowel slot, so the reading states a length for it.
 
-    The key of `virum` is `uirum`, which has one more vowel letter than the word as printed.
-    Counting the key therefore rejects every reading of the word and scores its vowels silent.
+    `virum` and `uirum` normalise alike, and the slot the `v` stood in carries no length of
+    its own; counting the printed vowels instead would misalign every later slot.
     """
     line = _line((('virum', (('vi', Weight.LONG), ('rum', Weight.LONG))),))
-    lexicon = _lexicon((Length.LONG, Length.SHORT), key='uirum')
+    lexicon = _lexicon((Length.UNKNOWN, Length.LONG, Length.SHORT), key='uirum')
     report = measure_quantity([line], _profiles(), lexicon, _rules())
     assert report.determinable == 1
     assert report.silent == 0
