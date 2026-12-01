@@ -515,7 +515,7 @@ class Reader:
         word: NormalisedWord = normalise(text, profile)
         lattice = divisions(word, profile, self.rules)
         out: list[Reading] = []
-        evidence = self.lexicon.readings(word.normalised) or self._split(text, word)
+        evidence = self.lexicon.readings(word.normalised) or self._split(word)
         view = _OneWord(evidence) if evidence else self.lexicon
         counted = self.counts.of(word.normalised)
         owed = _silence_owed(word, lattice, view, self.position)
@@ -549,7 +549,7 @@ class Reader:
         self._cache[text] = tuple(out)
         return self._cache[text]
 
-    def _split(self, text: str, word: NormalisedWord) -> tuple[Evidence, ...]:
+    def _split(self, word: NormalisedWord) -> tuple[Evidence, ...]:
         """Return the readings a token's host licenses, with its enclitic's lengths appended.
 
         Latin writes an enclitic into the word before it, so `studiisque` is one token that no
@@ -559,7 +559,6 @@ class Reader:
         reader instead of the token being analysed as a word nobody has ever seen.
 
         Args:
-            text: The token as printed.
             word: The token's normalised letters.
 
         Returns:
@@ -568,7 +567,9 @@ class Reader:
         if not self.clitics:
             return ()
         slots = _vowel_slots(word.normalised)
-        for analysis in enclitics.split(text, self._index, self.clitics):
+        # The splitter works on letters, and a token arrives with whatever punctuation its line
+        # carries: `tabulaeque,` is split by it at `tabulaeq` + `ue,` unless the comma goes first.
+        for analysis in enclitics.split(word.normalised, self._index, self.clitics):
             if analysis.clitic is None or len(analysis.words) != 2:
                 continue
             host, clitic = analysis.words

@@ -14,6 +14,7 @@ from autoscanner.counts import (
     Counts,
     CountsError,
     ambiguous,
+    capitalised_forms,
     mine_counts,
     write_counts,
 )
@@ -130,6 +131,20 @@ def test_loading_a_duplicate_key_raises(tmp_path: Path) -> None:
     path.write_text(record + '\n' + record + '\n', encoding='utf-8')
     with pytest.raises(CountsError):
         Counts.load(path)
+
+
+def test_capitalised_forms_proposes_names_but_not_line_starts() -> None:
+    """A capital mid-line proposes a form; the capital every line begins with does not."""
+    lines = [
+        line(
+            word('rēx', 'rēx'),
+            word('Aeoliam', 'Ae', 'o', 'li', 'am'),
+            word('Aeolus', 'Ae', 'o', 'lus'),
+        ),
+        line(word('Deos', 'De', 'ōs'), word('aeoliam', 'Ae', 'o', 'li', 'am')),
+    ]
+    proposed = capitalised_forms(lines, PROFILES)
+    assert proposed == {'aeoliam', 'aeolus'}
 
 
 def test_empty_counts_knows_nothing() -> None:
