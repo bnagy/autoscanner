@@ -150,7 +150,7 @@ class SqliteIndex:
         path: The SQLite file the index holds.
     """
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path) -> None:  # noqa: D107  (pydoclint keeps Args on the class)
         self._connection = sqlite3.connect(f'file:{path}?mode=ro', uri=True)
 
     def close(self) -> None:
@@ -190,7 +190,9 @@ class SetIndex:
         lemmas: The lemmas the caller knows.
     """
 
-    def __init__(self, forms: Iterable[str], lemmas: Iterable[str] = ()) -> None:
+    def __init__(  # noqa: D107  (pydoclint keeps Args on the class)
+        self, forms: Iterable[str], lemmas: Iterable[str] = ()
+    ) -> None:
         self._forms = {normalise(word) for word in forms}
         self._lemmas = {normalise(word) for word in lemmas}
 
