@@ -156,10 +156,17 @@ class Elision(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class Elided:
-    """What a phenomenon took out of the line, and the word break it stood at."""
+    """What a phenomenon took out of the line, and the word break it stood at.
+
+    ``onset`` is what survives the loss and attaches to the next syllable, and ``residual`` is what
+    is lost: the nucleus and whatever followed it. Eliding `-se` from `posse` leaves `s` to open the
+    next syllable and loses `e`, which is why the surviving letters belong in two places rather than
+    one.
+    """
 
     kind: Elision
-    removed: str
+    onset: str
+    residual: str
     break_at: int
 
 
@@ -586,7 +593,10 @@ class Reader:
                     cuts=(),
                     rules=('prodelision',),
                     elision=Elided(
-                        kind=Elision.PRODELISION, removed=token.letters[:1], break_at=0
+                        kind=Elision.PRODELISION,
+                        onset='',
+                        residual=token.letters[:1],
+                        break_at=0,
                     ),
                     after_silent=after_silent,
                 ),
@@ -687,7 +697,8 @@ class Reader:
         last = reading.syllables[-1]
         kept = reading.syllables[:-1]
         kind = _kind(token)
-        removed = _text(last, last.coda)
+        onset = last.onset
+        residual = last.nucleus.letters + last.coda
         if not kept:
             self._keep(
                 found,
@@ -697,7 +708,7 @@ class Reader:
                     cost=reading.cost + ELISION_COST,
                     cuts=(),
                     rules=(*reading.rules, 'elision'),
-                    elision=Elided(kind=kind, removed=removed, break_at=0),
+                    elision=Elided(kind=kind, onset=onset, residual=residual, break_at=0),
                     after_silent=after_silent,
                 ),
             )
@@ -714,7 +725,7 @@ class Reader:
                     cost=reading.cost + extra + ELISION_COST,
                     cuts=reading.cuts[:-1],
                     rules=(*reading.rules, tag, 'elision'),
-                    elision=Elided(kind=kind, removed=removed, break_at=0),
+                    elision=Elided(kind=kind, onset=onset, residual=residual, break_at=0),
                     after_silent=after_silent,
                 ),
             )
@@ -1055,6 +1066,56 @@ def _spondaic(state: State) -> bool:
     return False
 
 
+def _carried(options: tuple[Option, ...]) -> tuple[Option, ...]:
+    """Return the options with every surviving onset moved onto the syllable it opens.
+
+    Eliding a syllable takes its nucleus and leaves its consonants to open the next one, so
+    `posse Ītaliā` gives `pos`, `(e)` and `sī`: the `s` belongs to the word that follows, not to the
+    word that lost it.
+
+    Args:
+        options: The option chosen for each word.
+
+    Returns:
+        The same options, with the carried letters prefixed to the syllable they open.
+    """
+    out = list(options)
+    for index, option in enumerate(options):
+        if option.elision is None or not option.elision.onset:
+            continue
+        for later in range(index + 1, len(out)):
+            target = out[later]
+            if not target.syllables:
+                continue
+            opening = (option.elision.onset + target.syllables[0], *target.syllables[1:])
+            out[later] = replace(target, syllables=opening)
+            break
+    return tuple(out)
+
+
+def _survives(options: tuple[Option, ...], index: int) -> bool:
+    """Return whether the word break after a word is still a break.
+
+    A standard elision destroys the break it stood at, and so does a prodelision, because in both
+    the two words are one stretch of sound. An enclitic elision does not, which is the claim this
+    project wants to test rather than assume, so it is recorded as surviving.
+
+    Args:
+        options: The option chosen for each word.
+        index: Which word the break follows.
+
+    Returns:
+        True when the boundary is still a word break.
+    """
+    if index + 1 >= len(options):
+        return True
+    mine = options[index].elision
+    if mine is not None and mine.kind is Elision.STANDARD:
+        return False
+    following = options[index + 1].elision
+    return not (following is not None and following.kind is Elision.PRODELISION)
+
+
 def _result(found: tuple[int, tuple[Option, ...]], status: str) -> Scan:
     """Assemble the record of one scanned line.
 
@@ -1066,16 +1127,18 @@ def _result(found: tuple[int, tuple[Option, ...]], status: str) -> Scan:
         The scan.
     """
     cost, path = found
-    options = tuple(
-        replace(option, elision=replace(option.elision, break_at=index + 1))
-        if option.elision is not None
-        else option
-        for index, option in enumerate(path)
+    options = _carried(
+        tuple(
+            replace(option, elision=replace(option.elision, break_at=index + 1))
+            if option.elision is not None
+            else option
+            for index, option in enumerate(path)
+        )
     )
     marks = ''.join(
-        ('S' if weight is Weight.LONG else 'w') + '.'
-        for option in options
-        for weight in option.weights
+        ''.join('S' if weight is Weight.LONG else 'w' for weight in option.weights)
+        + ('.' if _survives(options, index) else '')
+        for index, option in enumerate(options)
     )
     state = _state_of(options)
     count = sum(len(option.weights) for option in options)

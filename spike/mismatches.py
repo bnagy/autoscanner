@@ -112,18 +112,46 @@ def gold_cells(line: Line) -> tuple[Cell, ...]:
         last = len(word.syllables) - 1
         for index, syllable in enumerate(word.syllables):
             if syllable.weight is Weight.ELIDED:
-                pairs.append((f'({syllable.text})', ' ', index == last, True))
+                pairs.append((syllable.text, ' ', index == last, True))
                 continue
             mark = 'S' if syllable.weight is Weight.LONG else 'w'
             if syllable.weight is Weight.UNKNOWN:
                 mark = '?'
             pairs.append((syllable.text, mark, index == last, False))
-    out = []
+    out: list[Cell] = []
+    carried = ''
     for text, mark, end, removed in pairs:
         cleaned = _strip(text) or text
+        if removed:
+            opening = _onset_of(cleaned)
+            carried = opening
+            lost = cleaned[len(opening) :]
+            suffix = '\u00b7' if end else ''
+            out.append(Cell(text=f'({lost})' + suffix, mark=' ', end=end, removed=True))
+            continue
         suffix = '\u00b7' if end else ''
-        out.append(Cell(text=cleaned + suffix, mark=mark, end=end, removed=removed))
+        out.append(Cell(text=carried + cleaned + suffix, mark=mark, end=end))
+        carried = ''
     return tuple(out)
+
+
+def _onset_of(text: str) -> str:
+    """Return the consonants a syllable's text begins with.
+
+    Args:
+        text: One syllable, as printed.
+
+    Returns:
+        The letters before its first vowel, which is what survives an elision of it.
+    """
+    from autoscanner.text import VOWELS
+
+    out = ''
+    for index, char in enumerate(text):
+        if char in VOWELS and not (char == 'u' and index and text[index - 1] == 'q'):
+            break
+        out += char
+    return out
 
 
 
@@ -247,7 +275,7 @@ def ours_cells(record: dict[str, object]) -> tuple[Cell, ...]:
             suffix = '\u00b7' if end else ''
             out.append(Cell(text=cleaned[index] + suffix, mark=mark, end=end))
         if elision is not None:
-            lost = f'({elision["removed"]})\u00b7'
+            lost = f'({elision["residual"]})\u00b7'
             out.append(Cell(text=lost, mark=' ', end=True, removed=True))
     return tuple(out)
 

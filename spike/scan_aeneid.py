@@ -346,7 +346,8 @@ def _word(token: hexameter.Token, option: hexameter.Option | None, chosen: bool)
         if elision is None
         else {
             'kind': elision.kind.value,
-            'removed': elision.removed,
+            'onset': elision.onset,
+            'residual': elision.residual,
             'break': elision.break_at,
         },
     }
@@ -381,6 +382,7 @@ def _record(
         'status': scan.status,
         'note': scan.note,
         'path': scan.path,
+        'spondaic': scan.spondaic,
         'cost': scan.cost,
         'syllables': scan.syllables,
         'marks': scan.marks,
