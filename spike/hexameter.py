@@ -1178,13 +1178,18 @@ def _solve(
 def _prune(option: Option) -> Option | None:
     """Return the same option with its last syllable left outside the template.
 
+    A line is hypermetric only when its last syllable runs into the first of the next line, which no
+    syllable can do unless it ends in a vowel or in ``m``: `fātur:` cannot shed ``tur``, since ``r``
+    closes it. The syllable left outside is the one that elides.
+
     Args:
         option: An option of the line's last word.
 
     Returns:
-        The option with one syllable fewer, or None when it has none to give.
+        The option with one syllable fewer, or None when it has none to give or the one it could
+        give could not elide.
     """
-    if not option.weights:
+    if len(option.weights) < 2 or not _elidable_end(option.syllables[-1]):
         return None
     return replace(
         option,
