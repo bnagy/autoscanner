@@ -90,10 +90,13 @@ The slot codes are settled. `A` is the arsis, always a longum in dactylic verse;
 single longum which forms a spondee with the arsis; `b` and `c` are the two breves that follow an `A`
 to form a dactyl; and `X` is the line-final anceps. A foot is therefore `Abc` (dactyl) or `AT`
 (spondee), a line's last foot is `AX`, and a word's `sy` string reads as its scansion slot by slot.
-The `wb` codes are the caesura, and there are three of them: `CF` is a strong caesura, a word break
-after the arsis; `CM` is a weak caesura, a word break after the first breve; `DI` is a diaeresis, a
+The `wb` codes are the caesura, and there are three of them: `CF` is a weak caesura, a word break
+after the first breve; `CM` is a strong caesura, a word break after the arsis; `DI` is a diaeresis, a
 break after the thesis of a spondee or after the second breve of a dactyl. This project names them
-strong, weak and diaeresis, and never by the gendered vocabulary that older descriptions use.
+weak, strong and diaeresis, and never by the gendered vocabulary the code letters stand for.
+
+Aeneid 1.1 confirms the reading: `Arma` fills `1A1b` and carries `CF`, so its break falls after the
+breve, and `Italiam` in 1.2 fills `1A1b1c2A` and carries `CM`, so its break falls after the arsis.
 
 That makes the elided `-que` testable rather than merely claimed. A standard elision consumes the
 word break it stood at, so the break cannot carry a caesura; an elided `-que` is claimed to leave the
