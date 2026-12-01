@@ -40,6 +40,7 @@ from enum import StrEnum
 from itertools import product
 from typing import Literal
 
+from autoscanner import clitics as enclitics
 from autoscanner.counts import Counts
 from autoscanner.model import Weight
 from autoscanner.orthography import (
@@ -49,11 +50,15 @@ from autoscanner.orthography import (
     normalise,
 )
 from autoscanner.quantity import (
+    Length,
     Lexicon,
     PositionRules,
     Syllable,
     weight_options,
     weightings,
+)
+from autoscanner.quantity import (
+    Reading as Evidence,
 )
 from autoscanner.syllabify import Division, SyllableRules, divisions, roles
 from autoscanner.text import VOWELS
@@ -129,6 +134,18 @@ JOIN_COST = 1
 #: whose metre leaves no choice. Ten is where the gain stops growing: the same lines are fixed at
 #: a hundred, which is why this stays a price rather than becoming a filter.
 COUNT_PENALTY = 10
+
+#: What the decoder refunds for a vowel the evidence never spoke about, and what it charges once
+#: for the silence.
+#:
+#: M2 prices an unknown vowel at four for the missing length and four for the choice of weight, so
+#: a word the lexicon does not know costs eight a syllable and a reading with more syllables always
+#: costs more. That is a bias about length rather than about Latin, and it decides compounds the
+#: dictionaries miss: `studiisque` gives three syllables if its first `i` is a glide and four if it
+#: is a vowel, and the difference in silence bought the wrong one. Refunding the silence and
+#: charging it once per word leaves the divisions to compete on their own merits.
+UNKNOWN_VOWEL_COST = 4
+SILENT_WORD_COST = 8
 
 #: Words whose final ``-que`` belongs to the headword rather than to an enclitic.
 NOT_ENCLITIC = frozenset(
@@ -456,6 +473,7 @@ class Reader:
         position: PositionRules,
         lexicon: Lexicon,
         counts: Counts | None = None,
+        clitics: tuple[enclitics.Clitic, ...] = (),
     ) -> None:
         """Store the knowledge a reading is built from.
 
@@ -465,12 +483,16 @@ class Reader:
             position: The rules that make a syllable heavy.
             lexicon: The lexicon whose readings weight a vowel.
             counts: The syllable counts the corpus uses forms with, where it says so plainly.
+            clitics: The enclitics a token may be split into, which is how a compound the
+                dictionaries miss reaches the form its host owns.
         """
         self.profiles = profiles
         self.rules = rules
         self.position = position
         self.lexicon = lexicon
         self.counts = counts if counts is not None else Counts.empty()
+        self.clitics = clitics
+        self._index = enclitics.SetIndex(lexicon.entries)
         self._cache: dict[str, tuple[Reading, ...]] = {}
 
     def readings(self, text: str) -> tuple[Reading, ...]:
@@ -493,17 +515,25 @@ class Reader:
         word: NormalisedWord = normalise(text, profile)
         lattice = divisions(word, profile, self.rules)
         out: list[Reading] = []
-        known = self.counts.of(word.normalised)
+        evidence = self.lexicon.readings(word.normalised) or self._split(text, word)
+        view = _OneWord(evidence) if evidence else self.lexicon
+        counted = self.counts.of(word.normalised)
         for division in lattice.divisions:
             extra = self._licence(word, division, profile)
-            for weighting in weightings(word, division, self.lexicon, self.position):
+            for weighting in weightings(word, division, view, self.position):
                 penalty = 0
-                if known is not None:
-                    penalty = COUNT_PENALTY * abs(len(weighting.syllables) - known.syllables)
+                if counted is not None:
+                    penalty = COUNT_PENALTY * abs(len(weighting.syllables) - counted.syllables)
+                silence = _silence(weighting.syllables)
                 out.append(
                     Reading(
                         syllables=weighting.syllables,
-                        cost=weighting.cost + division.cost + extra + penalty,
+                        cost=weighting.cost
+                        + division.cost
+                        + extra
+                        + penalty
+                        - silence
+                        + (SILENT_WORD_COST if silence else 0),
                         cuts=division.cuts,
                         rules=weighting.rules,
                         elidable=_elidable(weighting.syllables[-1]),
@@ -512,6 +542,53 @@ class Reader:
         out.sort(key=lambda reading: (reading.cost, len(reading.syllables)))
         self._cache[text] = tuple(out)
         return self._cache[text]
+
+    def _split(self, text: str, word: NormalisedWord) -> tuple[Evidence, ...]:
+        """Return the readings a token's host licenses, with its enclitic's lengths appended.
+
+        Latin writes an enclitic into the word before it, so `studiisque` is one token that no
+        dictionary holds while `studiis` is one that every dictionary holds. The splitter in
+        `clitics` says where the enclitic begins and what evidence supports the reading; this turns
+        the best-supported split into readings of the whole token, so that the evidence reaches the
+        reader instead of the token being analysed as a word nobody has ever seen.
+
+        Args:
+            text: The token as printed.
+            word: The token's normalised letters.
+
+        Returns:
+            The readings of the token, or nothing when no split is licensed.
+        """
+        if not self.clitics:
+            return ()
+        slots = _vowel_slots(word.normalised)
+        for analysis in enclitics.split(text, self._index, self.clitics):
+            if analysis.clitic is None or len(analysis.words) != 2:
+                continue
+            host, clitic = analysis.words
+            found = self.lexicon.readings(host)
+            if not found:
+                continue
+            tail = tuple(Length(value) for value in analysis.clitic.lengths)
+            out = []
+            for reading in found:
+                lengths = (*reading.lengths, *tail)
+                if len(lengths) != slots:
+                    continue
+                out.append(
+                    Evidence(
+                        lemma=reading.lemma,
+                        pos=reading.pos,
+                        tags=(*reading.tags, 'enclitic'),
+                        lengths=lengths,
+                        source=reading.source,
+                        evidence=f'split:{clitic}',
+                        provisional=reading.provisional,
+                    )
+                )
+            if out:
+                return tuple(out)
+        return ()
 
     def _licence(
         self, word: NormalisedWord, division: Division, profile: OrthographyProfile
@@ -762,6 +839,67 @@ class Reader:
                     after_silent=after_silent,
                 ),
             )
+
+
+@dataclass(frozen=True, slots=True)
+class _OneWord:
+    """A lexicon view that answers every key with the readings of one word.
+
+    A token whose enclitic has been split off is not a key the lexicon holds, but its host's
+    readings are what the reader needs, and `weightings` asks for them by key. This answers with
+    them whatever key it is asked, which keeps the split out of every caller but this one.
+    """
+
+    known: tuple[Evidence, ...]
+
+    def readings(self, key: str) -> tuple[Evidence, ...]:
+        """Return the readings this view holds.
+
+        Args:
+            key: The key asked for, which this view ignores.
+
+        Returns:
+            The readings of the one word this view stands for.
+        """
+        return self.known
+
+
+def _vowel_slots(letters: str) -> int:
+    """Return how many vowel slots a form has, the `u` of `qu` excluded.
+
+    Args:
+        letters: The form's normalised letters.
+
+    Returns:
+        The number of vowels a reading must state a length for.
+    """
+    return sum(
+        1
+        for index, char in enumerate(letters)
+        if char in VOWELS and not (char == 'u' and index and letters[index - 1] == 'q')
+    )
+
+
+def _silence(syllables: Sequence[Syllable]) -> int:
+    """Return what an evidence ladder charged for the vowels it could not speak about.
+
+    An unknown vowel is charged twice: once for the length nothing states, and once for the choice
+    of weight that follows from it. Both are refunded so that the silence can be charged once for
+    the word, because a charge that scales with the syllable count decides how long the word is.
+
+    Args:
+        syllables: The syllables of one weighting.
+
+    Returns:
+        The charge to refund, zero when every vowel was spoken for.
+    """
+    charge = 0
+    for syllable in syllables:
+        if syllable.nucleus.evidence == 'unknown':
+            charge += UNKNOWN_VOWEL_COST
+        if 'unknown-vowel' in syllable.rules:
+            charge += UNKNOWN_VOWEL_COST
+    return charge
 
 
 def _weights(syllables: Sequence[Syllable]) -> tuple[Weight, ...]:
@@ -1066,33 +1204,6 @@ def _spondaic(state: State) -> bool:
     return False
 
 
-def _carried(options: tuple[Option, ...]) -> tuple[Option, ...]:
-    """Return the options with every surviving onset moved onto the syllable it opens.
-
-    Eliding a syllable takes its nucleus and leaves its consonants to open the next one, so
-    `posse Ītaliā` gives `pos`, `(e)` and `sī`: the `s` belongs to the word that follows, not to the
-    word that lost it.
-
-    Args:
-        options: The option chosen for each word.
-
-    Returns:
-        The same options, with the carried letters prefixed to the syllable they open.
-    """
-    out = list(options)
-    for index, option in enumerate(options):
-        if option.elision is None or not option.elision.onset:
-            continue
-        for later in range(index + 1, len(out)):
-            target = out[later]
-            if not target.syllables:
-                continue
-            opening = (option.elision.onset + target.syllables[0], *target.syllables[1:])
-            out[later] = replace(target, syllables=opening)
-            break
-    return tuple(out)
-
-
 def _survives(options: tuple[Option, ...], index: int) -> bool:
     """Return whether the word break after a word is still a break.
 
@@ -1127,13 +1238,11 @@ def _result(found: tuple[int, tuple[Option, ...]], status: str) -> Scan:
         The scan.
     """
     cost, path = found
-    options = _carried(
-        tuple(
-            replace(option, elision=replace(option.elision, break_at=index + 1))
-            if option.elision is not None
-            else option
-            for index, option in enumerate(path)
-        )
+    options = tuple(
+        replace(option, elision=replace(option.elision, break_at=index + 1))
+        if option.elision is not None
+        else option
+        for index, option in enumerate(path)
     )
     marks = ''.join(
         ''.join('S' if weight is Weight.LONG else 'w' for weight in option.weights)

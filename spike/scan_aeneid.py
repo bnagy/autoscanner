@@ -27,6 +27,7 @@ from typing import Any, TextIO
 
 import hexameter
 
+from autoscanner.clitics import load_clitics
 from autoscanner.counts import COUNTS_NAME, Count, Counts
 from autoscanner.model import Line, Weight
 from autoscanner.orthography import KB_ROOT, OrthographyProfiles, load_profile, normalise
@@ -512,6 +513,7 @@ def main(argv: list[str] | None = None) -> int:
         load_position_rules(KB_ROOT / 'quantity' / 'position.toml'),
         Lexicon.load(args.lexicon / 'lexicon.jsonl'),
         Counts(entries=entries) if entries else None,
+        load_clitics(KB_ROOT / 'clitics' / 'latin.toml'),
     )
     pedecerto = (
         load_pedecerto(args.pedecerto, profiles) if args.pedecerto.exists() else {}

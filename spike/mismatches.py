@@ -119,19 +119,16 @@ def gold_cells(line: Line) -> tuple[Cell, ...]:
                 mark = '?'
             pairs.append((syllable.text, mark, index == last, False))
     out: list[Cell] = []
-    carried = ''
     for text, mark, end, removed in pairs:
         cleaned = _strip(text) or text
+        suffix = '\u00b7' if end else ''
         if removed:
             opening = _onset_of(cleaned)
-            carried = opening
             lost = cleaned[len(opening) :]
-            suffix = '\u00b7' if end else ''
-            out.append(Cell(text=f'({lost})' + suffix, mark=' ', end=end, removed=True))
+            shown = f'{opening}({lost})'
+            out.append(Cell(text=shown + suffix, mark=' ', end=end, removed=True))
             continue
-        suffix = '\u00b7' if end else ''
-        out.append(Cell(text=carried + cleaned + suffix, mark=mark, end=end))
-        carried = ''
+        out.append(Cell(text=cleaned + suffix, mark=mark, end=end))
     return tuple(out)
 
 
@@ -275,7 +272,7 @@ def ours_cells(record: dict[str, object]) -> tuple[Cell, ...]:
             suffix = '\u00b7' if end else ''
             out.append(Cell(text=cleaned[index] + suffix, mark=mark, end=end))
         if elision is not None:
-            lost = f'({elision["residual"]})\u00b7'
+            lost = f'{elision["onset"]}({elision["residual"]})\u00b7'
             out.append(Cell(text=lost, mark=' ', end=True, removed=True))
     return tuple(out)
 
