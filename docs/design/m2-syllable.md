@@ -51,7 +51,7 @@ class Syllable:
     coda: str                    # may be empty
     weight: Weight               # derived, never assigned by hand
     cost: int
-    rules: tuple[str, ...]       # what decided the weight
+    rules: tuple[str, ...]       # what the nucleus's length and the weight rest on
 
 def structure(
     word: NormalisedWord,

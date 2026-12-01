@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 import tomllib
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from itertools import pairwise, product
@@ -28,9 +28,6 @@ from autoscanner.model import Weight
 from autoscanner.orthography import NormalisedWord
 from autoscanner.syllabify import Division
 from autoscanner.text import VOWELS, decompose, is_greek_letter
-
-#: Vowel pairs that stand as one nucleus, mirroring the cost-0 nuclei of the committed profiles.
-DIPHTHONGS = frozenset({'ae', 'au', 'oe', 'ai', 'ei', 'oi', 'ou', 'eu'})
 
 #: The letters that count as consonants when a syllable is closed or a class is tested.
 CONSONANTS = frozenset('bcdfghjklmnpqrstvwxz')
@@ -198,14 +195,62 @@ class Reading:
     provisional: bool = False
 
 
+class NucleusKind(StrEnum):
+    """What kind of nucleus a syllable has."""
+
+    VOWEL = 'vowel'          # one vowel letter
+    DIPHTHONG = 'diphthong'  # two letters that are long as a unit
+
+
+@dataclass(frozen=True, slots=True)
+class Nucleus:
+    """The nucleus of one syllable, with the quantity that belongs to it."""
+
+    letters: str                 # normalised, e.g. 'a' or 'ae'
+    places: tuple[int, ...]      # letter indices in the word
+    ordinals: tuple[int, ...]    # each letter's place among the word's vowels
+    kind: NucleusKind
+    length: Length
+    evidence: str
+
+
+@dataclass(frozen=True, slots=True)
+class Syllable:
+    """One syllable of a division, with its parts and its weight."""
+
+    onset: str                   # may be empty
+    nucleus: Nucleus
+    coda: str                    # may be empty
+    weight: Weight
+    cost: int
+    rules: tuple[str, ...]       # what the nucleus's length and the weight rest on
+
+
 @dataclass(frozen=True, slots=True)
 class Weighting:
     """One way of weighting a division, with what it cost and what justified it."""
 
-    lengths: tuple[Length, ...]
-    weights: tuple[Weight, ...]
+    syllables: tuple[Syllable, ...]
     cost: int
     rules: tuple[str, ...]
+
+    @property
+    def lengths(self) -> tuple[Length, ...]:
+        """Return the length of each syllable's nucleus.
+
+        Returns:
+            One length per syllable, in order.
+        """
+        return tuple(syllable.nucleus.length for syllable in self.syllables)
+
+    @property
+    def weights(self) -> tuple[Weight, ...]:
+        """Return the weight of each syllable.
+
+        Returns:
+            One weight per syllable, in order.
+        """
+        return tuple(syllable.weight for syllable in self.syllables)
 
 
 @dataclass(frozen=True, slots=True)
@@ -409,64 +454,138 @@ def _vowel_positions(word: NormalisedWord) -> tuple[int, ...]:
     return tuple(out)
 
 
-def _nuclei(
-    letters: str, spans: tuple[tuple[int, int], ...], vowels: tuple[int, ...]
-) -> tuple[tuple[int, bool], ...] | None:
-    """Return each syllable's nucleus, as its place among the vowels and whether it is a diphthong.
+def parts_of(text: str) -> tuple[str, str, str] | None:
+    """Return a syllable's normalised letters split into onset, nucleus and coda.
+
+    The `u` of `qu` belongs to the onset, and a nucleus is one vowel letter or two that stand
+    together. A span with no vowel has no nucleus, and one whose vowels are separated by a
+    consonant, or which holds more than two, is not a syllable at all.
 
     Args:
-        letters: The word's normalised letters.
-        spans: Each syllable's letter span.
-        vowels: The vowel letters' positions.
+        text: One syllable, as normalised letters.
 
     Returns:
-        One pair per syllable, or None when a syllable holds no vowel.
+        The onset, the nucleus and the coda, or None when the text is not a syllable.
     """
-    out: list[tuple[int, bool]] = []
+    places = [
+        index
+        for index, char in enumerate(text)
+        if char in VOWELS and not (char == 'u' and index and text[index - 1] == 'q')
+    ]
+    if not places:
+        return None
+    first, last = places[0], places[-1]
+    nucleus = text[first : last + 1]
+    if len(places) > 2 or any(char not in VOWELS for char in nucleus):
+        return None
+    return text[:first], nucleus, text[last + 1 :]
+
+
+def kind_of(nucleus: str) -> NucleusKind:
+    """Return the kind a nucleus written with *nucleus* letters has.
+
+    Args:
+        nucleus: The nucleus's letters, one or two.
+
+    Returns:
+        A diphthong when there are two letters, a vowel when there is one.
+    """
+    return NucleusKind.DIPHTHONG if len(nucleus) == 2 else NucleusKind.VOWEL
+
+
+def structure(
+    word: NormalisedWord,
+    division: Division,
+    lengths: Sequence[tuple[Length, str, int]],
+    rules: PositionRules,
+) -> tuple[tuple[Syllable, ...], ...]:
+    """Return every way of building *division* into syllables under one assignment of lengths.
+
+    Each syllable's nucleus is what the division put between its consonants, so a nucleus of two
+    adjacent vowel letters is a diphthong because the division joined them, whatever the profile
+    charged for the join. A diphthong is long by nature; a single vowel takes the length the
+    assignment states for it. A syllable whose weight is open offers more than one reading, so the
+    result is one syllable sequence per combination.
+
+    Args:
+        word: The normalised word.
+        division: One of the word's divisions.
+        lengths: One ``(length, evidence, cost)`` triple per vowel letter of the word.
+        rules: The position rules in force.
+
+    Returns:
+        The syllable sequences, in the order the weight options were tried; empty when the
+        division does not describe syllables.
+    """
+    letters = word.normalised
+    spans = _slices(division, len(word.letters))
+    vowels = _vowel_positions(word)
+    if not vowels:
+        return ()
+    built: list[tuple[str, Nucleus, str, int, str]] = []
     for start, end in spans:
-        inside = [place for place, index in enumerate(vowels) if start <= index < end]
+        inside = [ordinal for ordinal, index in enumerate(vowels) if start <= index < end]
         if not inside:
-            return None
-        last = inside[-1]
-        diphthong = False
-        if len(inside) >= 2:
-            first, second = vowels[inside[-2]], vowels[last]
-            if second == first + 1 and letters[first : second + 1] in DIPHTHONGS:
-                diphthong = True
-        out.append((last, diphthong))
+            return ()
+        places = tuple(vowels[ordinal] for ordinal in inside)
+        if len(places) > 2 or any(
+            letters[index] not in VOWELS for index in range(places[0], places[-1] + 1)
+        ):
+            return ()
+        text = ''.join(letters[index] for index in places)
+        if kind_of(text) is NucleusKind.DIPHTHONG:
+            nucleus = Nucleus(
+                letters=text,
+                places=places,
+                ordinals=tuple(inside),
+                kind=NucleusKind.DIPHTHONG,
+                length=Length.LONG,
+                evidence='diphthong',
+            )
+            cost, evidence = 0, 'diphthong'
+        else:
+            length, evidence, cost = lengths[inside[0]]
+            nucleus = Nucleus(
+                letters=text,
+                places=places,
+                ordinals=tuple(inside),
+                kind=NucleusKind.VOWEL,
+                length=length,
+                evidence=evidence,
+            )
+        built.append(
+            (
+                letters[start : places[0]],
+                nucleus,
+                letters[places[-1] + 1 : end],
+                cost,
+                evidence,
+            )
+        )
+    per_syllable = []
+    for place, (_, nucleus, coda, _, _) in enumerate(built):
+        following = built[place + 1][0] if place + 1 < len(built) else ''
+        per_syllable.append(
+            weight_options(nucleus, coda, following, place == len(built) - 1, rules)
+        )
+    out: list[tuple[Syllable, ...]] = []
+    for choice in product(*per_syllable):
+        syllables = []
+        for place, (weight, extra, weight_tag) in enumerate(choice):
+            onset, nucleus, coda, cost, evidence = built[place]
+            syllables.append(
+                Syllable(
+                    onset=onset,
+                    nucleus=nucleus,
+                    coda=coda,
+                    weight=weight,
+                    cost=cost + extra,
+                    rules=tuple(tag for tag in (evidence, weight_tag) if tag),
+                )
+            )
+        out.append(tuple(syllables))
     return tuple(out)
 
-
-def _coda_and_onset(
-    letters: str,
-    spans: tuple[tuple[int, int], ...],
-    vowels: tuple[int, ...],
-    nucleus: int,
-    place: int,
-) -> tuple[str, str]:
-    """Return the consonants that follow a syllable's nucleus and those that open the next.
-
-    Args:
-        letters: The word's normalised letters.
-        spans: Each syllable's letter span.
-        vowels: The vowel letters' positions.
-        nucleus: The place of this syllable's nucleus among the vowels.
-        place: Which syllable is being weighted.
-
-    Returns:
-        The coda and the following onset, either of which may be empty.
-    """
-    _, end = spans[place]
-    coda = letters[vowels[nucleus] + 1 : end]
-    onset = ''
-    if place + 1 < len(spans):
-        start, stop = spans[place + 1]
-        head = letters[start:stop]
-        cut = 0
-        while cut < len(head) and head[cut] not in VOWELS:
-            cut += 1
-        onset = head[:cut]
-    return coda, onset
 
 
 def _stop_plus_liquid(onset: str) -> bool:
@@ -500,109 +619,93 @@ def rank_of(reading: Reading) -> int:
 
 
 def _reading_lengths(
-    reading: Reading, nuclei: tuple[tuple[int, bool], ...], vowels: int, cost: int
-) -> tuple[tuple[Length, ...], int, tuple[str, ...]] | None:
-    """Return a reading's lengths per syllable, or None when it does not fit the word.
+    reading: Reading, vowels: int, cost: int
+) -> tuple[tuple[tuple[Length, str, int], ...], tuple[str, ...]] | None:
+    """Return a reading's lengths per vowel letter, or None when it does not fit the word.
 
     Args:
         reading: The reading to convert.
-        nuclei: Each syllable's nucleus: its vowel place, and whether it is a diphthong.
         vowels: How many vowel letters the word has.
         cost: What the source of the reading costs.
 
     Returns:
-        The lengths per syllable, the cost and a tag naming the reading.
+        The lengths per vowel letter, and a tag naming the reading.
     """
     if len(reading.lengths) != vowels:
         return None
     lengths = tuple(
-        Length.LONG if diphthong else reading.lengths[place] for place, diphthong in nuclei
+        (length, '', cost if index == 0 else 0) for index, length in enumerate(reading.lengths)
     )
-    return lengths, cost, (f'{reading.lemma}:{reading.pos}',)
+    return lengths, (f'{reading.lemma}:{reading.pos}',)
 
 
 def _rule_lengths(
-    word: NormalisedWord,
-    letters: str,
-    vowels: tuple[int, ...],
-    nuclei: tuple[tuple[int, bool], ...],
-    rules: PositionRules,
-) -> tuple[tuple[Length, ...], int, tuple[str, ...]]:
+    word: NormalisedWord, vowels: tuple[int, ...], rules: PositionRules
+) -> tuple[tuple[Length, str, int], ...]:
     """Return the lengths the rules can state without a lexicon, and what each cost.
 
     Args:
         word: The normalised word, whose letters keep the character that was printed.
-        letters: The word's normalised letters.
         vowels: The vowel letters' positions.
-        nuclei: Each syllable's nucleus: its vowel place, and whether it is a diphthong.
         rules: The position rules in force.
 
     Returns:
-        The lengths per syllable, the cost and the rules used.
+        One ``(length, evidence, cost)`` triple per vowel letter.
     """
-    per_vowel: list[Length] = []
-    tags: list[str] = []
-    cost = 0
+    letters = word.normalised
+    out: list[tuple[Length, str, int]] = []
     for index in vowels:
         found = rules.class_length(letters, index)
         if found is not None:
-            per_vowel.append(found[0])
-            tags.append(found[1])
-            cost += RULE_COST
+            out.append((found[0], found[1], RULE_COST))
             continue
         source, _ = decompose(word.letters[index].source.lower())
-        if is_greek_letter(source):
-            if source in GREEK_LONG:
-                per_vowel.append(Length.LONG)
-                tags.append('greek-letter')
-                cost += RULE_COST
-                continue
-            if source in GREEK_SHORT:
-                per_vowel.append(Length.SHORT)
-                tags.append('greek-letter')
-                cost += RULE_COST
-                continue
-        if word.letters[index].long:
-            per_vowel.append(Length.LONG)
-            tags.append('macron')
-            cost += TEXT_COST
+        if is_greek_letter(source) and source in GREEK_LONG:
+            out.append((Length.LONG, 'greek-letter', RULE_COST))
             continue
-        per_vowel.append(Length.UNKNOWN)
-        tags.append('unknown')
-        cost += UNKNOWN_COST
-    lengths = tuple(Length.LONG if diphthong else per_vowel[place] for place, diphthong in nuclei)
-    return lengths, cost, tuple(tags)
+        if is_greek_letter(source) and source in GREEK_SHORT:
+            out.append((Length.SHORT, 'greek-letter', RULE_COST))
+            continue
+        if word.letters[index].long:
+            out.append((Length.LONG, 'macron', TEXT_COST))
+            continue
+        out.append((Length.UNKNOWN, 'unknown', UNKNOWN_COST))
+    return tuple(out)
 
 
 
-def _options(
-    length: Length, coda: str, onset: str, final: bool, rules: PositionRules
+def weight_options(
+    nucleus: Nucleus, coda: str, next_onset: str, final: bool, rules: PositionRules
 ) -> tuple[tuple[Weight, int, str], ...]:
     """Return the weights a syllable may carry, with the cost of each reading.
 
+    A diphthong is long by nature, so where a long nucleus licenses a heavy syllable the tag names
+    the diphthong rather than a vowel length.
+
     Args:
-        length: The length of the syllable's vowel.
+        nucleus: The syllable's nucleus, with its length.
         coda: The consonants that close the syllable.
-        onset: The consonants that open the next syllable.
+        next_onset: The consonants that open the next syllable.
         final: Whether this is the word's last syllable, whose weight is deferred.
         rules: The position rules in force.
 
     Returns:
-        Each weight with its cost and a tag naming the rule used.
+        Each weight with its cost and a tag naming what decided it.
     """
     if final:
         return ((Weight.UNKNOWN, 0, 'final-syllable'),)
     if rules.closing(coda) >= 1:
         return ((Weight.LONG, 0, 'closed'),)
-    if rules.closing(onset) >= 2:
-        if _stop_plus_liquid(onset):
-            if length is Length.LONG:
-                return ((Weight.LONG, 0, 'long-vowel'),)
+    tag = 'diphthong' if nucleus.kind is NucleusKind.DIPHTHONG else 'long-vowel'
+    if rules.closing(next_onset) >= 2:
+        if _stop_plus_liquid(next_onset):
+            if nucleus.length is Length.LONG:
+                return ((Weight.LONG, 0, tag),)
             return ((Weight.SHORT, 0, 'muta-cum-liquida'), (Weight.LONG, 1, 'position'))
         return ((Weight.LONG, 0, 'position'),)
-    if length is Length.LONG:
-        return ((Weight.LONG, 0, 'long-vowel'),)
-    if length is Length.SHORT:
+    if nucleus.length is Length.LONG:
+        return ((Weight.LONG, 0, tag),)
+    if nucleus.length is Length.SHORT:
         return ((Weight.SHORT, 0, 'short-vowel'),)
     return (
         (Weight.LONG, UNKNOWN_COST, 'unknown-vowel'),
@@ -636,42 +739,38 @@ def weightings(
         The weightings, cheapest first; empty when a syllable has no vowel to weight.
     """
     letters = word.normalised
-    spans = _slices(division, len(word.letters))
     vowels = _vowel_positions(word)
     if not vowels:
         return ()
-    nuclei = _nuclei(letters, spans, vowels)
-    if nuclei is None:
-        return ()
-    candidates: list[tuple[tuple[Length, ...], int, tuple[str, ...]]] = []
+    candidates: list[tuple[tuple[tuple[Length, str, int], ...], int, tuple[str, ...]]] = []
     for reading in lexicon.readings(letters):
-        built = _reading_lengths(reading, nuclei, len(vowels), rank_of(reading))
+        built = _reading_lengths(reading, len(vowels), rank_of(reading))
         if built is not None:
-            candidates.append(built)
+            candidates.append((built[0], 0, built[1]))
     if morphology is not None:
         for reading in morphology.readings(letters):
-            built = _reading_lengths(reading, nuclei, len(vowels), MORPHOLOGY_COST)
+            built = _reading_lengths(reading, len(vowels), MORPHOLOGY_COST)
             if built is not None:
-                candidates.append(built)
-    candidates.append(_rule_lengths(word, letters, vowels, nuclei, rules))
-    found: dict[tuple[tuple[Length, ...], tuple[Weight, ...]], tuple[int, tuple[str, ...]]] = {}
-    for lengths, cost, tags in candidates:
-        per_syllable = []
-        for place, (nucleus, _) in enumerate(nuclei):
-            coda, onset = _coda_and_onset(letters, spans, vowels, nucleus, place)
-            per_syllable.append(
-                _options(lengths[place], coda, onset, place == len(nuclei) - 1, rules)
+                candidates.append((built[0], 0, built[1]))
+    candidates.append((_rule_lengths(word, vowels, rules), 0, ()))
+    found: dict[
+        tuple[tuple[Length, ...], tuple[Weight, ...]],
+        tuple[int, tuple[str, ...], tuple[Syllable, ...]],
+    ] = {}
+    for lengths, extra, tags in candidates:
+        for syllables in structure(word, division, lengths, rules):
+            key = (
+                tuple(syllable.nucleus.length for syllable in syllables),
+                tuple(syllable.weight for syllable in syllables),
             )
-        for choice in product(*per_syllable):
-            weights = tuple(option[0] for option in choice)
-            marks = (*tags, *(option[2] for option in choice))
-            total = cost + sum(option[1] for option in choice)
-            known = found.get((lengths, weights))
+            total = extra + sum(syllable.cost for syllable in syllables)
+            marks = (*tags, *(tag for syllable in syllables for tag in syllable.rules))
+            known = found.get(key)
             if known is None or total < known[0]:
-                found[(lengths, weights)] = (total, marks)
+                found[key] = (total, marks, syllables)
     ordered = sorted(found.items(), key=lambda item: (item[1][0], item[0][0], item[0][1]))
     return tuple(
-        Weighting(lengths=pair[0], weights=pair[1], cost=value[0], rules=value[1])
-        for pair, value in ordered[:MAX_WEIGHTINGS]
+        Weighting(syllables=value[2], cost=value[0], rules=value[1])
+        for _, value in ordered[:MAX_WEIGHTINGS]
     )
 

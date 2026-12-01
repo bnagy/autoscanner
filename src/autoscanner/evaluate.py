@@ -15,7 +15,7 @@ from typing import Any
 
 from autoscanner.model import Line, LineFlag, Syllable, Weight
 from autoscanner.orthography import OrthographyProfiles, normalise
-from autoscanner.quantity import DIPHTHONGS, Length, Lexicon, PositionRules, Reading, rank_of
+from autoscanner.quantity import Length, Lexicon, PositionRules, Reading, rank_of
 from autoscanner.syllabify import SyllableRules, divisions, syllables
 from autoscanner.text import VOWELS
 
@@ -708,8 +708,8 @@ def measure_quantity(
             ]
             if letters[places[-1] + 1 :]:
                 continue
-            nucleus = places[-1]
-            if nucleus and ''.join(letters[nucleus - 1 : nucleus + 1]) in DIPHTHONGS:
+            if len(places) >= 2 and places[-1] == places[-2] + 1:
+                # Two adjacent vowels are one nucleus, and a diphthong is long by nature.
                 continue
             marks = set(syllable.raw_features.split()) | {
                 feature.value for feature in syllable.features
