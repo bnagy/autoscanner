@@ -30,7 +30,7 @@ held-out 120,667 at 99.9354%, Greek 132 words at 100% coverage and 87.8788% top-
 
 Macron ablation changes no figure, and the ablated JSON is byte-identical to the plain run's.
 
-**The clitic splitter**, against index `de1de414…`: 0 of 3,857 lemma keys ending in a clitic is split
+**The clitic splitter**, against index `de1de414…`: 0 of 3,857 clitic-confusable lemma keys is split
 at rank 0, and 2,429 of the 4,130 silent held-out types are split at rank 0.
 
 **The morphology**, artefact `7a6abb0a36392fbcefc17f9e78a338d14c87a4707ad6fdf39fc197539945c29a`

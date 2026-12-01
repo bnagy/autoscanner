@@ -285,7 +285,8 @@ Unit tests, one per rule, on a toy index:
 
 The measurements are over the index and the corpus, not fixtures:
 
-- **the false-positive suite**: every indexed lemma ending in a clitic is passed to `split` and must not
+- **the false-positive suite**: every clitic-confusable lemma — one whose key ends in the letters of a
+  clitic, such as `usque` or `disquisitione` — is passed to `split` and must not
   be split at rank 0. The population is 266 for `-que`, 3,251 for `-ne` and 503 for `-ve`, and the
   suite is the check that the guard does what §2 says it must;
 - **the positive set**: the 2,151 held-out silent types whose host the lexicon answers for must each be
@@ -301,7 +302,7 @@ and the accuracy of the readings the host supplies. No figure is quoted without 
 the date.
 
 **Measured 2026-12-01** against the index whose digest is `de1de414556db4ab4867246b96ece4daf79020fccd60a4abce37c5fda99b91e3`:
-of 3,857 lemma keys ending in a clitic, **none** is split at rank 0, so the guard costs nothing where the
+of 3,857 clitic-confusable lemma keys, **none** is split at rank 0, so the guard costs nothing where the
 index has already decided; and of the 4,130 held-out types that no dictionary reading covers, **2,429**
 are split at rank 0, which is 58.8% of the silence. The hand-checked sample of §8 has not been taken.
 
