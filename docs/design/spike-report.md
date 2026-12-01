@@ -41,11 +41,42 @@ syllables and recomputes the final one with the next word's onset. That is the b
 inherits, and the interface between the lattice and the decoder has to make it explicit rather than
 leave each consumer to rediscover it.
 
+## Elision, and why it has three types
+
+Elision is inferred, not read from gold, because gold's marks are one opinion and this project may
+disagree with them. An elided syllable is still recorded, with the mark that removed it, so a
+disagreement can be inspected rather than lost.
+
+There are three kinds, and they are kept apart because they behave differently at a caesura:
+
+| type | what happens | example |
+|---|---|---|
+| `standard` | a word-final vowel or `-m` merges with the next word's initial vowel or `h`, and the syllable is not counted | `multum ille` |
+| `prodelision` | the vowel of `est` or `es` is lost after a preceding vowel, and the host keeps its own | `damnast` |
+| `enclitic` | the vowel of `-que` is lost the same way, but the word break it stood at is *not* thereby removed | `arma virumque( )cano` |
+
+The distinction matters because standard elision "kind of" removes the word break that a caesura
+needs, and in Vergil an elided `-que` is claimed not to do so. That is an area where the received
+account is thin, which is precisely why the type is recorded per syllable rather than a single
+`elided` flag: whatever rule about caesurae is later adopted can then be tested against the parse
+instead of being assumed.
+
+## Defaults for the Aeneid tool, unless corrected
+
+- **Partial lines** match a prefix of the hexameter definition and are reported as `partial`, with the
+  feet they did fill. A partial line that is not dactylic at all is reported as `unscannable`, since
+  the point is to distinguish a fragment from a failure.
+- **Hypermetric lines** are allowed one syllable beyond the definition's longest and are reported as
+  `hypermetric`, with the extra syllable named, rather than being run into the next line.
+- **Output** is one JSONL record per line: the metronome string, the status, the elision events with
+  their type and the word break each stood at, and the parse by foot.
+
+
 ## Next
 
-1. The decoder proper: search {division, weighting} per word against the template, with the word-final
-   syllable's weight resolved by the following onset. That is the row that matters, and the one that
-   says whether the word-level lattice is good enough to scan with.
-2. Elision, which this measurement sidesteps and which 31.4% of these lines need.
-3. The comparison of §7 of the plan — per-word analyses against a character-level automaton — once
-   there is a decoder to compare.
+1. The Aeneid tool: hexameter assumed, divisions restricted to legal ones, elision inferred with its
+   three types, and a status per line of `ok`, `partial`, `hypermetric` or `unscannable`.
+2. The search itself: {division, weighting} per word against the template, with each word-final
+   syllable resolved against the following onset.
+3. The comparison of plan §7 — per-word analyses against a character-level automaton — once there is
+   a scanner to compare.
