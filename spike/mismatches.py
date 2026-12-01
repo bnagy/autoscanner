@@ -26,6 +26,11 @@ import scan_aeneid as sa
 from autoscanner.model import Line, Weight
 from autoscanner.orthography import KB_ROOT, OrthographyProfiles, load_profile
 
+#: Where the report goes by default. It sits in the tree so a run can be looked at later, but it
+#: quotes pedecerto line by line, and pedecerto's licence forbids publishing anything derived from
+#: it, so `artefacts/` is gitignored and the file never reaches a commit.
+DEFAULT_REPORT = Path('artefacts/aeneid-gaps.txt')
+
 
 @dataclass(frozen=True, slots=True)
 class Cell:
@@ -295,17 +300,20 @@ def render(record: Record) -> list[str]:
     return out
 
 
-def summary(counters: Counter[str]) -> list[str]:
+def summary(counters: Counter[str], sources: list[str]) -> list[str]:
     """Return the report's opening summary of the whole run.
 
     Args:
         counters: The counts gathered over every line.
+        sources: What the report was built from, one line per source.
 
     Returns:
         The summary lines.
     """
     lines = counters['lines'] or 1
     out = ['Aeneid gap analysis', '']
+    out.extend(sources)
+    out.append('')
     out.append(f'  lines {counters["lines"]}, of which the scanner reports')
     for status in ('ok', 'hypermetric', 'partial', 'unscannable'):
         found = counters[f'status:{status}']
@@ -354,7 +362,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--scan', type=Path, default=sa.OUT, help='the scanner JSONL')
     parser.add_argument('--artefact', type=Path, default=sa.ARTEFACT)
     parser.add_argument('--pedecerto', type=Path, default=sa.PEDECERTO)
-    parser.add_argument('--out', type=Path, default=Path('/tmp/aeneid-gaps.txt'))
+    parser.add_argument('--out', type=Path, default=DEFAULT_REPORT)
     parser.add_argument('--limit', type=int, default=10, help='how many lines to show')
     parser.add_argument(
         '--kind',
@@ -412,7 +420,15 @@ def main(argv: list[str] | None = None) -> int:
             if key in wanted_keys:
                 gold_lines[key] = Line.from_dict(record['line'])
 
-    blocks = summary(counters)
+    blocks = summary(
+        counters,
+        [
+            f'  scan      {args.scan}',
+            f'  artefact  {args.artefact / "gold.jsonl"}',
+            f'  pedecerto {args.pedecerto}',
+            f'  kind      {args.kind}, showing {len(chosen)} of the lines that qualify',
+        ],
+    )
     for record in chosen:
         key = (str(record['book']), str(record['line']))
         cells, gold_removed = gold_cells(gold_lines[key])
@@ -439,6 +455,7 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
         blocks.append('')
+    args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text('\n'.join(blocks) + '\n', encoding='utf-8')
     print(f'{len(chosen)} lines written to {args.out}')
     return 0

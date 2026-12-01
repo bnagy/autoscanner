@@ -105,14 +105,20 @@ scheduled and nothing implements it.
   (about a minute, 1,095,088 keys, sha256 `a5c0b109…`). The morphology artefact is only needed for the
   M2 gate, not for scanning.
 - The scanner runs in about 35 seconds over the Aeneid:
-  `/Users/ben/venv/py314/bin/python spike/scan_aeneid.py`, which writes one JSONL record per line to
-  `/tmp/autoscan-aeneid.jsonl` and prints the line-level summary. `--book`, `--limit`, `--glide-i`,
-  `--glide-u`, `--join` and `--count-penalty` set the run and the prices.
+  `/Users/ben/venv/py314/bin/python spike/scan_aeneid.py --counts artefacts/counts-aeneid`, which
+  writes one JSONL record per line to `artefacts/aeneid-scan.jsonl` and prints the line-level
+  summary. `--book`, `--limit`, `--glide-i`, `--glide-u`, `--join` and `--count-penalty` set the
+  run and the prices.
+- The gap report is `spike/mismatches.py`, which writes `artefacts/aeneid-gaps.txt`: a summary of
+  the whole run and then one aligned block per line showing the scanner, gold and pedecerto mark by
+  mark. `--limit` and `--kind {both,gold,ped,neither}` choose how many lines and which kind of
+  disagreement. Everything under `artefacts/` is gitignored, because a report quotes pedecerto line
+  by line and its licence forbids publishing anything derived from it.
 - The counts artefact is built with
-  `autoscanner mine-scan-counts --artefact /tmp/autoscan-gold2 --out /tmp/autoscan-counts --split training --exclude Vergil/Aeneid --limit 1000`,
-  which takes sixteen seconds, and the scanner reads it with
-  `spike/scan_aeneid.py --counts /tmp/autoscan-counts`. Leaving the scanned work out of the mining is
-  what makes the figure a measurement rather than a restatement.
+  `autoscanner mine-scan-counts --artefact /tmp/autoscan-gold2 --out artefacts/counts-aeneid --split training --exclude Vergil/Aeneid --limit 1000`,
+  which takes sixteen seconds. Leaving the scanned work out of the mining is what makes the figure
+  a measurement rather than a restatement.
+
 - The M3 meters note lists five questions in §10 that are still unanswered: whether a stanza is matched
   as a unit, whether definitions ever take parameters, whether the event list is complete, whether `.`
   is emitted after every word, and whether a matcher may see anceps in its input.

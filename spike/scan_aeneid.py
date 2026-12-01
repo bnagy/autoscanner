@@ -36,11 +36,13 @@ from autoscanner.syllabify import load_rules
 #: The author and work this experiment is about.
 AUTHOR, WORK = 'Vergil', 'Aeneid'
 
-#: Where the artefacts and the second oracle live unless the caller says otherwise.
+#: Where the artefacts and the second oracle live unless the caller says otherwise. The scan goes
+#: to `artefacts/` because it is cheap to keep and useful to diff between runs; the gold artefact
+#: and the lexicon are rebuilt instead, being large.
 ARTEFACT = Path('/tmp/autoscan-gold2')
 LEXICON = Path('/tmp/autoscan-lexicon-full')
 PEDECERTO = Path('datasets/allpedecertoscans/VERG-aene.xml')
-OUT = Path('/tmp/autoscan-aeneid.jsonl')
+OUT = Path('artefacts/aeneid-scan.jsonl')
 
 #: What a pedecerto slot code says about the syllable's weight. ``X`` is the line-final anceps.
 SLOTS: dict[str, str] = {'A': 'S', 'T': 'S', 'b': 'w', 'c': 'w', 'X': 'x'}
@@ -507,6 +509,7 @@ def main(argv: list[str] | None = None) -> int:
         load_pedecerto(args.pedecerto, profiles) if args.pedecerto.exists() else {}
     )
     lines = read_lines(args.artefact, args.limit, args.book)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
     counts = measure(lines, reader, pedecerto, args.out)
     report(counts, sys.stdout)
     print(f'records: {args.out}')
