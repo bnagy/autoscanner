@@ -223,21 +223,30 @@ def _split(letters: str, count: int) -> list[str]:
     return out
 
 
+def _fold(text: str) -> str:
+    """Return letters without macra, case or punctuation, which is how two spellings compare.
+
+    Args:
+        text: A syllable or word as a source spells it.
+
+    Returns:
+        Its letters in lower case.
+    """
+    decomposed = unicodedata.normalize('NFD', text)
+    folded = ''.join(char for char in decomposed if not unicodedata.combining(char))
+    return ''.join(char for char in folded.lower() if char.isalpha())
+
+
 def _key(cell: Cell) -> str:
-    """Return a syllable's letters, folded, for deciding where two sources line up.
+    """Return the letters a syllable lines up by, and nothing for one a source elides.
 
     Args:
         cell: One syllable.
 
     Returns:
-        The letters in lower case with macra and punctuation removed, and the empty string for a
-        syllable the source elides, which takes no position in the scansion.
+        The folded letters, or the empty string for a syllable that takes no position.
     """
-    if cell.removed:
-        return ''
-    decomposed = unicodedata.normalize('NFD', cell.text)
-    folded = ''.join(char for char in decomposed if not unicodedata.combining(char))
-    return ''.join(char for char in folded.lower() if char.isalpha())
+    return '' if cell.removed else _fold(cell.text)
 
 
 def _alignment(
@@ -480,20 +489,6 @@ def _classify(word: str) -> str:
 DIPHTHONGS = frozenset({'ae', 'au', 'oe', 'eu', 'ei'})
 
 
-def _letters(text: str) -> str:
-    """Return a syllable's letters, folded, without macra or punctuation.
-
-    Args:
-        text: A syllable as a source spells it.
-
-    Returns:
-        The letters in lower case.
-    """
-    decomposed = unicodedata.normalize('NFD', text)
-    folded = ''.join(char for char in decomposed if not unicodedata.combining(char))
-    return ''.join(char for char in folded.lower() if char.isalpha())
-
-
 def _pair_in_question(syllables: str, ours: int, theirs: int) -> tuple[str, str] | None:
     """Return the vowel pair a division difference turns on, and the letter after it.
 
@@ -510,7 +505,7 @@ def _pair_in_question(syllables: str, ours: int, theirs: int) -> tuple[str, str]
 
     if abs(ours - theirs) != 1:
         return None
-    parts = [_letters(part) for part in syllables.split('|')]
+    parts = [_fold(part) for part in syllables.split('|')]
     if not all(parts):
         return None
     letters = ''.join(parts)
@@ -522,10 +517,12 @@ def _pair_in_question(syllables: str, ours: int, theirs: int) -> tuple[str, str]
             if len(pair) == 2 and all(char in VOWELS for char in pair):
                 return pair, letters[cut + 1 : cut + 2]
         return None
+    offset = 0
     for part in parts:
         if len(part) >= 2 and all(char in VOWELS for char in part):
-            end = letters.index(part) + len(part)
+            end = offset + len(part)
             return part, letters[end : end + 1]
+        offset += len(part)
     return None
 
 

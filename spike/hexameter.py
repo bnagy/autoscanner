@@ -611,9 +611,6 @@ class Reader:
             if analysis.clitic is None or len(analysis.words) != 2:
                 continue
             host, clitic = analysis.words
-            # The splitter returns the words as printed, macra and all, and the lexicon keys on
-            # normalised letters: `galeās` has to reach `galeas` or the split is thrown away.
-            host = normalise(host, self.profiles.for_text(host)).normalised
             found = self.lexicon.readings(host)
             if not found:
                 continue
