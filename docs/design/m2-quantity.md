@@ -1,7 +1,7 @@
 # M2 — quantity
 
 **Status:** approved 2026-11-30 by the project lead, with the three rulings in §12 taken on the same
-day. Implements milestone M2 of [`docs/plan.md`](../plan.md) §6. The terminology and marking policy in
+day, and the gate signed off on 2026-12-01 on the figures §10 records. Implements milestone M2 of [`docs/plan.md`](../plan.md) §6. The terminology and marking policy in
 §3 are ruled in [ADR 0003](../decisions/0003-vowel-and-syllable-terms.md).
 
 ## 1. What M2 delivers
