@@ -355,6 +355,24 @@ def render(record: Record) -> list[str]:
     return out
 
 
+def _when(path: Path) -> str:
+    """Return when a file was last written, so a stale report can be seen for one.
+
+    Args:
+        path: The file to ask about.
+
+    Returns:
+        Its modification time as text, or ``unknown`` if it cannot be read.
+    """
+    import datetime
+
+    try:
+        stamp = path.stat().st_mtime
+    except OSError:
+        return 'unknown'
+    return datetime.datetime.fromtimestamp(stamp).strftime('%Y-%m-%d %H:%M:%S')
+
+
 def summary(counters: Counter[str], sources: list[str]) -> list[str]:
     """Return the report's opening summary of the whole run.
 
@@ -420,6 +438,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--out', type=Path, default=DEFAULT_REPORT)
     parser.add_argument('--limit', type=int, default=10, help='how many lines to show')
     parser.add_argument(
+        '--lines',
+        default=None,
+        help='show these lines whatever their verdict, as book.line separated by commas',
+    )
+    parser.add_argument(
         '--kind',
         choices=('both', 'gold', 'ped', 'neither'),
         default='neither',
@@ -436,6 +459,13 @@ def main(argv: list[str] | None = None) -> int:
 
     counters: Counter[str] = Counter()
     chosen: list[dict[str, object]] = []
+    named: set[tuple[str, str]] = set()
+    if args.lines:
+        for piece in str(args.lines).split(','):
+            book, _, number = piece.strip().partition('.')
+            if book and number:
+                named.add((book, number))
+    room = max(args.limit, len(named))
     with args.scan.open(encoding='utf-8') as handle:
         for raw in handle:
             record = json.loads(raw)
@@ -454,13 +484,13 @@ def main(argv: list[str] | None = None) -> int:
                 counters['error' if sa.agree(gold, second) else 'oracle_quarrel'] += 1
             if not (gold_ok and ped_ok):
                 counters['first:' + _first_kind(record)] += 1
-            wanted = {
+            wanted = key in named if named else {
                 'both': not (gold_ok and ped_ok),
                 'gold': not gold_ok,
                 'ped': not ped_ok,
                 'neither': not (gold_ok or ped_ok),
             }[args.kind]
-            if wanted and len(chosen) < args.limit:
+            if wanted and len(chosen) < room:
                 chosen.append(record)
 
     wanted_keys = {(str(record['book']), str(record['line'])) for record in chosen}
@@ -478,7 +508,7 @@ def main(argv: list[str] | None = None) -> int:
     blocks = summary(
         counters,
         [
-            f'  scan      {args.scan}',
+            f'  scan      {args.scan}  (written {_when(args.scan)})',
             f'  artefact  {args.artefact / "gold.jsonl"}',
             f'  pedecerto {args.pedecerto}',
             f'  kind      {args.kind}, showing {len(chosen)} of the lines that qualify',
