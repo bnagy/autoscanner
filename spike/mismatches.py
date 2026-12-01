@@ -69,6 +69,7 @@ class Record:
     gold: tuple[Cell, ...]
     ped: tuple[Cell, ...] | None = None
     ped_removed: tuple[str, ...] = ()
+    licences: tuple[str, ...] = ()
 
 
 def _strip(text: str) -> str:
@@ -504,6 +505,8 @@ def render(record: Record) -> list[str]:
         # reading, its columns are not, and it is kept out of the alignment.
         pattern = ''.join(cell.mark for cell in record.ped if not cell.removed)
         out.append(f'  {"ped":<7} {pattern}')
+    if record.licences:
+        out.append('  licences ' + '  '.join(record.licences))
     if record.ped_removed:
         out.append('  figure  pedecerto ' + '  '.join(record.ped_removed))
     return out
@@ -690,6 +693,7 @@ def main(argv: list[str] | None = None) -> int:
                     gold=cells,
                     ped=ped_here if key in ped else None,
                     ped_removed=ped_removed,
+                    licences=tuple(record.get('licences') or ()),
                 )
             )
         )

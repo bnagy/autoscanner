@@ -34,10 +34,12 @@ consonants that remain.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+import tomllib
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from itertools import product
+from pathlib import Path
 from typing import Literal
 
 from autoscanner import clitics as enclitics
@@ -147,6 +149,14 @@ COUNT_PENALTY = 10
 UNKNOWN_VOWEL_COST = 4
 SILENT_WORD_COST = 8
 
+#: What a compression costs when a line cannot be scanned any other way.
+#:
+#: A compression is a reading the rules cannot produce, such as `dehinc` with one syllable, kept in
+#: `knowledge/syllabify/compressions.toml` with the count behind it. It is offered only on a second
+#: pass, after the ordinary readings have failed to fill the meter, and priced high enough that it
+#: cannot win a line the ordinary readings can scan at all.
+COMPRESSION_COST = 40
+
 #: Words whose final ``-que`` belongs to the headword rather than to an enclitic.
 NOT_ENCLITIC = frozenset(
     {'atque', 'neque', 'quoque', 'namque', 'denique', 'itaque', 'usque', 'undique', 'utique'}
@@ -251,6 +261,7 @@ class Scan:
     reached: int = 0
     note: str = ''
     path: bool = True
+    licences: tuple[str, ...] = ()
     spondaic: bool = False
 
     @property
@@ -463,6 +474,30 @@ def token_of(text: str, profiles: OrthographyProfiles) -> Token:
     )
 
 
+def load_compressions(path: Path) -> dict[str, tuple[tuple[str, ...], tuple[Weight, ...]]]:
+    """Return the compressions the knowledge base records, keyed by the word's letters.
+
+    A compression is a reading the rules cannot produce, so it carries its own syllables and weights
+    rather than being derived, and it names the count that supports it.
+
+    Args:
+        path: The compressions file.
+
+    Returns:
+        Each word's syllables and weights.
+
+    Raises:
+        KeyError: If an entry names a weight that does not exist.
+    """
+    marks = {'S': Weight.LONG, 'w': Weight.SHORT, '?': Weight.UNKNOWN}
+    data = tomllib.loads(path.read_text(encoding='utf-8'))
+    out = {}
+    for entry in data.get('compression', ()):
+        weights = tuple(marks[mark] for mark in entry['weights'])
+        out[entry['letters']] = (tuple(entry['syllables']), weights)
+    return out
+
+
 class Reader:
     """Reads words into the options the line allows, caching the part that needs no context."""
 
@@ -474,6 +509,7 @@ class Reader:
         lexicon: Lexicon,
         counts: Counts | None = None,
         clitics: tuple[enclitics.Clitic, ...] = (),
+        compressions: Mapping[str, tuple[tuple[str, ...], tuple[Weight, ...]]] | None = None,
     ) -> None:
         """Store the knowledge a reading is built from.
 
@@ -485,6 +521,7 @@ class Reader:
             counts: The syllable counts the corpus uses forms with, where it says so plainly.
             clitics: The enclitics a token may be split into, which is how a compound the
                 dictionaries miss reaches the form its host owns.
+            compressions: The readings kept in the knowledge base for lines nothing else will scan.
         """
         self.profiles = profiles
         self.rules = rules
@@ -492,6 +529,7 @@ class Reader:
         self.lexicon = lexicon
         self.counts = counts if counts is not None else Counts.empty()
         self.clitics = clitics
+        self.compressions = dict(compressions or {})
         self._index = enclitics.SetIndex(lexicon.entries)
         self._cache: dict[str, tuple[Reading, ...]] = {}
 
@@ -653,6 +691,7 @@ class Reader:
         next_token: Token | None,
         after_silent: bool,
         prodelided: bool = False,
+        desperate: bool = False,
     ) -> tuple[Option, ...]:
         """Return every way a word may fill its place, given what follows it.
 
@@ -663,6 +702,7 @@ class Reader:
             after_silent: Whether *following* assumes the next word leaves no syllable.
             prodelided: Whether the word before it may lose this word's initial vowel, which is
                 the one way an ``est`` contributes no syllable of its own.
+            desperate: Whether the readings kept for a line nothing else will scan are offered.
 
         Returns:
             The options, cheapest first.
@@ -694,6 +734,18 @@ class Reader:
                 self._elided(found, reading, following, token, after_silent)
             if tail and reading.elidable:
                 self._prodelided(found, reading, tail, after_silent)
+        if desperate:
+            licence = self.compressions.get(token.letters)
+            if licence is not None:
+                syllables, weights = licence
+                found[(weights, 'compression')] = Option(
+                    weights=weights,
+                    syllables=syllables,
+                    cost=COMPRESSION_COST,
+                    cuts=(),
+                    rules=('compression',),
+                    after_silent=after_silent,
+                )
         return tuple(sorted(found.values(), key=lambda option: option.cost))
 
     def _keep(self, found: dict[tuple[tuple[Weight, ...], str], Option], option: Option) -> None:
@@ -1113,16 +1165,20 @@ def _runs(tokens: Sequence[Token], index: int, silent: bool) -> list[str]:
     return [run]
 
 
-def _option_sets(tokens: Sequence[Token], reader: Reader) -> tuple[tuple[Option, ...], ...]:
+def _option_sets(
+    tokens: Sequence[Token], reader: Reader, desperate: bool = False
+) -> tuple[tuple[Option, ...], ...]:
     """Return every option of every word, cheap answers first.
 
     A word's last syllable is weighted against what follows it, and what follows differs when the
     next word leaves no syllable behind. Both readings are generated whenever they differ, and
-    each option records which one it was built from.
+    each option records which one it was built from. *desperate* adds the readings the knowledge
+    base keeps for a line nothing else will scan.
 
     Args:
         tokens: The line's words.
         reader: The reader that turns a word into readings.
+        desperate: Whether the readings kept for an unscannable line are offered.
 
     Returns:
         One tuple of options per word.
@@ -1137,7 +1193,9 @@ def _option_sets(tokens: Sequence[Token], reader: Reader) -> tuple[tuple[Option,
             for run in _runs(tokens, index, after_silent):
                 if after_silent and run == _following(tokens, index, False) and not prodelidable:
                     continue
-                for option in reader.options(token, run, following, after_silent, prodelided):
+                for option in reader.options(
+                    token, run, following, after_silent, prodelided, desperate
+                ):
                     key = (
                         option.weights,
                         option.elision.kind if option.elision else '',
@@ -1335,12 +1393,32 @@ def _result(found: tuple[int, tuple[Option, ...]], status: str) -> Scan:
     )
 
 
+def _licences(tokens: Sequence[Token], path: Sequence[Option]) -> tuple[str, ...]:
+    """Return the licences a parse needed, naming the word and the reading that rescued it.
+
+    Args:
+        tokens: The line's words.
+        path: The option chosen for each word.
+
+    Returns:
+        One ``word:licence`` entry per licensed reading, empty when the parse needed none.
+    """
+    return tuple(
+        f'{token.text}:{name}'
+        for token, option in zip(tokens, path, strict=False)
+        for name in option.rules
+        if name == 'compression'
+    )
+
+
 def scan_line(tokens: Sequence[Token], reader: Reader) -> Scan:
     """Scan one line, assuming it is a hexameter.
 
-    The line is tried as a whole verse first, then as one syllable more than a verse, then as a
-    fragment of one. A line that is none of the three is reported as unscannable rather than
-    forced into the nearest shape.
+    The line is tried as a whole verse first, then as one syllable more than a verse, then with the
+    readings the knowledge base keeps for a line nothing else will scan, then as a fragment of one.
+    A line that is none of those is reported as unscannable rather than forced into the nearest
+    shape. A line rescued by a kept reading records which word needed it, so that the tricks stay
+    countable.
 
     Args:
         tokens: The line's words, in order.
@@ -1362,6 +1440,9 @@ def scan_line(tokens: Sequence[Token], reader: Reader) -> Scan:
         found = _solve(pruned, completion_cost)
         if found is not None:
             return _result(found, HYPERMETRIC)
+    desperate = _solve(_option_sets(tokens, reader, desperate=True), completion_cost)
+    if desperate is not None:
+        return replace(_result(desperate, OK), licences=_licences(tokens, desperate[1]))
     found = _solve(options, lambda state: 0)
     if found is None or sum(len(option.weights) for option in found[1]) < 2:
         return Scan(

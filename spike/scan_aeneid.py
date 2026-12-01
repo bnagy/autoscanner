@@ -256,6 +256,10 @@ def measure(
             tokens = [hexameter.token_of(word.text, reader.profiles) for word in line.words]
             scan = hexameter.scan_line(tokens, reader)
             counts[f'status:{scan.status}'] += 1
+            if scan.licences:
+                counts['licence:lines'] += 1
+                for licence in scan.licences:
+                    counts[f'licence:{licence.split(":")[-1]}'] += 1
             if scan.note:
                 counts[f'note:{scan.note}'] += 1
             ours = marks_of([weight for option in scan.options for weight in option.weights])
@@ -382,6 +386,7 @@ def _record(
         'line': line.number,
         'status': scan.status,
         'note': scan.note,
+        'licences': list(scan.licences),
         'path': scan.path,
         'spondaic': scan.spondaic,
         'cost': scan.cost,
@@ -514,6 +519,7 @@ def main(argv: list[str] | None = None) -> int:
         Lexicon.load(args.lexicon / 'lexicon.jsonl'),
         Counts(entries=entries) if entries else None,
         load_clitics(KB_ROOT / 'clitics' / 'latin.toml'),
+        hexameter.load_compressions(KB_ROOT / 'syllabify' / 'compressions.toml'),
     )
     pedecerto = (
         load_pedecerto(args.pedecerto, profiles) if args.pedecerto.exists() else {}
@@ -545,6 +551,8 @@ def report(counts: Counter[str], stream: TextIO) -> None:
         print(f'  {status:<12} {found:6d}  {found / lines:8.4%}', file=stream)
     for note in sorted(key for key in counts if key.startswith('note:')):
         print(f'  {note:<24} {counts[note]:6d}', file=stream)
+    for licence in sorted(key for key in counts if key.startswith('licence:')):
+        print(f'  {licence:<24} {counts[licence]:6d}', file=stream)
     for label, key in (
         ('line ~ gold', 'sequence_agree'),
         ('line = gold', 'sequence_strict'),

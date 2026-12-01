@@ -114,6 +114,12 @@ scheduled and nothing implements it.
   mark. `--limit` and `--kind {both,gold,ped,neither}` choose how many lines and which kind of
   disagreement. Everything under `artefacts/` is gitignored, because a report quotes pedecerto line
   by line and its licence forbids publishing anything derived from it.
+- Readings the rules cannot produce are kept as knowledge in
+  `knowledge/syllabify/compressions.toml`, each with the count that supports it: `dehinc` scanned as
+  one syllable is the first. A compression is offered only on a second pass, after every ordinary
+  reading of the line has failed to fill the meter, and each line it rescues names the word and the
+  licence in the scan record and in the gap report, so that the tricks stay countable and rare.
+
 - The counts artefact is built with
   `autoscanner mine-scan-counts --artefact /tmp/autoscan-gold2 --out artefacts/counts-aeneid --split training --exclude Vergil/Aeneid --minimum-tokens 1 --share 0.9 --limit 100000`,
   which takes sixteen seconds and keeps 34,527 forms covering 259,735 of the corpus's 268,761 hard
