@@ -15,7 +15,7 @@ from typing import Any
 
 from autoscanner.model import Line, LineFlag, Syllable, Weight
 from autoscanner.orthography import OrthographyProfiles, normalise
-from autoscanner.quantity import Length, Lexicon, PositionRules, Reading, rank_of
+from autoscanner.quantity import Length, Lexicon, Morphology, PositionRules, Reading, rank_of
 from autoscanner.syllabify import SyllableRules, divisions, syllables
 from autoscanner.text import VOWELS
 
@@ -457,6 +457,9 @@ class QuantityReport:
     wrong: int
     silent: int
     divided: int
+    derived_correct: int = 0
+    derived_wrong: int = 0
+    derived_divided: int = 0
 
     @property
     def hit_rate(self) -> float:
@@ -496,6 +499,16 @@ class QuantityReport:
         spoken = self.correct + self.wrong + self.divided
         return self.divided / spoken if spoken else 0.0
 
+    @property
+    def derived_accuracy(self) -> float:
+        """Return the share of vowels the derived readings get right.
+
+        Returns:
+            The share, between 0 and 1; zero when nothing was derived.
+        """
+        spoken = self.derived_correct + self.derived_wrong + self.derived_divided
+        return self.derived_correct / spoken if spoken else 0.0
+
     def as_dict(self) -> dict[str, Any]:
         """Return the report as a JSON-ready mapping.
 
@@ -514,8 +527,12 @@ class QuantityReport:
             'wrong': self.wrong,
             'silent': self.silent,
             'divided': self.divided,
+            'derived_correct': self.derived_correct,
+            'derived_wrong': self.derived_wrong,
+            'derived_divided': self.derived_divided,
             'accuracy': self.accuracy,
             'ambiguity_rate': self.ambiguity_rate,
+            'derived_accuracy': self.derived_accuracy,
         }
 
 def _counts(tally: Counter[str]) -> CoverageCounts:
@@ -659,6 +676,7 @@ def measure_quantity(
     lexicon: Lexicon,
     rules: PositionRules,
     ablate: bool = False,
+    morphology: Morphology | None = None,
 ) -> QuantityReport:
     """Measure the lexicon against the lengths gold determines.
 
@@ -673,12 +691,14 @@ def measure_quantity(
         lexicon: The lexicon to test.
         rules: The position rules that decide openness.
         ablate: Whether to strip macra from the text before reading it.
+        morphology: The derived readings to fall back on, when one is in use.
 
     Returns:
         The report.
     """
     words = types = hit_words = hit_types = 0
     determinable = correct = wrong = silent = divided = 0
+    derived_correct = derived_wrong = derived_divided = 0
     seen: set[str] = set()
     for line in lines:
         if not in_headline_sample(line):
@@ -741,6 +761,16 @@ def measure_quantity(
             place = before + len(places) - 1
             determinable += 1
             spoken = spoken_lengths(readings, vowel_total, place)
+            if not spoken and morphology is not None:
+                spoken = spoken_lengths(morphology.readings(key), vowel_total, place)
+                if spoken:
+                    if len(spoken & {Length.LONG, Length.SHORT}) > 1:
+                        derived_divided += 1
+                    elif expected in spoken:
+                        derived_correct += 1
+                    else:
+                        derived_wrong += 1
+                    continue
             if not spoken:
                 silent += 1
             elif len(spoken & {Length.LONG, Length.SHORT}) > 1:
@@ -759,4 +789,7 @@ def measure_quantity(
         wrong=wrong,
         silent=silent,
         divided=divided,
+        derived_correct=derived_correct,
+        derived_wrong=derived_wrong,
+        derived_divided=derived_divided,
     )

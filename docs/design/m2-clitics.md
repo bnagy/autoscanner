@@ -1,6 +1,6 @@
 # M2 — the clitic splitter
 
-**Status:** approved 2026-12-01 by the project lead. The module is `clitics`, and it is
+**Status:** implemented 2026-12-01, from a note approved the same day by the project lead. The module is `clitics`, and it is
 milestone-independent: the note sits under M2 because M2 is its first consumer, not because the module
 belongs to the quantity work. Its second consumer is outside this repository, which is the reason for
 the decoupling §4 describes.
@@ -299,6 +299,11 @@ The module's gate is the two suites in §8, reported as counts rather than perce
 effect on M2's own figures: the silent share of held-out types and vowels with the splitter in place,
 and the accuracy of the readings the host supplies. No figure is quoted without the index's digest and
 the date.
+
+**Measured 2026-12-01** against the index whose digest is `de1de414556db4ab4867246b96ece4daf79020fccd60a4abce37c5fda99b91e3`:
+of 3,857 lemma keys ending in a clitic, **none** is split at rank 0, so the guard costs nothing where the
+index has already decided; and of the 4,130 held-out types that no dictionary reading covers, **2,429**
+are split at rank 0, which is 58.8% of the silence. The hand-checked sample of §8 has not been taken.
 
 ## 10. Decisions this note takes
 

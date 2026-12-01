@@ -12,11 +12,12 @@ from autoscanner.corpus.artefact import build_artefact
 from autoscanner.corpus.hypotactic import read_document
 from autoscanner.corpus.labels import LabelInventory
 from autoscanner.corpus.lexicon import build_lexicon
+from autoscanner.corpus.morphology import build_morphology
 from autoscanner.evaluate import CoverageReport, measure_coverage, measure_quantity
 from autoscanner.mine import mine_syllable_rules, write_rules
 from autoscanner.model import Line
 from autoscanner.orthography import KB_ROOT, OrthographyProfiles, detect, load_profile
-from autoscanner.quantity import Lexicon, load_position_rules
+from autoscanner.quantity import Lexicon, Morphology, load_position_rules
 from autoscanner.syllabify import MAX_DIVISIONS, load_rules
 
 #: The pre-registered transfer split, which names the works held out of training.
@@ -239,11 +240,55 @@ def main(argv: Sequence[str] | None = None) -> int:
         help='which half of the transfer split to measure',
     )
     quantities.add_argument(
+        '--morphology',
+        type=Path,
+        default=None,
+        help='morphology artefact to fall back on where the dictionaries are silent',
+    )
+    quantities.add_argument(
         '--macron-ablation', action='store_true', help='strip macra from the text first'
     )
     quantities.add_argument('--json', action='store_true', help='emit JSON instead of a table')
 
+    derived = commands.add_parser(
+        'build-morphology', help='derive readings for the forms the dictionaries leave silent'
+    )
+    derived.add_argument('--index', type=Path, required=True, help='the wikt SQLite index')
+    derived.add_argument(
+        '--lexicon', type=Path, required=True, help='lexicon artefact, or the directory holding it'
+    )
+    derived.add_argument(
+        '--endings',
+        type=Path,
+        default=KB_ROOT / 'quantity' / 'endings.toml',
+        help='the ending table',
+    )
+    derived.add_argument(
+        '--vocabulary', type=Path, default=None, help='file of keys to cover, one per line'
+    )
+    derived.add_argument('--out', type=Path, required=True, help='directory for the artefact')
+
     args = parser.parse_args(argv)
+
+    if args.command == 'build-morphology':
+        vocabulary = None
+        if args.vocabulary is not None:
+            vocabulary = [
+                line.strip()
+                for line in args.vocabulary.read_text(encoding='utf-8').splitlines()
+                if line.strip()
+            ]
+        lexical = args.lexicon / 'lexicon.jsonl' if args.lexicon.is_dir() else args.lexicon
+        derived_manifest = build_morphology(
+            args.index, lexical, args.endings, args.out, vocabulary
+        )
+        print(
+            f'keys={derived_manifest.entries} readings={derived_manifest.readings} '
+            f'strata={dict(sorted(derived_manifest.strata.items()))}'
+        )
+        name = args.out / "morphology.jsonl"
+        print(f'artefact: {name} sha256={derived_manifest.artefact_sha256}')
+        return 0
 
     if args.command == 'build-lexicon':
         vocabulary = None
@@ -270,6 +315,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             Lexicon.load(source),
             load_position_rules(args.position),
             ablate=args.macron_ablation,
+            morphology=None if args.morphology is None else Morphology.load(args.morphology),
         )
         if args.json:
             print(json.dumps(quantities_report.as_dict(), indent=2, sort_keys=True))

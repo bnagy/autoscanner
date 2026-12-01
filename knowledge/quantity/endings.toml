@@ -1,0 +1,2658 @@
+# The endings a regular form may carry, mined from the Wiktionary index.
+#
+# Each entry is kept because twenty attestations agree on its lengths; an ending
+# whose attestations disagree is dropped rather than averaged. Regenerate with
+# corpus.morphology.mine_endings, which is what wrote this file on 2026-12-01.
+
+[[ending]]
+text = "a"
+lengths = ["short"]
+pos = ["adj", "noun"]
+count = 27
+source = "mined from the Wiktionary index, 27 attestations, 2026-12-01"
+
+[[ending]]
+text = "e"
+lengths = ["short"]
+pos = ["adj", "name", "noun"]
+count = 34
+source = "mined from the Wiktionary index, 34 attestations, 2026-12-01"
+
+[[ending]]
+text = "ectum"
+lengths = ["short"]
+pos = ["verb"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "endō"
+lengths = ["long"]
+pos = ["verb"]
+count = 30
+source = "mined from the Wiktionary index, 30 attestations, 2026-12-01"
+
+[[ending]]
+text = "inibus"
+lengths = ["short"]
+pos = ["noun"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "tia"
+lengths = ["short"]
+pos = ["name", "verb"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "tibus"
+lengths = ["short"]
+pos = ["noun", "verb"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "untō"
+lengths = ["long"]
+pos = ["verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "uī"
+lengths = ["long"]
+pos = ["verb"]
+count = 34
+source = "mined from the Wiktionary index, 34 attestations, 2026-12-01"
+
+[[ending]]
+text = "āctae"
+lengths = ["short"]
+pos = ["adj", "verb"]
+count = 45
+source = "mined from the Wiktionary index, 45 attestations, 2026-12-01"
+
+[[ending]]
+text = "āctūra"
+lengths = ["short"]
+pos = ["verb"]
+count = 49
+source = "mined from the Wiktionary index, 49 attestations, 2026-12-01"
+
+[[ending]]
+text = "āctūrī"
+lengths = ["long"]
+pos = ["verb"]
+count = 35
+source = "mined from the Wiktionary index, 35 attestations, 2026-12-01"
+
+[[ending]]
+text = "āctūrō"
+lengths = ["long"]
+pos = ["verb"]
+count = 35
+source = "mined from the Wiktionary index, 35 attestations, 2026-12-01"
+
+[[ending]]
+text = "ālanda"
+lengths = ["short"]
+pos = ["verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ālandō"
+lengths = ["long"]
+pos = ["verb"]
+count = 23
+source = "mined from the Wiktionary index, 23 attestations, 2026-12-01"
+
+[[ending]]
+text = "ālāre"
+lengths = ["short"]
+pos = ["adj", "verb"]
+count = 23
+source = "mined from the Wiktionary index, 23 attestations, 2026-12-01"
+
+[[ending]]
+text = "ālāta"
+lengths = ["short"]
+pos = ["verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ālātum"
+lengths = ["short"]
+pos = ["verb"]
+count = 26
+source = "mined from the Wiktionary index, 26 attestations, 2026-12-01"
+
+[[ending]]
+text = "ālātō"
+lengths = ["long"]
+pos = ["verb"]
+count = 23
+source = "mined from the Wiktionary index, 23 attestations, 2026-12-01"
+
+[[ending]]
+text = "āmen"
+lengths = ["short"]
+pos = ["noun"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ānia"
+lengths = ["short"]
+pos = ["adj", "name", "noun"]
+count = 41
+source = "mined from the Wiktionary index, 41 attestations, 2026-12-01"
+
+[[ending]]
+text = "ānsūra"
+lengths = ["short"]
+pos = ["verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "āpsūra"
+lengths = ["short"]
+pos = ["verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ārant"
+lengths = ["short"]
+pos = ["verb"]
+count = 27
+source = "mined from the Wiktionary index, 27 attestations, 2026-12-01"
+
+[[ending]]
+text = "ārat"
+lengths = ["short"]
+pos = ["verb"]
+count = 27
+source = "mined from the Wiktionary index, 27 attestations, 2026-12-01"
+
+[[ending]]
+text = "ārim"
+lengths = ["short"]
+pos = ["verb"]
+count = 27
+source = "mined from the Wiktionary index, 27 attestations, 2026-12-01"
+
+[[ending]]
+text = "ārint"
+lengths = ["short"]
+pos = ["verb"]
+count = 32
+source = "mined from the Wiktionary index, 32 attestations, 2026-12-01"
+
+[[ending]]
+text = "ārit"
+lengths = ["short"]
+pos = ["verb"]
+count = 32
+source = "mined from the Wiktionary index, 32 attestations, 2026-12-01"
+
+[[ending]]
+text = "ārunt"
+lengths = ["short"]
+pos = ["verb"]
+count = 27
+source = "mined from the Wiktionary index, 27 attestations, 2026-12-01"
+
+[[ending]]
+text = "ārās"
+lengths = ["long"]
+pos = ["verb"]
+count = 27
+source = "mined from the Wiktionary index, 27 attestations, 2026-12-01"
+
+[[ending]]
+text = "ārō"
+lengths = ["long"]
+pos = ["name", "verb"]
+count = 29
+source = "mined from the Wiktionary index, 29 attestations, 2026-12-01"
+
+[[ending]]
+text = "āscere"
+lengths = ["short"]
+pos = ["verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "āsse"
+lengths = ["short"]
+pos = ["verb"]
+count = 26
+source = "mined from the Wiktionary index, 26 attestations, 2026-12-01"
+
+[[ending]]
+text = "āssem"
+lengths = ["short"]
+pos = ["verb"]
+count = 26
+source = "mined from the Wiktionary index, 26 attestations, 2026-12-01"
+
+[[ending]]
+text = "āssent"
+lengths = ["short"]
+pos = ["verb"]
+count = 25
+source = "mined from the Wiktionary index, 25 attestations, 2026-12-01"
+
+[[ending]]
+text = "āsset"
+lengths = ["short"]
+pos = ["verb"]
+count = 25
+source = "mined from the Wiktionary index, 25 attestations, 2026-12-01"
+
+[[ending]]
+text = "āssēs"
+lengths = ["long"]
+pos = ["verb"]
+count = 26
+source = "mined from the Wiktionary index, 26 attestations, 2026-12-01"
+
+[[ending]]
+text = "āstis"
+lengths = ["short"]
+pos = ["verb"]
+count = 27
+source = "mined from the Wiktionary index, 27 attestations, 2026-12-01"
+
+[[ending]]
+text = "āstī"
+lengths = ["long"]
+pos = ["verb"]
+count = 26
+source = "mined from the Wiktionary index, 26 attestations, 2026-12-01"
+
+[[ending]]
+text = "āta"
+lengths = ["short"]
+pos = ["adj", "name", "noun", "verb"]
+count = 232
+source = "mined from the Wiktionary index, 232 attestations, 2026-12-01"
+
+[[ending]]
+text = "ātam"
+lengths = ["short"]
+pos = ["adj", "name", "noun", "verb"]
+count = 65
+source = "mined from the Wiktionary index, 65 attestations, 2026-12-01"
+
+[[ending]]
+text = "ātius"
+lengths = ["short"]
+pos = ["adj", "adv", "name"]
+count = 38
+source = "mined from the Wiktionary index, 38 attestations, 2026-12-01"
+
+[[ending]]
+text = "ātrāta"
+lengths = ["short"]
+pos = ["verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ātrātō"
+lengths = ["long"]
+pos = ["verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ātum"
+lengths = ["short"]
+pos = ["adj", "name", "noun", "verb"]
+count = 268
+source = "mined from the Wiktionary index, 268 attestations, 2026-12-01"
+
+[[ending]]
+text = "ātus"
+lengths = ["short"]
+pos = ["adj", "name", "noun", "verb"]
+count = 118
+source = "mined from the Wiktionary index, 118 attestations, 2026-12-01"
+
+[[ending]]
+text = "ātā"
+lengths = ["long"]
+pos = ["adj", "name", "noun", "verb"]
+count = 65
+source = "mined from the Wiktionary index, 65 attestations, 2026-12-01"
+
+[[ending]]
+text = "ātās"
+lengths = ["long"]
+pos = ["adj", "noun", "verb"]
+count = 64
+source = "mined from the Wiktionary index, 64 attestations, 2026-12-01"
+
+[[ending]]
+text = "ātēs"
+lengths = ["long"]
+pos = ["adj", "name", "noun"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "ātī"
+lengths = ["long"]
+pos = ["adj", "name", "noun", "verb"]
+count = 172
+source = "mined from the Wiktionary index, 172 attestations, 2026-12-01"
+
+[[ending]]
+text = "ātīna"
+lengths = ["short"]
+pos = ["adj"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ātīs"
+lengths = ["long"]
+pos = ["adj", "name", "noun", "verb"]
+count = 90
+source = "mined from the Wiktionary index, 90 attestations, 2026-12-01"
+
+[[ending]]
+text = "ātōs"
+lengths = ["long"]
+pos = ["adj", "verb"]
+count = 61
+source = "mined from the Wiktionary index, 61 attestations, 2026-12-01"
+
+[[ending]]
+text = "ātū"
+lengths = ["long"]
+pos = ["noun", "verb"]
+count = 59
+source = "mined from the Wiktionary index, 59 attestations, 2026-12-01"
+
+[[ending]]
+text = "ātūs"
+lengths = ["long"]
+pos = ["noun"]
+count = 30
+source = "mined from the Wiktionary index, 30 attestations, 2026-12-01"
+
+[[ending]]
+text = "āva"
+lengths = ["short"]
+pos = ["adj", "num"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēcit"
+lengths = ["short"]
+pos = ["verb"]
+count = 23
+source = "mined from the Wiktionary index, 23 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēctae"
+lengths = ["short"]
+pos = ["adj", "verb"]
+count = 47
+source = "mined from the Wiktionary index, 47 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēctūra"
+lengths = ["short"]
+pos = ["verb"]
+count = 49
+source = "mined from the Wiktionary index, 49 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēctūrī"
+lengths = ["long"]
+pos = ["verb"]
+count = 35
+source = "mined from the Wiktionary index, 35 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēctūrō"
+lengths = ["long"]
+pos = ["verb"]
+count = 35
+source = "mined from the Wiktionary index, 35 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēcī"
+lengths = ["long"]
+pos = ["noun", "verb"]
+count = 38
+source = "mined from the Wiktionary index, 38 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēdenda"
+lengths = ["short"]
+pos = ["verb"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēdendī"
+lengths = ["long"]
+pos = ["verb"]
+count = 27
+source = "mined from the Wiktionary index, 27 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēdendō"
+lengths = ["long"]
+pos = ["verb"]
+count = 33
+source = "mined from the Wiktionary index, 33 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēderam"
+lengths = ["short"]
+pos = ["verb"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēderat"
+lengths = ["short"]
+pos = ["verb"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēdere"
+lengths = ["short"]
+pos = ["verb"]
+count = 23
+source = "mined from the Wiktionary index, 23 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēderim"
+lengths = ["short"]
+pos = ["verb"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēderis"
+lengths = ["short"]
+pos = ["verb"]
+count = 27
+source = "mined from the Wiktionary index, 27 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēderit"
+lengths = ["short"]
+pos = ["verb"]
+count = 34
+source = "mined from the Wiktionary index, 34 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēderās"
+lengths = ["long"]
+pos = ["verb"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēderīs"
+lengths = ["long"]
+pos = ["verb"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēderō"
+lengths = ["long"]
+pos = ["verb"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēdimus"
+lengths = ["short"]
+pos = ["verb"]
+count = 30
+source = "mined from the Wiktionary index, 30 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēdinis"
+lengths = ["short"]
+pos = ["noun"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēdinēs"
+lengths = ["long"]
+pos = ["noun"]
+count = 27
+source = "mined from the Wiktionary index, 27 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēdisse"
+lengths = ["short"]
+pos = ["verb"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēdistī"
+lengths = ["long"]
+pos = ["verb"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēdēre"
+lengths = ["short"]
+pos = ["verb"]
+count = 26
+source = "mined from the Wiktionary index, 26 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēganda"
+lengths = ["short"]
+pos = ["verb"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēgandī"
+lengths = ["long"]
+pos = ["verb"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēgandō"
+lengths = ["long"]
+pos = ["verb"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēgerit"
+lengths = ["short"]
+pos = ["verb"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēgāre"
+lengths = ["short"]
+pos = ["verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēgāta"
+lengths = ["short"]
+pos = ["verb"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēgātum"
+lengths = ["short"]
+pos = ["verb"]
+count = 32
+source = "mined from the Wiktionary index, 32 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēgātī"
+lengths = ["long"]
+pos = ["verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēgātō"
+lengths = ["long"]
+pos = ["verb"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēgēre"
+lengths = ["short"]
+pos = ["verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēlae"
+lengths = ["short"]
+pos = ["adj", "name", "noun"]
+count = 52
+source = "mined from the Wiktionary index, 52 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēna"
+lengths = ["short"]
+pos = ["adj", "noun", "num"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēnaea"
+lengths = ["short", "short"]
+pos = ["adj", "noun"]
+count = 23
+source = "mined from the Wiktionary index, 23 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēnaeum"
+lengths = ["short", "short"]
+pos = ["adj", "name", "noun"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēnsae"
+lengths = ["short"]
+pos = ["adj", "noun", "verb"]
+count = 129
+source = "mined from the Wiktionary index, 129 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēnsiō"
+lengths = ["long"]
+pos = ["noun"]
+count = 31
+source = "mined from the Wiktionary index, 31 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēnsēre"
+lengths = ["short"]
+pos = ["verb"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēnsūra"
+lengths = ["short"]
+pos = ["verb"]
+count = 112
+source = "mined from the Wiktionary index, 112 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēnsūre"
+lengths = ["short"]
+pos = ["verb"]
+count = 32
+source = "mined from the Wiktionary index, 32 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēnsūrā"
+lengths = ["long"]
+pos = ["verb"]
+count = 32
+source = "mined from the Wiktionary index, 32 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēnsūrī"
+lengths = ["long"]
+pos = ["verb"]
+count = 80
+source = "mined from the Wiktionary index, 80 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēnsūrō"
+lengths = ["long"]
+pos = ["verb"]
+count = 80
+source = "mined from the Wiktionary index, 80 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēnum"
+lengths = ["short"]
+pos = ["adj", "name", "noun", "num"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēnī"
+lengths = ["long"]
+pos = ["adj", "name", "noun", "num", "verb"]
+count = 38
+source = "mined from the Wiktionary index, 38 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēnō"
+lengths = ["long"]
+pos = ["adj", "name", "noun", "num", "verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēpenda"
+lengths = ["short"]
+pos = ["verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēpendī"
+lengths = ["long"]
+pos = ["verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēpendō"
+lengths = ["long"]
+pos = ["verb"]
+count = 25
+source = "mined from the Wiktionary index, 25 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēpere"
+lengths = ["short"]
+pos = ["verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēpimus"
+lengths = ["short"]
+pos = ["verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēptūra"
+lengths = ["short"]
+pos = ["verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēria"
+lengths = ["short"]
+pos = ["adj", "name", "noun"]
+count = 53
+source = "mined from the Wiktionary index, 53 attestations, 2026-12-01"
+
+[[ending]]
+text = "ērica"
+lengths = ["short"]
+pos = ["adj"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ērium"
+lengths = ["short"]
+pos = ["adj", "name", "noun"]
+count = 36
+source = "mined from the Wiktionary index, 36 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēriī"
+lengths = ["long"]
+pos = ["adj", "name", "noun"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēriīs"
+lengths = ["long"]
+pos = ["adj", "noun"]
+count = 27
+source = "mined from the Wiktionary index, 27 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēriō"
+lengths = ["long"]
+pos = ["adj", "name", "noun", "verb"]
+count = 27
+source = "mined from the Wiktionary index, 27 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēsae"
+lengths = ["short"]
+pos = ["noun", "verb"]
+count = 25
+source = "mined from the Wiktionary index, 25 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēscam"
+lengths = ["short"]
+pos = ["verb"]
+count = 26
+source = "mined from the Wiktionary index, 26 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēscēns"
+lengths = ["long"]
+pos = ["verb"]
+count = 41
+source = "mined from the Wiktionary index, 41 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēsūra"
+lengths = ["short"]
+pos = ["verb"]
+count = 35
+source = "mined from the Wiktionary index, 35 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēsūrae"
+lengths = ["short", "short"]
+pos = ["verb"]
+count = 25
+source = "mined from the Wiktionary index, 25 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēsūrum"
+lengths = ["short"]
+pos = ["verb"]
+count = 30
+source = "mined from the Wiktionary index, 30 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēsūrī"
+lengths = ["long"]
+pos = ["verb"]
+count = 25
+source = "mined from the Wiktionary index, 25 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēsūrō"
+lengths = ["long"]
+pos = ["verb"]
+count = 25
+source = "mined from the Wiktionary index, 25 attestations, 2026-12-01"
+
+[[ending]]
+text = "ētia"
+lengths = ["short"]
+pos = ["adj", "name", "noun"]
+count = 25
+source = "mined from the Wiktionary index, 25 attestations, 2026-12-01"
+
+[[ending]]
+text = "ētibus"
+lengths = ["short"]
+pos = ["adj", "name", "noun"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ētica"
+lengths = ["short"]
+pos = ["adj"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ētiēns"
+lengths = ["long"]
+pos = ["verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ētiī"
+lengths = ["long"]
+pos = ["adj", "name", "noun", "verb"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "ētūra"
+lengths = ["short"]
+pos = ["verb"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "ētūrum"
+lengths = ["short"]
+pos = ["verb"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "ētūrī"
+lengths = ["long"]
+pos = ["verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ētūrō"
+lengths = ["long"]
+pos = ["verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ēvit"
+lengths = ["short"]
+pos = ["verb"]
+count = 29
+source = "mined from the Wiktionary index, 29 attestations, 2026-12-01"
+
+[[ending]]
+text = "ī"
+lengths = ["long"]
+pos = ["adj", "name", "noun"]
+count = 32
+source = "mined from the Wiktionary index, 32 attestations, 2026-12-01"
+
+[[ending]]
+text = "īae"
+lengths = ["short"]
+pos = ["adj", "name", "noun"]
+count = 69
+source = "mined from the Wiktionary index, 69 attestations, 2026-12-01"
+
+[[ending]]
+text = "īcae"
+lengths = ["short"]
+pos = ["adj", "name", "noun"]
+count = 54
+source = "mined from the Wiktionary index, 54 attestations, 2026-12-01"
+
+[[ending]]
+text = "īcenda"
+lengths = ["short"]
+pos = ["verb"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "īcendī"
+lengths = ["long"]
+pos = ["verb"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "īcendō"
+lengths = ["long"]
+pos = ["verb"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "īcere"
+lengths = ["short"]
+pos = ["verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "īcibus"
+lengths = ["short"]
+pos = ["adj", "name", "noun"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "īcāre"
+lengths = ["short"]
+pos = ["verb"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "īcāta"
+lengths = ["short"]
+pos = ["adj", "verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "īcātum"
+lengths = ["short"]
+pos = ["adj", "verb"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "īcātō"
+lengths = ["long"]
+pos = ["adj", "verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdeae"
+lengths = ["short"]
+pos = ["adj"]
+count = 27
+source = "mined from the Wiktionary index, 27 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdenda"
+lengths = ["short"]
+pos = ["verb"]
+count = 98
+source = "mined from the Wiktionary index, 98 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdende"
+lengths = ["short"]
+pos = ["verb"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdendā"
+lengths = ["long"]
+pos = ["verb"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdendī"
+lengths = ["long"]
+pos = ["verb"]
+count = 90
+source = "mined from the Wiktionary index, 90 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdendō"
+lengths = ["long"]
+pos = ["verb"]
+count = 110
+source = "mined from the Wiktionary index, 110 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdente"
+lengths = ["short"]
+pos = ["verb"]
+count = 29
+source = "mined from the Wiktionary index, 29 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdentī"
+lengths = ["long"]
+pos = ["verb"]
+count = 45
+source = "mined from the Wiktionary index, 45 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdere"
+lengths = ["short"]
+pos = ["verb"]
+count = 62
+source = "mined from the Wiktionary index, 62 attestations, 2026-12-01"
+
+[[ending]]
+text = "īderem"
+lengths = ["short"]
+pos = ["verb"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "īderer"
+lengths = ["short"]
+pos = ["verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "īderet"
+lengths = ["short"]
+pos = ["verb"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "īderēs"
+lengths = ["long"]
+pos = ["verb"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdia"
+lengths = ["short"]
+pos = ["adj", "noun"]
+count = 23
+source = "mined from the Wiktionary index, 23 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdimur"
+lengths = ["short"]
+pos = ["verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdite"
+lengths = ["short"]
+pos = ["verb"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "īditis"
+lengths = ["short"]
+pos = ["verb"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "īditor"
+lengths = ["short"]
+pos = ["verb"]
+count = 31
+source = "mined from the Wiktionary index, 31 attestations, 2026-12-01"
+
+[[ending]]
+text = "īditur"
+lengths = ["short"]
+pos = ["verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "īditō"
+lengths = ["long"]
+pos = ["verb"]
+count = 39
+source = "mined from the Wiktionary index, 39 attestations, 2026-12-01"
+
+[[ending]]
+text = "īduntō"
+lengths = ["long"]
+pos = ["verb"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdāmur"
+lengths = ["short"]
+pos = ["verb"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdāmus"
+lengths = ["short"]
+pos = ["verb"]
+count = 26
+source = "mined from the Wiktionary index, 26 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdāre"
+lengths = ["short"]
+pos = ["verb"]
+count = 25
+source = "mined from the Wiktionary index, 25 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdāris"
+lengths = ["short"]
+pos = ["verb"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdātis"
+lengths = ["short"]
+pos = ["verb"]
+count = 26
+source = "mined from the Wiktionary index, 26 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdātur"
+lengths = ["short"]
+pos = ["verb"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdēbam"
+lengths = ["short"]
+pos = ["verb"]
+count = 34
+source = "mined from the Wiktionary index, 34 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdēbar"
+lengths = ["short"]
+pos = ["verb"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdēbat"
+lengths = ["short"]
+pos = ["verb"]
+count = 34
+source = "mined from the Wiktionary index, 34 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdēbās"
+lengths = ["long"]
+pos = ["verb"]
+count = 34
+source = "mined from the Wiktionary index, 34 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdēmur"
+lengths = ["short"]
+pos = ["verb"]
+count = 30
+source = "mined from the Wiktionary index, 30 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdēmus"
+lengths = ["short"]
+pos = ["verb"]
+count = 36
+source = "mined from the Wiktionary index, 36 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdēris"
+lengths = ["short"]
+pos = ["verb"]
+count = 29
+source = "mined from the Wiktionary index, 29 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdētis"
+lengths = ["short"]
+pos = ["verb"]
+count = 36
+source = "mined from the Wiktionary index, 36 attestations, 2026-12-01"
+
+[[ending]]
+text = "īdētur"
+lengths = ["short"]
+pos = ["verb"]
+count = 30
+source = "mined from the Wiktionary index, 30 attestations, 2026-12-01"
+
+[[ending]]
+text = "īle"
+lengths = ["short"]
+pos = ["adj", "noun"]
+count = 25
+source = "mined from the Wiktionary index, 25 attestations, 2026-12-01"
+
+[[ending]]
+text = "īlis"
+lengths = ["short"]
+pos = ["adj", "noun"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "īlēs"
+lengths = ["long"]
+pos = ["adj", "noun"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "īlī"
+lengths = ["long"]
+pos = ["adj", "name", "noun"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "īna"
+lengths = ["short"]
+pos = ["adj", "name", "noun"]
+count = 42
+source = "mined from the Wiktionary index, 42 attestations, 2026-12-01"
+
+[[ending]]
+text = "īnanda"
+lengths = ["short"]
+pos = ["verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "īnia"
+lengths = ["short"]
+pos = ["adj", "noun"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "īnum"
+lengths = ["short"]
+pos = ["adj", "name", "noun"]
+count = 34
+source = "mined from the Wiktionary index, 34 attestations, 2026-12-01"
+
+[[ending]]
+text = "īnāta"
+lengths = ["short"]
+pos = ["adj", "noun", "verb"]
+count = 72
+source = "mined from the Wiktionary index, 72 attestations, 2026-12-01"
+
+[[ending]]
+text = "īnātam"
+lengths = ["short"]
+pos = ["adj", "noun", "verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "īnāte"
+lengths = ["short"]
+pos = ["adj", "name", "verb"]
+count = 29
+source = "mined from the Wiktionary index, 29 attestations, 2026-12-01"
+
+[[ending]]
+text = "īnātum"
+lengths = ["short"]
+pos = ["adj", "verb"]
+count = 75
+source = "mined from the Wiktionary index, 75 attestations, 2026-12-01"
+
+[[ending]]
+text = "īnātus"
+lengths = ["short"]
+pos = ["adj", "verb"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "īnātā"
+lengths = ["long"]
+pos = ["adj", "noun", "verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "īnātās"
+lengths = ["long"]
+pos = ["adj", "noun", "verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "īnātī"
+lengths = ["long"]
+pos = ["adj", "name", "verb"]
+count = 58
+source = "mined from the Wiktionary index, 58 attestations, 2026-12-01"
+
+[[ending]]
+text = "īnātīs"
+lengths = ["long"]
+pos = ["adj", "noun", "verb"]
+count = 33
+source = "mined from the Wiktionary index, 33 attestations, 2026-12-01"
+
+[[ending]]
+text = "īnātō"
+lengths = ["long"]
+pos = ["adj", "verb"]
+count = 59
+source = "mined from the Wiktionary index, 59 attestations, 2026-12-01"
+
+[[ending]]
+text = "īnī"
+lengths = ["long"]
+pos = ["adj", "name", "noun"]
+count = 40
+source = "mined from the Wiktionary index, 40 attestations, 2026-12-01"
+
+[[ending]]
+text = "īnīs"
+lengths = ["long"]
+pos = ["adj", "name", "noun"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "īnō"
+lengths = ["long"]
+pos = ["adj", "name", "noun"]
+count = 26
+source = "mined from the Wiktionary index, 26 attestations, 2026-12-01"
+
+[[ending]]
+text = "īranda"
+lengths = ["short"]
+pos = ["adj", "verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "īrandī"
+lengths = ["long"]
+pos = ["adj", "verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "īrandō"
+lengths = ["long"]
+pos = ["adj", "verb"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "īrāta"
+lengths = ["short"]
+pos = ["adj", "verb"]
+count = 27
+source = "mined from the Wiktionary index, 27 attestations, 2026-12-01"
+
+[[ending]]
+text = "īrātum"
+lengths = ["short"]
+pos = ["adj", "verb"]
+count = 32
+source = "mined from the Wiktionary index, 32 attestations, 2026-12-01"
+
+[[ending]]
+text = "īrātō"
+lengths = ["long"]
+pos = ["adj", "verb"]
+count = 26
+source = "mined from the Wiktionary index, 26 attestations, 2026-12-01"
+
+[[ending]]
+text = "īs"
+lengths = ["long"]
+pos = ["adj", "noun"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "īsa"
+lengths = ["short"]
+pos = ["adj", "verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "īscere"
+lengths = ["short"]
+pos = ["verb"]
+count = 40
+source = "mined from the Wiktionary index, 40 attestations, 2026-12-01"
+
+[[ending]]
+text = "īsum"
+lengths = ["short"]
+pos = ["adj", "verb"]
+count = 25
+source = "mined from the Wiktionary index, 25 attestations, 2026-12-01"
+
+[[ending]]
+text = "īsī"
+lengths = ["long"]
+pos = ["adj", "verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "īsītae"
+lengths = ["short"]
+pos = ["verb"]
+count = 25
+source = "mined from the Wiktionary index, 25 attestations, 2026-12-01"
+
+[[ending]]
+text = "īta"
+lengths = ["short"]
+pos = ["adj", "verb"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "ītenda"
+lengths = ["short"]
+pos = ["verb"]
+count = 35
+source = "mined from the Wiktionary index, 35 attestations, 2026-12-01"
+
+[[ending]]
+text = "ītendī"
+lengths = ["long"]
+pos = ["verb"]
+count = 31
+source = "mined from the Wiktionary index, 31 attestations, 2026-12-01"
+
+[[ending]]
+text = "ītendō"
+lengths = ["long"]
+pos = ["verb"]
+count = 37
+source = "mined from the Wiktionary index, 37 attestations, 2026-12-01"
+
+[[ending]]
+text = "ītia"
+lengths = ["short"]
+pos = ["adj", "name", "noun"]
+count = 27
+source = "mined from the Wiktionary index, 27 attestations, 2026-12-01"
+
+[[ending]]
+text = "ītum"
+lengths = ["short"]
+pos = ["adj", "noun", "verb"]
+count = 33
+source = "mined from the Wiktionary index, 33 attestations, 2026-12-01"
+
+[[ending]]
+text = "ītī"
+lengths = ["long"]
+pos = ["adj", "verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ītō"
+lengths = ["long"]
+pos = ["adj", "verb"]
+count = 34
+source = "mined from the Wiktionary index, 34 attestations, 2026-12-01"
+
+[[ending]]
+text = "īxae"
+lengths = ["short"]
+pos = ["noun", "verb"]
+count = 34
+source = "mined from the Wiktionary index, 34 attestations, 2026-12-01"
+
+[[ending]]
+text = "īxūra"
+lengths = ["short"]
+pos = ["verb"]
+count = 35
+source = "mined from the Wiktionary index, 35 attestations, 2026-12-01"
+
+[[ending]]
+text = "īxūrum"
+lengths = ["short"]
+pos = ["verb"]
+count = 30
+source = "mined from the Wiktionary index, 30 attestations, 2026-12-01"
+
+[[ending]]
+text = "īxūrī"
+lengths = ["long"]
+pos = ["verb"]
+count = 25
+source = "mined from the Wiktionary index, 25 attestations, 2026-12-01"
+
+[[ending]]
+text = "īxūrō"
+lengths = ["long"]
+pos = ["verb"]
+count = 25
+source = "mined from the Wiktionary index, 25 attestations, 2026-12-01"
+
+[[ending]]
+text = "ō"
+lengths = ["long"]
+pos = ["adj", "noun", "verb"]
+count = 36
+source = "mined from the Wiktionary index, 36 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōdanda"
+lengths = ["short"]
+pos = ["verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōdandō"
+lengths = ["long"]
+pos = ["verb"]
+count = 23
+source = "mined from the Wiktionary index, 23 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōdāre"
+lengths = ["short"]
+pos = ["verb"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōdāta"
+lengths = ["short"]
+pos = ["verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōdātum"
+lengths = ["short"]
+pos = ["verb"]
+count = 26
+source = "mined from the Wiktionary index, 26 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōdātō"
+lengths = ["long"]
+pos = ["verb"]
+count = 23
+source = "mined from the Wiktionary index, 23 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnanda"
+lengths = ["short"]
+pos = ["verb"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnandī"
+lengths = ["long"]
+pos = ["verb"]
+count = 26
+source = "mined from the Wiktionary index, 26 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnandō"
+lengths = ["long"]
+pos = ["verb"]
+count = 32
+source = "mined from the Wiktionary index, 32 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōne"
+lengths = ["short"]
+pos = ["adj", "name", "noun"]
+count = 36
+source = "mined from the Wiktionary index, 36 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnem"
+lengths = ["short"]
+pos = ["name", "noun"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnenda"
+lengths = ["short"]
+pos = ["verb"]
+count = 49
+source = "mined from the Wiktionary index, 49 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnendī"
+lengths = ["long"]
+pos = ["verb"]
+count = 42
+source = "mined from the Wiktionary index, 42 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnendō"
+lengths = ["long"]
+pos = ["verb"]
+count = 49
+source = "mined from the Wiktionary index, 49 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnentī"
+lengths = ["long"]
+pos = ["verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnere"
+lengths = ["short"]
+pos = ["verb"]
+count = 35
+source = "mined from the Wiktionary index, 35 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnis"
+lengths = ["short"]
+pos = ["name", "noun"]
+count = 49
+source = "mined from the Wiktionary index, 49 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnitor"
+lengths = ["short"]
+pos = ["verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnitō"
+lengths = ["long"]
+pos = ["verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnsūra"
+lengths = ["short"]
+pos = ["verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnum"
+lengths = ["short"]
+pos = ["adj", "name", "noun"]
+count = 27
+source = "mined from the Wiktionary index, 27 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnyma"
+lengths = ["short"]
+pos = ["adj", "noun"]
+count = 40
+source = "mined from the Wiktionary index, 40 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnymum"
+lengths = ["short"]
+pos = ["adj", "name", "noun"]
+count = 33
+source = "mined from the Wiktionary index, 33 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnymī"
+lengths = ["long"]
+pos = ["adj", "name", "noun"]
+count = 32
+source = "mined from the Wiktionary index, 32 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnymīs"
+lengths = ["long"]
+pos = ["adj", "noun"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnymō"
+lengths = ["long"]
+pos = ["adj", "name", "noun"]
+count = 30
+source = "mined from the Wiktionary index, 30 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnāle"
+lengths = ["short"]
+pos = ["adj", "noun"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnālis"
+lengths = ["short"]
+pos = ["adj", "noun"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnāmur"
+lengths = ["short"]
+pos = ["verb"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnāre"
+lengths = ["short"]
+pos = ["verb"]
+count = 36
+source = "mined from the Wiktionary index, 36 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnāris"
+lengths = ["short"]
+pos = ["verb"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnāta"
+lengths = ["short"]
+pos = ["verb"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnātum"
+lengths = ["short"]
+pos = ["noun", "verb"]
+count = 35
+source = "mined from the Wiktionary index, 35 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnātur"
+lengths = ["short"]
+pos = ["verb"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnātī"
+lengths = ["long"]
+pos = ["verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnātō"
+lengths = ["long"]
+pos = ["verb"]
+count = 26
+source = "mined from the Wiktionary index, 26 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnēa"
+lengths = ["short"]
+pos = ["adj", "name", "noun"]
+count = 25
+source = "mined from the Wiktionary index, 25 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnēmur"
+lengths = ["short"]
+pos = ["verb"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnēre"
+lengths = ["short"]
+pos = ["verb"]
+count = 23
+source = "mined from the Wiktionary index, 23 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnēs"
+lengths = ["long"]
+pos = ["name", "noun"]
+count = 49
+source = "mined from the Wiktionary index, 49 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnētur"
+lengths = ["short"]
+pos = ["verb"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōnī"
+lengths = ["long"]
+pos = ["adj", "name", "noun"]
+count = 54
+source = "mined from the Wiktionary index, 54 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōra"
+lengths = ["short"]
+pos = ["adj", "name", "noun"]
+count = 40
+source = "mined from the Wiktionary index, 40 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōre"
+lengths = ["short"]
+pos = ["adj", "noun"]
+count = 32
+source = "mined from the Wiktionary index, 32 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōrem"
+lengths = ["short"]
+pos = ["adj", "noun", "verb"]
+count = 38
+source = "mined from the Wiktionary index, 38 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōria"
+lengths = ["short"]
+pos = ["adj", "name", "noun", "verb"]
+count = 72
+source = "mined from the Wiktionary index, 72 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōriam"
+lengths = ["short"]
+pos = ["adj", "name", "noun"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōris"
+lengths = ["short"]
+pos = ["adj", "noun"]
+count = 39
+source = "mined from the Wiktionary index, 39 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōrium"
+lengths = ["short"]
+pos = ["adj", "name", "noun"]
+count = 55
+source = "mined from the Wiktionary index, 55 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōrius"
+lengths = ["short"]
+pos = ["adj", "adv", "name", "noun"]
+count = 30
+source = "mined from the Wiktionary index, 30 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōriās"
+lengths = ["long"]
+pos = ["adj", "noun", "verb"]
+count = 23
+source = "mined from the Wiktionary index, 23 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōriī"
+lengths = ["long"]
+pos = ["adj", "name", "noun"]
+count = 55
+source = "mined from the Wiktionary index, 55 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōriīs"
+lengths = ["long"]
+pos = ["adj", "noun"]
+count = 40
+source = "mined from the Wiktionary index, 40 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōriō"
+lengths = ["long"]
+pos = ["adj", "name", "noun", "verb"]
+count = 54
+source = "mined from the Wiktionary index, 54 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōrāns"
+lengths = ["long"]
+pos = ["verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōrēs"
+lengths = ["long"]
+pos = ["adj", "noun", "verb"]
+count = 73
+source = "mined from the Wiktionary index, 73 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōrī"
+lengths = ["long"]
+pos = ["adj", "noun"]
+count = 41
+source = "mined from the Wiktionary index, 41 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōrōrum"
+lengths = ["short"]
+pos = ["adj", "name", "noun"]
+count = 30
+source = "mined from the Wiktionary index, 30 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōrōsa"
+lengths = ["short"]
+pos = ["adj"]
+count = 34
+source = "mined from the Wiktionary index, 34 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōrōsae"
+lengths = ["short", "short"]
+pos = ["adj"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōrōsī"
+lengths = ["long"]
+pos = ["adj"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōrōsō"
+lengths = ["long"]
+pos = ["adj"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōsa"
+lengths = ["short"]
+pos = ["adj"]
+count = 74
+source = "mined from the Wiktionary index, 74 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōsum"
+lengths = ["short"]
+pos = ["adj"]
+count = 63
+source = "mined from the Wiktionary index, 63 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōsus"
+lengths = ["short"]
+pos = ["adj"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōsī"
+lengths = ["long"]
+pos = ["adj"]
+count = 52
+source = "mined from the Wiktionary index, 52 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōsīs"
+lengths = ["long"]
+pos = ["adj"]
+count = 30
+source = "mined from the Wiktionary index, 30 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōsō"
+lengths = ["long"]
+pos = ["adj"]
+count = 52
+source = "mined from the Wiktionary index, 52 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōticae"
+lengths = ["short"]
+pos = ["adj"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōtōrum"
+lengths = ["short"]
+pos = ["adj", "verb"]
+count = 33
+source = "mined from the Wiktionary index, 33 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōtūra"
+lengths = ["short"]
+pos = ["verb"]
+count = 41
+source = "mined from the Wiktionary index, 41 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōtūrum"
+lengths = ["short"]
+pos = ["verb"]
+count = 35
+source = "mined from the Wiktionary index, 35 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōtūrus"
+lengths = ["short"]
+pos = ["verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōtūrī"
+lengths = ["long"]
+pos = ["verb"]
+count = 29
+source = "mined from the Wiktionary index, 29 attestations, 2026-12-01"
+
+[[ending]]
+text = "ōtūrō"
+lengths = ["long"]
+pos = ["verb"]
+count = 29
+source = "mined from the Wiktionary index, 29 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūcenda"
+lengths = ["short"]
+pos = ["verb"]
+count = 35
+source = "mined from the Wiktionary index, 35 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūcendī"
+lengths = ["long"]
+pos = ["verb"]
+count = 40
+source = "mined from the Wiktionary index, 40 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūcendō"
+lengths = ["long"]
+pos = ["verb"]
+count = 50
+source = "mined from the Wiktionary index, 50 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūcentī"
+lengths = ["long"]
+pos = ["verb"]
+count = 30
+source = "mined from the Wiktionary index, 30 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūcere"
+lengths = ["short"]
+pos = ["verb"]
+count = 25
+source = "mined from the Wiktionary index, 25 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūctāta"
+lengths = ["short"]
+pos = ["verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūcēbam"
+lengths = ["short"]
+pos = ["verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūcēbat"
+lengths = ["short"]
+pos = ["verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūcēbās"
+lengths = ["long"]
+pos = ["verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūcēmus"
+lengths = ["short"]
+pos = ["verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūcēre"
+lengths = ["short"]
+pos = ["verb"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūcētis"
+lengths = ["short"]
+pos = ["verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūdenda"
+lengths = ["short"]
+pos = ["verb"]
+count = 35
+source = "mined from the Wiktionary index, 35 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūdendī"
+lengths = ["long"]
+pos = ["verb"]
+count = 32
+source = "mined from the Wiktionary index, 32 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūdendō"
+lengths = ["long"]
+pos = ["verb"]
+count = 38
+source = "mined from the Wiktionary index, 38 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūdere"
+lengths = ["short"]
+pos = ["verb"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūderis"
+lengths = ["short"]
+pos = ["verb"]
+count = 23
+source = "mined from the Wiktionary index, 23 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūderit"
+lengths = ["short"]
+pos = ["verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūdimus"
+lengths = ["short"]
+pos = ["verb"]
+count = 25
+source = "mined from the Wiktionary index, 25 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūdāre"
+lengths = ["short"]
+pos = ["verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūdēre"
+lengths = ["short"]
+pos = ["verb"]
+count = 25
+source = "mined from the Wiktionary index, 25 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūmenda"
+lengths = ["short"]
+pos = ["verb"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūmendī"
+lengths = ["long"]
+pos = ["verb"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūmendō"
+lengths = ["long"]
+pos = ["verb"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūmere"
+lengths = ["short"]
+pos = ["verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūmptae"
+lengths = ["short"]
+pos = ["verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūncta"
+lengths = ["short"]
+pos = ["adj", "verb"]
+count = 48
+source = "mined from the Wiktionary index, 48 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūnctum"
+lengths = ["short"]
+pos = ["adj", "verb"]
+count = 53
+source = "mined from the Wiktionary index, 53 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūnctus"
+lengths = ["short"]
+pos = ["adj", "verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūnctī"
+lengths = ["long"]
+pos = ["adj", "verb"]
+count = 34
+source = "mined from the Wiktionary index, 34 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūnctīs"
+lengths = ["long"]
+pos = ["adj", "verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūnctō"
+lengths = ["long"]
+pos = ["adj", "verb"]
+count = 34
+source = "mined from the Wiktionary index, 34 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūnīta"
+lengths = ["short"]
+pos = ["adj"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūnītum"
+lengths = ["short"]
+pos = ["adj", "verb"]
+count = 26
+source = "mined from the Wiktionary index, 26 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūnītī"
+lengths = ["long"]
+pos = ["adj"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūnītō"
+lengths = ["long"]
+pos = ["adj", "verb"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūra"
+lengths = ["short"]
+pos = ["adj", "verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūrenda"
+lengths = ["short"]
+pos = ["verb"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūrendī"
+lengths = ["long"]
+pos = ["verb"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūrendō"
+lengths = ["long"]
+pos = ["verb"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūrere"
+lengths = ["short"]
+pos = ["verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūrgāns"
+lengths = ["long"]
+pos = ["verb"]
+count = 20
+source = "mined from the Wiktionary index, 20 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūrum"
+lengths = ["short"]
+pos = ["adj", "noun", "verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūrāns"
+lengths = ["long"]
+pos = ["verb"]
+count = 25
+source = "mined from the Wiktionary index, 25 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūrī"
+lengths = ["long"]
+pos = ["adj", "name", "noun", "verb"]
+count = 27
+source = "mined from the Wiktionary index, 27 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūrō"
+lengths = ["long"]
+pos = ["adj", "noun", "verb"]
+count = 30
+source = "mined from the Wiktionary index, 30 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūsanda"
+lengths = ["short"]
+pos = ["verb"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūsandī"
+lengths = ["long"]
+pos = ["verb"]
+count = 24
+source = "mined from the Wiktionary index, 24 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūsandō"
+lengths = ["long"]
+pos = ["verb"]
+count = 28
+source = "mined from the Wiktionary index, 28 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūsiō"
+lengths = ["long"]
+pos = ["adj", "name", "noun"]
+count = 25
+source = "mined from the Wiktionary index, 25 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūsāre"
+lengths = ["short"]
+pos = ["verb"]
+count = 21
+source = "mined from the Wiktionary index, 21 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūsārum"
+lengths = ["short"]
+pos = ["adj", "name", "verb"]
+count = 29
+source = "mined from the Wiktionary index, 29 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūsāta"
+lengths = ["short"]
+pos = ["adj", "verb"]
+count = 35
+source = "mined from the Wiktionary index, 35 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūsātum"
+lengths = ["short"]
+pos = ["adj", "verb"]
+count = 38
+source = "mined from the Wiktionary index, 38 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūsātī"
+lengths = ["long"]
+pos = ["adj", "verb"]
+count = 25
+source = "mined from the Wiktionary index, 25 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūsātō"
+lengths = ["long"]
+pos = ["adj", "verb"]
+count = 33
+source = "mined from the Wiktionary index, 33 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūsōrum"
+lengths = ["short"]
+pos = ["adj", "noun", "verb"]
+count = 42
+source = "mined from the Wiktionary index, 42 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūsūra"
+lengths = ["short"]
+pos = ["verb"]
+count = 77
+source = "mined from the Wiktionary index, 77 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūsūram"
+lengths = ["short"]
+pos = ["verb"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūsūre"
+lengths = ["short"]
+pos = ["verb"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūsūrum"
+lengths = ["short"]
+pos = ["verb"]
+count = 66
+source = "mined from the Wiktionary index, 66 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūsūrus"
+lengths = ["short"]
+pos = ["verb"]
+count = 37
+source = "mined from the Wiktionary index, 37 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūsūrā"
+lengths = ["long"]
+pos = ["verb"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūsūrās"
+lengths = ["long"]
+pos = ["verb"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūsūrī"
+lengths = ["long"]
+pos = ["verb"]
+count = 55
+source = "mined from the Wiktionary index, 55 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūsūrīs"
+lengths = ["long"]
+pos = ["verb"]
+count = 33
+source = "mined from the Wiktionary index, 33 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūsūrō"
+lengths = ["long"]
+pos = ["verb"]
+count = 55
+source = "mined from the Wiktionary index, 55 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūsūrōs"
+lengths = ["long"]
+pos = ["verb"]
+count = 22
+source = "mined from the Wiktionary index, 22 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūta"
+lengths = ["short"]
+pos = ["adj", "noun", "verb"]
+count = 34
+source = "mined from the Wiktionary index, 34 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūtum"
+lengths = ["short"]
+pos = ["adj", "noun", "verb"]
+count = 37
+source = "mined from the Wiktionary index, 37 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūtus"
+lengths = ["short"]
+pos = ["adj", "noun", "verb"]
+count = 27
+source = "mined from the Wiktionary index, 27 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūtī"
+lengths = ["long"]
+pos = ["adj", "name", "noun", "verb"]
+count = 25
+source = "mined from the Wiktionary index, 25 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūtō"
+lengths = ["long"]
+pos = ["adj", "noun", "verb"]
+count = 26
+source = "mined from the Wiktionary index, 26 attestations, 2026-12-01"
+
+[[ending]]
+text = "ūxerit"
+lengths = ["short"]
+pos = ["verb"]
+count = 27
+source = "mined from the Wiktionary index, 27 attestations, 2026-12-01"

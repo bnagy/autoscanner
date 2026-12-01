@@ -144,14 +144,13 @@ def load_clitics(path: Path) -> tuple[Clitic, ...]:
 
 
 class SqliteIndex:
-    """The Wiktionary index, read-only, as the splitter's view of the language."""
+    """The Wiktionary index, read-only, as the splitter's view of the language.
+
+    Args:
+        path: The SQLite file the index holds.
+    """
 
     def __init__(self, path: Path) -> None:
-        """Open the index for reading.
-
-        Args:
-            path: The SQLite file the index holds.
-        """
         self._connection = sqlite3.connect(f'file:{path}?mode=ro', uri=True)
 
     def close(self) -> None:
@@ -184,15 +183,14 @@ class SqliteIndex:
 
 
 class SetIndex:
-    """A fixed vocabulary, for a caller that has no index of its own."""
+    """A fixed vocabulary, for a caller that has no index of its own.
+
+    Args:
+        forms: The forms the caller knows.
+        lemmas: The lemmas the caller knows.
+    """
 
     def __init__(self, forms: Iterable[str], lemmas: Iterable[str] = ()) -> None:
-        """Record the words the splitter may treat as attested.
-
-        Args:
-            forms: The forms the caller knows.
-            lemmas: The lemmas the caller knows.
-        """
         self._forms = {normalise(word) for word in forms}
         self._lemmas = {normalise(word) for word in lemmas}
 

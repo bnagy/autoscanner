@@ -1,6 +1,6 @@
 # M2 — morphology
 
-**Status:** approved 2026-12-01 by the project lead. This note extends
+**Status:** implemented 2026-12-01, from a note approved the same day by the project lead. This note extends
 [`m2-quantity.md`](m2-quantity.md), whose §1 item 4 promises "a morphology fallback, which
 derives a regular form's nuclei from a lemma and its principal parts when the form itself is not
 indexed", and whose §6 rank 3 places it below both dictionaries and above Allen's rules. Everything
@@ -229,6 +229,14 @@ digests:
 
 No figure is quoted without the artefact digest and the date, and the thresholds are settled on the
 first full run rather than before it, for the reason §10 of the quantity note gives.
+
+**Measured 2026-12-01.** The ending table kept 379 endings: the rule that an ending whose attestations
+disagree is dropped is far stricter than §2 assumed, and it is what bounds the reach. The artefact holds
+615 keys and 2,866 readings, sha256 `7a6abb0a36392fbcefc17f9e78a338d14c87a4707ad6fdf39fc197539945c29a`.
+Of the 4,253 silent held-out types, **123** gain a reading, not the 3,354 that §2 measured as reachable,
+and the derived readings are right on 14 of the 16 vowels they speak for, which is 87.5%; over the whole
+corpus they are right on 135 of 182, which is 74.2%. Relaxing the ending rule, for instance by keeping
+the majority pattern and marking it provisional, is the obvious next step and is not taken here.
 
 ## 10. Decisions this note takes
 

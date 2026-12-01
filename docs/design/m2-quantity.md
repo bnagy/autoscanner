@@ -249,13 +249,12 @@ plosive plus liquid group is asymmetric — a light syllable there licenses **sh
 and dactylic verse, while a heavy one licenses **long** only in comedy and not in a compound (p. 64
 n. 1), which the meter label on the line lets the rule see.
 
-**What the measurement counts.** A reading's lengths are aligned to the spelling the artefact read,
-in which a printed `v` or `j` is a consonant and occupies no vowel slot. The measurement therefore
-counts a word's vowels from the word as printed and not from the canonical key, because normalising `v`
-to `u` adds a slot the reading never had, and a reading whose length tuple is shorter than the count
-is rejected outright and every vowel of that word scored silent. 8,530 of the 76,010 keys are words
-of that shape. Counting the key instead moves 11,571 of the held-out determinable vowels into the
-silent stratum, which is 9.1% of them, and takes held-out accuracy from 98.1211% down to 96.9293%.
+**What the measurement counts.** A reading states one length per normalised vowel letter, so the
+measurement counts slots on the normalised form and no longer on the printed word (ADR 0008). A slot
+that came from a printed `v` or `j` carries `unknown`, because the source said nothing about a vowel
+there, and the division's `roles` decide which slots are nuclei. Aligning to the printed letter instead
+rejects every reading of the 8,530 keys whose spelling contains a `v` or `j`, which scored 11,571
+held-out vowels silent.
 
 **Deriving weight.** One function, called once per syllable, takes the vowel's length and the
 letters around it:
@@ -337,8 +336,8 @@ the count:
   `nox` — carries a mark anywhere;
 - **the lexicon**: readings load with lemma, POS, tags and evidence; a form with two lemmas and two
   lengths yields two readings; a form whose six readings agree yields one weighting;
-- **the vowel count is the printed word's**: a word printed with `v` or `j` has no vowel slot there,
-  so its reading aligns and is scored, where counting the normalised key would make it silent;
+- **the vowel count is the normalised form's**: a word printed with `v` or `j` has a slot there which
+  carries no length of its own, and the division decides whether that slot is a nucleus;
 - **morphology**: a regular form absent from the index is derived from its lemma's principal parts,
   and an irregular one is not invented;
 - **Allen's classes**: each of `ns`/`nf`, `nct`/`nx`, `x`/`ps`, `sc`, `gn`, `r` plus consonant, final
@@ -380,37 +379,27 @@ The milestone gate from [`docs/plan.md`](../plan.md) §6, restated in the vocabu
 
 | | |
 |---|---|
-| lexicon hit rate | share of held-out tokens for which some reading exists: **95.1371%** of tokens and **85.4832%** of types with both dictionaries, against 94.8230% and 84.8312% with Wiktionary alone |
-| vowel-length accuracy | over vowels whose length gold determines under §6, and excluding diphthong nuclei, which are long by nature: **98.1211%** on the held-out works, with Wiktionary ranking and Lewis & Short filling gaps |
-| ambiguity | **16.0889%** of spoken vowels divided, against 16.2589% for Wiktionary alone and 13.0741% with the dictionary ranked first |
-| macron ablation | **no change to any figure**: the ablated run's JSON is byte-identical to the plain run's, because neither the lexicon nor the measurement reads the text's macra |
-| attribution | every weighting names its source; a sample of 29,246 words audited by hand, §10.1 |
+| lexicon hit rate | share of held-out tokens for which some reading exists: **95.1371%** of tokens and **85.4832%** of types, against 94.8230% and 84.8312% with the index alone |
+| vowel-length accuracy | over vowels whose length gold determines under §6, and excluding the nuclei that are unambiguously diphthongs: **97.8468%** on the held-out works |
+| ambiguity | **16.1155%** of spoken vowels divided |
+| macron ablation | **no change to any figure**: the ablated run's JSON is byte-identical to the plain run's |
+| attribution | every weighting names its lemma and part of speech, and no weighting names its source (ADR 0009); a sample of 29,246 words audited by hand, §10.1 |
+| morphology | **123 of the 4,253 silent held-out types** gain a reading, and the derived readings are right on **87.5%** of the 16 vowels they speak for |
 
-**What was measured.** Built 2026-12-01 from the Wiktionary index and the Perseus Lewis & Short, over
-a vocabulary of the corpus's own 99,318 keys normalised from every word of the artefact (vocabulary sha256
-`dc2461d636f224013ec1d3be22dce02fea166c5de2751832bb6a3059075dd7fd`): 76,010 keys, 189,887 readings,
-41,715,843 bytes, artefact sha256
-`27c16aa990112de0a59d252dafb901d6c0cbb0690155636d4553224facc32b0e`. The gold is the artefact whose
-`gold.jsonl` digests to `5b443da823ef4bb7`. On the held-out works, 126,621 vowels are determinable
-under §6 and not a diphthong: with Lewis & Short as the gap-filler, 94,576 are right, 1,811 wrong,
-11,753 silent and 18,481 divided. Over the whole corpus: 1,246,080 determinable, 930,852 right,
-16,364 wrong, 114,038 silent and 184,826 divided — 98.2724% accuracy and 16.3268% divided, on
-95.1739% of tokens and 76.5852% of types.
+**What was measured.** Built 2026-12-01 from the whole Wiktionary index and the Perseus Lewis & Short,
+over every key either source knows: 1,095,088 keys, 2,089,944 readings, 499,927,377 bytes, artefact
+sha256 `a5c0b109b19456521381bd37b5ad5b54101f23c97cbcf8eb50261ef943ab92f5` (ADR 0007). The gold is the
+artefact whose `gold.jsonl` digests to `5b443da823ef4bb7`. On the held-out works, 126,933 vowels are
+determinable under §6 and not an unambiguous diphthong: 94,610 are right, 2,082 wrong, 11,665 silent
+and 18,576 divided. Over the whole corpus with the morphology in force: 1,248,682 determinable,
+931,170 right, 18,569 wrong, 113,013 silent and 185,748 divided — 98.0448% accuracy and 16.3584%
+divided, on 95.1739% of tokens and 76.5852% of types. The morphology artefact holds 615 keys and 2,866
+readings, sha256 `7a6abb0a36392fbcefc17f9e78a338d14c87a4707ad6fdf39fc197539945c29a`.
 
-**What the two dictionaries do to each other.** Three runs answer it, all on the same held-out vowels:
-
-| lexicon | accuracy | divided | silent | tokens hit |
-|---|---|---|---|---|
-| Wiktionary alone (75,009 keys, 178,807 readings, sha256 `1251f5de…`) | 98.8107% | 16.2589% | 12,960 | 94.8230% |
-| Lewis & Short as a gap-filler — the ruling of ADR 0005 (sha256 `27c16aa9…`) | 98.1211% | 16.0889% | 11,753 | 95.1371% |
-| Lewis & Short first, the ranking ADR 0005 supersedes | 97.5623% | 13.0741% | 11,753 | 95.1371% |
-
-Lewis & Short settles 1,207 vowels that the index alone leaves silent, and costs 0.69 points of
-accuracy; of the 1,207 it adds as a gap-filler, 527 agree with gold, 679 disagree and one is divided. Ranked first it
-settles 3,463 vowels that the ruling leaves divided, 2,840 of them correctly, but it also decides 623
-vowels against the index where the index was right, so accuracy falls 0.56 points while division falls
-3.01. That is the trade ADR 0005 rules on, and the ruling stands: the index outranks the dictionary,
-and the dictionary fills gaps.
+**What the two dictionaries do to each other.** ADR 0005 records the comparison and the ruling it rests
+on: the index ranks, and the dictionary fills gaps. The figures it cites were measured on the
+corpus-restricted artefact that ADR 0007 retired, so they are the evidence for a decision rather than a
+gate figure, and the gate is the rows above.
 
 **No threshold is fixed in advance.** The gate is a set of figures measured on this first full run and
 now settled by the project lead on that evidence, because a threshold set before the first
@@ -434,15 +423,10 @@ The weight tags over the sample are `closed` 12,867, `short-vowel` 10,511, `long
 `unknown-vowel` 962, `position` 482, `muta-cum-liquida` 306 and `final-syllable` 29,245. The audit
 found one defect, now fixed and covered by the test in §9: the measurement counted a word's vowels
 from the canonical key rather than from the word as printed, which silenced every vowel of the 8,530
-keys whose spelling contains a printed `v` or `j`. Two imprecisions remain, recorded rather than
-fixed:
-
-1. **A reading's tag does not name its source.** `lemma:pos` says which entry was used but not whether
-   it came from the index or from Lewis & Short, and the trace view of M4 has to say which. The rank
-   is already computed where the tag is built, so the tag can carry it when the trace needs it.
-2. **A diphthong's nucleus is tagged `long-vowel`.** The length belongs to the diphthong rather than
-   to the vowel, and the tag names the vowel. The difference matters where a person reads a trace to
-   decide whether a mark is justified.
+keys whose spelling contains a printed `v` or `j`. Both imprecisions are settled. A reading's tag still names only
+its lemma and part of speech, by ruling: the lexicons are one oracle and no consumer learns which spoke
+(ADR 0009). A diphthong's nucleus is tagged `diphthong` rather than `long-vowel`, because the weight
+tag now reads the nucleus's kind ([`m2-syllable.md`](m2-syllable.md)).
 
 ## 11. Decisions taken in this note
 

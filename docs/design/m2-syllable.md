@@ -1,6 +1,6 @@
 # M2 — the syllable type
 
-**Status:** draft for review, 2026-12-01. Revises the `Length` placement of
+**Status:** implemented 2026-12-01, from a note approved the same day by the project lead. Revises the `Length` placement of
 [`m2-quantity.md`](m2-quantity.md) §4 and §6, and the division helpers described in §3 of
 [`m1-orthography-syllabification.md`](m1-orthography-syllabification.md), under the ruling recorded in
 [ADR 0006](../decisions/0006-quantity-belongs-to-the-nucleus.md).
@@ -105,9 +105,12 @@ its weight depends on the first consonant of the following word.
 
 ## 4. Algorithm
 
-**Build the nuclei.** For each syllable span, the onset is the letters before the first vowel, the coda
-is the letters after the last vowel, and the nucleus is what remains. A span whose remainder is empty
-is not a syllable. A nucleus of one vowel letter is a `VOWEL`; a nucleus of two adjacent vowel letters
+**Build the nuclei.** The division carries `roles`, one per letter, because the lattice resolves whether
+an open `u` or `i` is a glide or a nucleus and two readings that differ only there share the same cuts:
+the cheaper resolution survives the lattice's deduplication, so the cuts alone cannot say which was
+taken. For each syllable span the onset is the letters before the first letter whose role is `vowel`,
+the coda is the letters after the last, and the nucleus is what remains. A span with no vowel role is
+not a syllable. A nucleus of one vowel letter is a `VOWEL`; a nucleus of two adjacent vowel letters
 is a `DIPHTHONG`, because the division joined them and paid the profile's price for doing so. The
 profile is not consulted again here, and must not be: its costs price a grouping in the lattice, and
 they do not classify the result.
@@ -174,7 +177,11 @@ Unit tests, one per rule, each stating its own evidence:
   position and scores the same vowels as before, with the held-out figures unchanged;
 - **purity**: the same inputs give the same syllables, in the same order, twice.
 
-The regression that matters is that the syllable counts do not move. Every division the lattice offers
+**Measured 2026-12-01.** The gate moved, and by less than the earlier estimate: held-out
+determinable vowels fell from 126,621 to 126,218 and accuracy rose from 98.1211% to 98.2630%, with the
+corpus-restricted artefact. The v/j normalisation (ADR 0008) then moved them again, to 126,933 and
+97.8468%. The regression that matters is that the syllable counts did not move: every sampled word kept
+the same lattice under both spellings. Every division the lattice offers
 today must still be offered, with the same syllables, because a count that changes is a defect in the
 change rather than a new measurement. The gate figures themselves are expected to move in one place:
 the measurement excludes diphthong nuclei from its denominator, and today it recognises a diphthong

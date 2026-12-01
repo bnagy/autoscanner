@@ -288,11 +288,14 @@ def build_lexicon(
     lexical = _lewis_short_readings(lewis_short) if lewis_short is not None else {}
     connection = sqlite3.connect(f'file:{index}?mode=ro', uri=True)
     try:
-        keys = (
-            sorted({str(key) for key in vocabulary})
-            if vocabulary is not None
-            else [str(row[0]) for row in connection.execute('SELECT DISTINCT key FROM forms')]
-        )
+        if vocabulary is not None:
+            keys = sorted({str(key) for key in vocabulary})
+        else:
+            # Every key either source knows: the index's forms and the dictionary's headwords.
+            keys = sorted(
+                {str(row[0]) for row in connection.execute('SELECT DISTINCT key FROM forms')}
+                | set(lexical)
+            )
         entries = 0
         readings = 0
         with destination.open('w', encoding='utf-8') as handle:

@@ -181,6 +181,43 @@ class Morphology:
         """
         return cls(entries={})
 
+    @classmethod
+    def load(cls, path: Path) -> Morphology:
+        """Read a morphology artefact.
+
+        Args:
+            path: The JSONL file to read.
+
+        Returns:
+            The morphology it describes.
+
+        Raises:
+            QuantityError: If a record has no key or holds no readings.
+        """
+        entries: dict[str, tuple[Reading, ...]] = {}
+        with path.open(encoding='utf-8') as handle:
+            for number, raw in enumerate(handle, start=1):
+                record = json.loads(raw)
+                key = str(record.get('key', ''))
+                if not key:
+                    raise QuantityError(f'{path}:{number} has no key')
+                readings = tuple(
+                    Reading(
+                        lemma=str(reading['lemma']),
+                        pos=str(reading['pos']),
+                        tags=tuple(str(tag) for tag in reading.get('tags', ())),
+                        lengths=tuple(Length(value) for value in reading['lengths']),
+                        source=str(reading.get('source', '')),
+                        evidence=str(reading.get('evidence', '')),
+                        provisional=bool(reading.get('provisional', False)),
+                    )
+                    for reading in record['readings']
+                )
+                if not readings:
+                    raise QuantityError(f'{path}:{number} holds no readings')
+                entries[key] = readings
+        return cls(entries=entries)
+
 
 @dataclass(frozen=True, slots=True)
 class Reading:

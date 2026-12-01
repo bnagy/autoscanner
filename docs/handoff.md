@@ -6,41 +6,36 @@ the reasoning lives in `docs/plan.md`, the design notes and the ADRs.
 ## Where things stand
 
 - **M0 complete**, gate met: domain model, gold reader, artefact builder with manifest, label
-  inventory, CLI, CI. Counts reconcile with the source (2,722 poems, 181,821 lines, 1,178,345 words,
-  2,685,176 syllables).
+  inventory, CLI, CI.
 - **M1 complete and signed off 2026-11-30.** Orthography, syllabification, mining, coverage, Greek read
-  by transliteration (ADR 0002), and the vowel/syllable ruling (ADR 0003). 172 tests at the time of
-  sign-off.
-- **M2 nearly complete.** Built against [`docs/design/m2-quantity.md`](design/m2-quantity.md):
-  `quantity.py` (length, weight, evidence and costs), `knowledge/quantity/position.toml` (Allen's
-  classes and position rules), `corpus/lexicon.py` (the artefact builder, with the Wiktionary and
-  Lewis & Short parsers), and `evaluate.measure_quantity` with `build-lexicon` and `quantity-coverage`
-  on the CLI. The macron ablation is run and changes nothing, and the attribution audit is done, with
-  one defect fixed (see below). 179 tests.
-  **Outstanding:** the morphology, whose design note
-  [`docs/design/m2-morphology.md`](design/m2-morphology.md) is drafted and awaits the project lead's
-  approval; no code may be written for it until then.
+  by transliteration (ADR 0002), the vowel/syllable ruling (ADR 0003).
+- **M2 complete in code, awaiting the project lead's sign-off of the gate.** All four design notes are
+  implemented: quantity, the syllable type, the clitic splitter and the morphology. The gate rows are
+  measured and recorded in [`design/m2-quantity.md`](design/m2-quantity.md) §10, and the rulings taken
+  along the way are ADRs 0006 to 0009. 202 tests.
 - **Not started:** M3 (meters and decoder).
 
 ## Numbers the next session should not have to recompute
 
 **M1 coverage**, artefact `gold.jsonl` = `5b443da823ef4bb7`: classical 1,177,751 words at 99.9471%,
-held-out 120,667 at 99.9354%, Greek 132 words at 100% coverage and 87.8788% top-1. Strata: 8 words with
-no letters, 20 with no nucleus, 1 with an empty syllable, 116 lines outside the sample, 69 words with a
-lattice cut at the bound (three of them misses).
+held-out 120,667 at 99.9354%, Greek 132 words at 100% coverage and 87.8788% top-1.
 
-**M2 quantity**, lexicon artefact `27c16aa990112de0a59d252dafb901d6c0cbb0690155636d4553224facc32b0e`
-(76,010 keys, 189,887 readings, 41,715,843 bytes), built over a vocabulary of 99,318 corpus keys
-(sha256 `dc2461d6…`):
+**M2 quantity**, full-index lexicon `a5c0b109b19456521381bd37b5ad5b54101f23c97cbcf8eb50261ef943ab92f5`
+(1,095,088 keys, 2,089,944 readings, 499,927,377 bytes, about a minute to build):
 
 | run | tokens hit | types hit | determinable | accuracy | divided |
 |---|---|---|---|---|---|
-| held-out works | 95.1371% | 85.4832% | 126,621 | 98.1211% | 16.0889% |
-| whole corpus | 95.1739% | 76.5852% | 1,246,080 | 98.2724% | 16.3268% |
+| held-out works | 95.1371% | 85.4832% | 126,933 | 97.8468% | 16.1155% |
+| whole corpus, with the morphology | 95.1739% | 76.5852% | 1,248,682 | 98.0448% | 16.3584% |
 
-Wiktionary ranks and Lewis & Short fills gaps (ADR 0005). With the dictionary ranked first, accuracy
-falls to 97.5623% and division to 13.0741%: the trade is measured in the M2 note §10. **Macron ablation
-changes no figure at all**, and the ablated JSON is byte-identical to the plain run's.
+Macron ablation changes no figure, and the ablated JSON is byte-identical to the plain run's.
+
+**The clitic splitter**, against index `de1de414…`: 0 of 3,857 lemma keys ending in a clitic is split
+at rank 0, and 2,429 of the 4,130 silent held-out types are split at rank 0.
+
+**The morphology**, artefact `7a6abb0a36392fbcefc17f9e78a338d14c87a4707ad6fdf39fc197539945c29a`
+(615 keys, 2,866 readings): 123 of the 4,253 silent held-out types gain a reading, and the derived
+readings are right on 14 of the 16 vowels they speak for.
 
 ## How to reproduce
 
@@ -68,22 +63,24 @@ takes about a minute, the lexicon build about half a minute, each measurement ab
 
 ## Next, in order
 
-1. **Get the morphology note approved**, then implement it: [`docs/design/m2-morphology.md`](design/m2-morphology.md)
-   is drafted and not approved, and nothing may be written until it is. Its §2 measures the target: of
-   4,253 silent held-out types, 2,308 are an enclitic on a form the lexicon holds, and 3,354 have a
-   lemma with readings behind them, so the reach is 78.9% of the silence and the enclitic is the first
-   thing to build.
-2. **Decide what the lexicon is for scanning.** The corpus-restricted artefact is a measurement
-   convenience; a text the corpus never contained needs the whole index, either as an artefact built
-   without `--vocabulary` (about 700 MB) or, better, as a read-only lookup over the index at scan time.
-   This is open in M2 note §4 and belongs before M3.
+1. **The M2 sign-off.** The gate is measured and waits only on the project lead.
+2. **Relax the morphology's ending rule** if the reach matters: the table keeps 379 endings because an
+   ending whose attestations disagree is dropped, which is what limits it to 123 of 4,253 silent types.
 3. **M3.** Build the lattice by joining each division to its weightings, and write the decoder, where a
-   division whose weight cannot serve a position becomes inadmissible (M2 note §7). Reopen the L&S
-   ranking there: the meter arbitrates per line, not a corpus metric per vowel.
+   division whose weight cannot serve a position becomes inadmissible (M2 note §7). The `Syllable`
+   type is what the lattice consumes. Reopen the L&S ranking there: the meter arbitrates per line.
 
 ## Traps found the hard way, worth not rediscovering
 
 - **`_boundary_options` order matters**: `doubles`, then `singles`, then `clusters`.
+- **A division must carry its resolution.** Two readings that differ only in whether a `u` is a glide or
+  a nucleus share the same cuts, and the lattice keeps the cheaper one, so the cuts alone cannot say
+  which was taken; `Division.roles` records it, and the nucleus is derived from that rather than from a
+  list of diphthong pairs.
+- **A full lexicon build must union its sources.** Taking only the index's form keys drops 1,001 Lewis &
+  Short headwords and costs 0.3 points of held-out hit rate.
+- **A `v` or `j` occupies a normalised slot with no evidence in it.** Aligning lengths to the printed
+  letter instead scores every vowel of 8,530 keys silent.
 - **A printed `v` or `j` is a consonant for length alignment**, though both normalise to `u` and `i` for
   division. Counting vowels in the normalised key cost 8 points of lexicon hit rate until fixed, and the
   same mistake survived in `evaluate.count_vowels`, where it silenced 11,571 held-out vowels until the
