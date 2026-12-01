@@ -1089,6 +1089,30 @@ def _following(tokens: Sequence[Token], index: int, silent: bool) -> str:
     return run
 
 
+def _runs(tokens: Sequence[Token], index: int, silent: bool) -> list[str]:
+    """Return the consonant runs that may follow a word, one per reading of what follows it.
+
+    The consonants after a word weight its last syllable, and a word beginning with `i` or `u`
+    begins with a letter the position rules count as a consonant until that word's own reading says
+    otherwise. `iit` is two syllables, `i|it`, so `nōmen iit` leaves the `men` open and light; the
+    run that keeps the `i` as a consonant closes it. Both are offered and the decoder chooses,
+    which is what keeps the last weight of a word a question about the next word's reading rather
+    than about its spelling.
+
+    Args:
+        tokens: The line's words.
+        index: The word whose last syllable is being weighted.
+        silent: Whether the word after it is expected to leave no syllable behind.
+
+    Returns:
+        The runs, the letter-based one first.
+    """
+    run = _following(tokens, index, silent)
+    if run[:1] in ('i', 'u'):
+        return [run, run[1:]]
+    return [run]
+
+
 def _option_sets(tokens: Sequence[Token], reader: Reader) -> tuple[tuple[Option, ...], ...]:
     """Return every option of every word, cheap answers first.
 
@@ -1110,18 +1134,18 @@ def _option_sets(tokens: Sequence[Token], reader: Reader) -> tuple[tuple[Option,
         prodelided = index > 0 and token.est and tokens[index - 1].elidable
         found: dict[tuple[tuple[Weight, ...], str, bool], Option] = {}
         for after_silent in (False, True):
-            run = _following(tokens, index, after_silent)
-            if after_silent and run == _following(tokens, index, False) and not prodelidable:
-                continue
-            for option in reader.options(token, run, following, after_silent, prodelided):
-                key = (
-                    option.weights,
-                    option.elision.kind if option.elision else '',
-                    option.after_silent,
-                )
-                known = found.get(key)
-                if known is None or option.cost < known.cost:
-                    found[key] = option
+            for run in _runs(tokens, index, after_silent):
+                if after_silent and run == _following(tokens, index, False) and not prodelidable:
+                    continue
+                for option in reader.options(token, run, following, after_silent, prodelided):
+                    key = (
+                        option.weights,
+                        option.elision.kind if option.elision else '',
+                        option.after_silent,
+                    )
+                    known = found.get(key)
+                    if known is None or option.cost < known.cost:
+                        found[key] = option
         out.append(tuple(sorted(found.values(), key=lambda option: option.cost)))
     return tuple(out)
 
