@@ -86,10 +86,12 @@ second, with `T` marking a spondaic second position and `X` the line-final ancep
 string is its scansion position by position. The line carries `meter="H"` and `pattern="DDSS"`, and
 each word carries a `wb` code for the word break it stands at, which is the caesura information.
 
-The mapping is close enough to write, with one thing to pin down when it is implemented: the
-difference between `A` and `T` in a foot's second position, and what the `wb` codes (`CF`, `CM`, `DI`)
-name. Nothing here needs guessing yet; if the first comparison disagrees systematically, the codes are
-where to look.
+The slot codes are settled. `A` is the arsis, always a longum in dactylic verse; `T` is the thesis, a
+single longum which forms a spondee with the arsis; `b` and `c` are the two breves that follow an `A`
+to form a dactyl; and `X` is the line-final anceps. A foot is therefore `Abc` (dactyl) or `AT`
+(spondee), a line's last foot is `AX`, and a word's `sy` string reads as its scansion slot by slot.
+What remains unnamed is only the `wb` codes (`CF`, `CM`, `DI`), which are the caesura information
+rather than the scansion and are not needed for legality.
 
 Its licence is CC BY-NC-ND 4.0, so it is an evaluation oracle only: nothing derived from it may be
 published, which `docs/data.md` already records.
