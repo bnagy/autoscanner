@@ -60,7 +60,7 @@ from autoscanner.quantity import (
 from autoscanner.quantity import (
     Reading as Evidence,
 )
-from autoscanner.syllabify import Division, SyllableRules, divisions, roles
+from autoscanner.syllabify import Division, SyllableRules, WordLattice, divisions, roles
 from autoscanner.text import VOWELS
 
 #: What the decoder charges for a reading the meter would rather not see.
@@ -518,6 +518,7 @@ class Reader:
         evidence = self.lexicon.readings(word.normalised) or self._split(text, word)
         view = _OneWord(evidence) if evidence else self.lexicon
         counted = self.counts.of(word.normalised)
+        owed = _silence_owed(word, lattice, view, self.position)
         for division in lattice.divisions:
             extra = self._licence(word, division, profile)
             for weighting in weightings(word, division, view, self.position):
@@ -525,6 +526,11 @@ class Reader:
                 if counted is not None:
                     penalty = COUNT_PENALTY * abs(len(weighting.syllables) - counted.syllables)
                 silence = _silence(weighting.syllables)
+                # Every weighting of a word whose evidence is silent owes the flat charge, and has
+                # its own per-syllable charges taken back, so that silence is paid once for the
+                # word and cannot decide how long it is. A weighting that fell back to silence of
+                # its own owes the same, since there the per-syllable charge is all there is.
+                charge = SILENT_WORD_COST if silence or owed else 0
                 out.append(
                     Reading(
                         syllables=weighting.syllables,
@@ -533,7 +539,7 @@ class Reader:
                         + extra
                         + penalty
                         - silence
-                        + (SILENT_WORD_COST if silence else 0),
+                        + charge,
                         cuts=division.cuts,
                         rules=weighting.rules,
                         elidable=_elidable(weighting.syllables[-1]),
@@ -903,6 +909,38 @@ def _silence(syllables: Sequence[Syllable]) -> int:
         if 'unknown-vowel' in syllable.rules:
             charge += UNKNOWN_VOWEL_COST
     return charge
+
+
+def _silence_owed(
+    word: NormalisedWord,
+    lattice: WordLattice,
+    view: Lexicon,
+    rules: PositionRules,
+) -> int:
+    """Return the flat charge the word owes for a vowel its best evidence leaves unsettled.
+
+    The charge is judged on the word's widest division, in which every vowel the word writes is a
+    syllable of its own, so that no division can escape it by merging the vowel away. When even the
+    cheapest weighting there is silent about a vowel, the word owes the flat charge whether or not a
+    narrower division contrives to describe it, and a glide or a diphthong that swallows the vowel
+    buys nothing.
+
+    Args:
+        word: The normalised word.
+        lattice: The word's divisions.
+        view: The evidence the word answers to.
+        rules: The position rules in force.
+
+    Returns:
+        `SILENT_WORD_COST` when the word's best evidence is silent, and zero when it is not.
+    """
+    if not lattice.divisions:
+        return 0
+    widest = lattice.divisions[0]
+    options = weightings(word, widest, view, rules)
+    if not options:
+        return 0
+    return SILENT_WORD_COST if min(_silence(option.syllables) for option in options) else 0
 
 
 def _weights(syllables: Sequence[Syllable]) -> tuple[Weight, ...]:

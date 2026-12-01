@@ -115,9 +115,12 @@ scheduled and nothing implements it.
   disagreement. Everything under `artefacts/` is gitignored, because a report quotes pedecerto line
   by line and its licence forbids publishing anything derived from it.
 - The counts artefact is built with
-  `autoscanner mine-scan-counts --artefact /tmp/autoscan-gold2 --out artefacts/counts-aeneid --split training --exclude Vergil/Aeneid --limit 1000`,
+  `autoscanner mine-scan-counts --artefact /tmp/autoscan-gold2 --out artefacts/counts-aeneid --split training --exclude Vergil/Aeneid --limit 100000`,
   which takes sixteen seconds. Leaving the scanned work out of the mining is what makes the figure
-  a measurement rather than a restatement.
+  a measurement rather than a restatement. The limit is set high because the twenty-token floor and
+  the 95% share already choose the forms, and the default of a thousand cut into that list: `ipsius`
+  met both criteria and fell outside the thousand, so the word had no count evidence when the
+  scanner met it.
 
 - The M3 meters note lists five questions in §10 that are still unanswered: whether a stanza is matched
   as a unit, whether definitions ever take parameters, whether the event list is complete, whether `.`
