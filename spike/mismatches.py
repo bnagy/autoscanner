@@ -456,6 +456,92 @@ def _classify(word: str) -> str:
     return 'settled'
 
 
+#: The vowel pairs the language joins into one nucleus, from the profile's own table. A division
+#: that disagrees about one of these is an error rather than a variant, because the merge is not
+#: optional: the `Eu` of `Eurōque` is one syllable in Greek whatever a Latin ear might prefer.
+DIPHTHONGS = frozenset({'ae', 'au', 'oe', 'eu', 'ei'})
+
+
+def _letters(text: str) -> str:
+    """Return a syllable's letters, folded, without macra or punctuation.
+
+    Args:
+        text: A syllable as a source spells it.
+
+    Returns:
+        The letters in lower case.
+    """
+    decomposed = unicodedata.normalize('NFD', text)
+    folded = ''.join(char for char in decomposed if not unicodedata.combining(char))
+    return ''.join(char for char in folded.lower() if char.isalpha())
+
+
+def _pair_in_question(syllables: str, ours: int, theirs: int) -> str | None:
+    """Return the vowel pair a division difference turns on.
+
+    Args:
+        syllables: Our division of the word, its syllables joined by ``|``.
+        ours: How many syllables we made.
+        theirs: How many the oracle made.
+
+    Returns:
+        The two letters whose division differs, or `None` when the difference is not one syllable
+        or does not fall on vowels.
+    """
+    from autoscanner.text import VOWELS
+
+    if abs(ours - theirs) != 1:
+        return None
+    parts = [_letters(part) for part in syllables.split('|')]
+    if not all(parts):
+        return None
+    letters = ''.join(parts)
+    if ours > theirs:
+        cut = 0
+        for part in parts[:-1]:
+            cut += len(part)
+            pair = letters[cut - 1 : cut + 1]
+            if len(pair) == 2 and all(char in VOWELS for char in pair):
+                return pair
+        return None
+    for part in parts:
+        if len(part) >= 2 and all(char in VOWELS for char in part):
+            return part
+    return None
+
+
+def _forgiven(record: dict[str, object]) -> bool:
+    """Return whether a line's only disagreement is a vowel pair the corpus divides either way.
+
+    A word may carry a synizesis the oracle does not use, or lack one it does, and the ear does not
+    hear the difference: `Trōia` with two syllables where gold has three, `cui` with two where gold
+    has one. That is forgiven when it is the only disagreement in the line and the pair involved is
+    not a diphthong of the language, where the merge is not a choice at all.
+
+    Args:
+        record: One line's record from the scanner's JSONL.
+
+    Returns:
+        True when every word agrees but one, and that one differs by a single syllable on a pair
+        that is not a diphthong.
+    """
+    gold = record.get('gold') or {}
+    theirs = gold.get('words') or []
+    words = record['words']
+    if not theirs or len(theirs) != len(words):
+        return False
+    variants = 0
+    for word, marks in zip(words, theirs, strict=False):
+        mine = str(word['weights'])
+        if mine == marks:
+            continue
+        pair = _pair_in_question(str(word['syllables']), len(mine), len(marks))
+        if pair is None or pair in DIPHTHONGS:
+            return False
+        variants += 1
+    return variants == 1
+
+
 def _counted(cells: tuple[Cell, ...]) -> int:
     """Return how many syllables a source counts, leaving out the ones it elides.
 
@@ -559,6 +645,10 @@ def summary(counters: Counter[str], sources: list[str]) -> list[str]:
     ):
         found = counters[key]
         out.append(f'    {label:<36} {found:6d}  {found / lines:8.4%}')
+    forgiven = counters['forgiven']
+    out.append(
+        f'    {"forgiven, one vowel pair either way":<36} {forgiven:6d}  {forgiven / lines:8.4%}'
+    )
     out.append('')
     out.append('  the first word at which the scanner diverges from gold')
     for kind, label in (
@@ -643,6 +733,8 @@ def main(argv: list[str] | None = None) -> int:
             counters['agree_gold'] += gold_ok
             counters['agree_ped'] += ped_ok
             counters['agree_both'] += gold_ok and ped_ok
+            forgiven = (not gold_ok) and _forgiven(record)
+            counters['forgiven'] += forgiven
             if not (gold_ok or ped_ok):
                 counters['error' if sa.agree(gold, second) else 'oracle_quarrel'] += 1
             if not (gold_ok and ped_ok):
@@ -651,7 +743,7 @@ def main(argv: list[str] | None = None) -> int:
                 'both': not (gold_ok and ped_ok),
                 'gold': not gold_ok,
                 'ped': not ped_ok,
-                'neither': not (gold_ok or ped_ok),
+                'neither': not (gold_ok or ped_ok) and not forgiven,
             }[args.kind]
             if wanted and len(chosen) < room:
                 chosen.append(record)
