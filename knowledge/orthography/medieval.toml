@@ -1,30 +1,30 @@
-# Medieval Latin as the scriptoria wrote it. The folds here are the ones an orthography can
+# Medieval Latin as the scriptoria wrote it. The normalisations here are the ones an orthography can
 # undo on its own: ligatures, and the `u`/`v` and `i`/`j` pairs that the classical profile
-# also folds. Everything else that a medieval text does — `e` for `ae`, `ci` for `ti`,
+# also normalisations. Everything else that a medieval text does — `e` for `ae`, `ci` for `ti`,
 # `h` inserted or dropped, geminates simplified, `ni` for `gn` — removes information rather
-# than renaming it, and cannot be undone by a character fold: `e` is most often just `e`.
+# than renaming it, and cannot be undone by a character normalisation: `e` is most often just `e`.
 # Those spellings are evidence for the M2 lexicon and for the decoder, not for this profile.
 
 [profile]
 name = "medieval"
 description = "ligatures expanded; u/v and i/j not distinguished; other medieval spellings left to the lexicon."
 
-[[fold]]
+[[normalise]]
 from = "v"
 to = "u"
 source = "medieval practice does not distinguish u from v; classical evidence 96,397 occurrences, 2026-11-29"
 
-[[fold]]
+[[normalise]]
 from = "j"
 to = "i"
 source = "medieval practice does not distinguish i from j; classical evidence 19,594 occurrences, 2026-11-29"
 
-[[fold]]
+[[normalise]]
 from = "æ"
 to = "ae"
 source = "the ligature writes the digraph; no separate vowel"
 
-[[fold]]
+[[normalise]]
 from = "œ"
 to = "oe"
 source = "the ligature writes the digraph; no separate vowel"

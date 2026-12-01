@@ -24,10 +24,10 @@ from autoscanner.text import (
     MACRA,
     VOWELS,
     decompose,
-    fold,
     is_foreign_letter,
     is_greek_letter,
     is_letter,
+    normalise_char,
 )
 
 #: The characters that print one vowel by writing a ligature of two.
@@ -45,11 +45,11 @@ class ProfileError(Exception):
 
 
 @dataclass(frozen=True, slots=True)
-class Fold:
+class Normalisation:
     """One spelling equivalence, with the evidence for it."""
 
     printed: str
-    folded: str
+    normalised: str
     evidence: str
     provisional: bool = False
 
@@ -70,11 +70,11 @@ class OrthographyProfile:
 
     name: str
     description: str
-    folds: tuple[Fold, ...]
+    normalisations: tuple[Normalisation, ...]
     nuclei: tuple[Nucleus, ...]
 
-    def fold(self, letters: str) -> str:
-        """Apply every fold in the profile to *letters*.
+    def normalise(self, letters: str) -> str:
+        """Apply every normalisation in the profile to *letters*.
 
         Args:
             letters: Lowercase letters without macra.
@@ -82,7 +82,7 @@ class OrthographyProfile:
         Returns:
             The letters with every equivalence applied.
         """
-        table = {entry.printed: entry.folded for entry in self.folds}
+        table = {entry.printed: entry.normalised for entry in self.normalisations}
         return ''.join(table.get(char, char) for char in letters)
 
     def join_cost(self, pair: str) -> int:
@@ -92,7 +92,7 @@ class OrthographyProfile:
         two nuclei: silence is not evidence for a diphthong.
 
         Args:
-            pair: Two letters, folded and without macra.
+            pair: Two letters, normalised and without macra.
 
         Returns:
             The cost of the joined reading; 0 is the profile's preferred analysis.
@@ -108,7 +108,7 @@ class Letter:
     """One letter of a word, with where it came from.
 
     ``source`` records the character as printed, which the orthography report needs and
-    which makes the fold reversible. Nothing in the analysis reads it, so ``u`` and ``v``
+    which makes the normalisation reversible. Nothing in the analysis reads it, so ``u`` and ``v``
     behave alike and so do ``i`` and ``j``.
     """
 
@@ -129,8 +129,8 @@ class NormalisedWord:
     profile: str
 
     @property
-    def folded(self) -> str:
-        """Return the letters as one string, folded and without macra.
+    def normalised(self) -> str:
+        """Return the letters as one string, normalised and without macra.
 
         Returns:
             The word's letters, which is also the key on which two spellings of one word
@@ -196,7 +196,7 @@ def _flag(entry: Mapping[str, object], key: str) -> bool:
 def load_profile(path: Path) -> OrthographyProfile:
     """Read a profile from a TOML file.
 
-    Every fold and every nucleus must carry a ``source``; an entry whose justification is a
+    Every normalisation and every nucleus must carry a ``source``; an entry whose justification is a
     judgement rather than a published statement may set ``provisional = true``, and is then
     counted by the orthography report rather than silently trusted.
 
@@ -213,14 +213,14 @@ def load_profile(path: Path) -> OrthographyProfile:
     if 'profile' not in data:
         raise ProfileError(f'{path} has no [profile] table')
     head: Mapping[str, object] = data['profile']
-    folds = tuple(
-        Fold(
-            printed=_text(entry, 'from', 'a fold'),
-            folded=_text(entry, 'to', 'a fold'),
-            evidence=_text(entry, 'source', 'a fold'),
+    normalisations = tuple(
+        Normalisation(
+            printed=_text(entry, 'from', 'a normalisation'),
+            normalised=_text(entry, 'to', 'a normalisation'),
+            evidence=_text(entry, 'source', 'a normalisation'),
             provisional=_flag(entry, 'provisional'),
         )
-        for entry in data.get('fold', [])
+        for entry in data.get('normalise', [])
     )
     nuclei = tuple(
         Nucleus(
@@ -234,7 +234,7 @@ def load_profile(path: Path) -> OrthographyProfile:
     return OrthographyProfile(
         name=_text(head, 'name', 'the profile'),
         description=str(head.get('description', '')),
-        folds=folds,
+        normalisations=normalisations,
         nuclei=nuclei,
     )
 
@@ -254,16 +254,16 @@ def _letters(expanded: str) -> bool:
 def normalise(text: str, profile: OrthographyProfile) -> NormalisedWord:
     """Reduce *text* to the letters that carry syllable structure.
 
-    Case and macra are set aside, the profile's folds are applied, and everything that is not
-    a Latin letter is recorded as dropped with its offset. A fold may expand one character
-    into several letters, in which case the letters share the span of the character they came
-    from.
+    Case and macra are set aside, the profile's normalisations are applied, and everything that
+    is not a Latin letter is recorded as dropped with its offset. A normalisation may expand one
+    character into several letters, in which case the letters share the span of the character they
+    came from.
 
     A letter of another script is decomposed first, because Greek is printed with its accents
-    and breathings composed into the vowel: the base character is folded through the profile,
+    and breathings composed into the vowel: the base character is normalised through the profile,
     the marks are dropped, and the combining iota is read as the second letter it stands for.
     A Greek word therefore reduces to Latin letters through a Greek profile, and to nothing at
-    all through a Latin one, which has no fold for the base character.
+    all through a Latin one, which has no normalisation for the base character.
 
     Args:
         text: A word exactly as the text prints it.
@@ -275,8 +275,8 @@ def normalise(text: str, profile: OrthographyProfile) -> NormalisedWord:
     letters: list[Letter] = []
     dropped: list[tuple[str, int]] = []
     for index, char in enumerate(text):
-        plain, marked = fold(char)
-        expanded = profile.fold(plain)
+        plain, marked = normalise_char(char)
+        expanded = profile.normalise(plain)
         if _letters(expanded) and (is_letter(char) or expanded != plain):
             for piece in expanded:
                 letters.append(
@@ -291,9 +291,9 @@ def normalise(text: str, profile: OrthographyProfile) -> NormalisedWord:
             continue
         if is_foreign_letter(char):
             base, marks = decompose(char)
-            folded = profile.fold(base)
-            if _letters(folded) and folded != base:
-                for piece in folded:
+            normalised = profile.normalise(base)
+            if _letters(normalised) and normalised != base:
+                for piece in normalised:
                     letters.append(
                         Letter(char=piece, long=False, source=char, start=index, end=index + 1)
                     )

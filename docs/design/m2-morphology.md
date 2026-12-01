@@ -1,7 +1,7 @@
 # M2 — morphology
 
-**Status:** draft for review, 2026-12-01. Not approved, and no code is written until it is. This note
-extends [`m2-quantity.md`](m2-quantity.md), whose §1 item 4 promises "a morphology fallback, which
+**Status:** approved 2026-12-01 by the project lead. This note extends
+[`m2-quantity.md`](m2-quantity.md), whose §1 item 4 promises "a morphology fallback, which
 derives a regular form's nuclei from a lemma and its principal parts when the form itself is not
 indexed", and whose §6 rank 3 places it below both dictionaries and above Allen's rules. Everything
 here inherits that note's vocabulary: a vowel is long or short, a syllable is heavy or light, and a
@@ -37,7 +37,7 @@ types. Of those 4,253:
 | … the remainder is itself reachable by stem | 169 | 3.97% |
 
 **Two thirds of the silence is enclitic merging.** 2,438 of the 4,253 end in `-que`, 219 in `-st`, 101
-in `-ne` and 87 in `-ue`, which is the `-ve` that folds to it. The corpus writes the enclitic as part
+in `-ne` and 87 in `-ue`, which is the `-ve` that normalises to it. The corpus writes the enclitic as part
 of the word and divides it as its own syllable, so `abitusque` is `a|bi|tus|que` and the form is a
 regular inflection plus one syllable.
 
@@ -85,7 +85,7 @@ it into the immutable mapping `Morphology` already holds.
 @dataclass(frozen=True, slots=True)
 class Ending:
     """One inflectional ending, with the lengths it carries."""
-    text: str                       # folded, e.g. 'arum'
+    text: str                       # normalised, e.g. 'arum'
     lengths: tuple[Length, ...]     # one per vowel letter of the ending
     slot: str                       # 'genitive plural', 'present infinitive', ...
     pos: frozenset[str]             # the parts of speech that take it; empty means any

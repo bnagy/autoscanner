@@ -228,7 +228,7 @@ class CoverageReport:
 
     The counts are reported three times: over every measured word, over the Latin ones and over
     the Greek ones. Greek is a handful of words quoted inside Latin poems, and its divisions are
-    partly morphological, so folding it into the headline would hide a small real difference
+    partly morphological, so normalising it into the headline would hide a small real difference
     inside a very large number. A reader adds the two strata to recover the whole, and a test
     asserts that they do add up.
 
@@ -402,11 +402,11 @@ def measure_coverage(
                 continue
             if lattice.notes:
                 bounded += 1
-            gold = tuple(normalise(part, profile).folded for part in parts)
+            gold = tuple(normalise(part, profile).normalised for part in parts)
             if any(not part for part in gold):
                 counts['empty_syllable'] += 1
                 continue
-            if ''.join(gold) != lattice.word.folded:
+            if ''.join(gold) != lattice.word.normalised:
                 counts['rewrite_merges_boundary' if medieval else 'letters_differ'] += 1
                 continue
             tally = tallies['greek' if profile is profiles.greek else 'latin']
@@ -553,7 +553,7 @@ def count_vowels(text: str) -> int:
     """Return how many vowel letters a word as printed has, excluding the `u` of `qu`.
 
     A reading's lengths are aligned to the spelling the artefact read, where a printed `v` or `j`
-    is a consonant and occupies no vowel slot. Counting the folded key instead adds a slot for
+    is a consonant and occupies no vowel slot. Counting the normalised key instead adds a slot for
     every `v` and `j`, so a reading can never line up with the vowel count and every vowel of the
     word is scored silent: 8,530 of the 76,010 keys are words of that shape.
 
@@ -573,7 +573,7 @@ def _onset_of(text: str) -> str:
         text: A syllable as printed.
 
     Returns:
-        The consonants before the first vowel, folded to lowercase.
+        The consonants before the first vowel, normalised to lowercase.
     """
     onset = ''
     for char in strip_macra(text).lower():
@@ -682,7 +682,7 @@ def measure_quantity(
         for word in line.words:
             text = strip_macra(word.text) if ablate else word.text
             profile = profiles.for_text(text)
-            key = normalise(text, profile).folded
+            key = normalise(text, profile).normalised
             readings = lexicon.readings(key)
             prepared.append((key, readings, count_vowels(text)))
             words += 1

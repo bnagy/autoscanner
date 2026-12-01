@@ -52,7 +52,7 @@ def test_a_form_gives_one_length_per_vowel() -> None:
     assert form_lengths('abavus') == ('short', 'short', 'short')
 
 
-def test_the_key_folds_what_the_analyser_folds() -> None:
+def test_the_key_normalises_as_the_analyser_does() -> None:
     """The key is the string the analyser compares on, which is what makes an entry findable."""
     assert key_of('silvae') == 'siluae'
     assert key_of('jam') == 'iam'

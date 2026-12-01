@@ -60,7 +60,7 @@ autoscanner quantity-coverage --artefact /tmp/autoscan-gold2 --lexicon /tmp/auto
 autoscanner quantity-coverage --artefact /tmp/autoscan-gold2 --lexicon /tmp/autoscan-lexicon-v2 --split held-out --macron-ablation
 ```
 
-`/tmp/vocab.txt` is the corpus vocabulary, one key per line, produced by folding every word of the
+`/tmp/vocab.txt` is the corpus vocabulary, one key per line, produced by normalising every word of the
 artefact with `orthography.normalise` and the two committed profiles; 99,318 keys, sha256 `dc2461d6…`.
 The script that writes it was written this session and lives only in `/tmp`, so it needs rewriting
 before the next reproduction; a `corpus-vocabulary` command would close that gap. The coverage run
@@ -84,8 +84,8 @@ takes about a minute, the lexicon build about half a minute, each measurement ab
 ## Traps found the hard way, worth not rediscovering
 
 - **`_boundary_options` order matters**: `doubles`, then `singles`, then `clusters`.
-- **A printed `v` or `j` is a consonant for length alignment**, though both fold to `u` and `i` for
-  division. Counting vowels in the folded key cost 8 points of lexicon hit rate until fixed, and the
+- **A printed `v` or `j` is a consonant for length alignment**, though both normalise to `u` and `i` for
+  division. Counting vowels in the normalised key cost 8 points of lexicon hit rate until fixed, and the
   same mistake survived in `evaluate.count_vowels`, where it silenced 11,571 held-out vowels until the
   attribution audit found it; the count is now taken from the word as printed.
 - **An artefact's inputs must be reproducible, not just its digest.** The lexicon recorded on 2026-11-30
@@ -103,7 +103,7 @@ takes about a minute, the lexicon build about half a minute, each measurement ab
 - **A lattice cut at the bound is measured, not skipped**: the 64 cheapest divisions are kept and the
   word is counted against them, so gold outside the cut is a miss. Only a lattice with no divisions is
   a stratum.
-- **Greek must be decomposed** before folding: `ἄ` is one precomposed character, and a fold table keyed
+- **Greek must be decomposed** before normalising: `ἄ` is one precomposed character, and a normalisation table keyed
   on base letters never sees it. The script states η and ω long and ε and ο short; α, ι and υ are
   dichronous.
 - **Gold's divisions are partly etymological** (`tam|en`, `sic|ut`, `ab|īre`); the measured cluster

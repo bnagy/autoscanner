@@ -8,7 +8,7 @@ off 2026-11-30 by the project lead on the figures in §10, the Greek stratum in 
 ## 1. What M1 delivers
 
 1. An orthography module that reduces a word as printed to the letters that carry syllable
-   structure, reversibly, recording every character it folded or dropped.
+   structure, reversibly, recording every character it normalised or dropped.
 2. A variant grammar as knowledge-base data: which spellings are equivalent, so that text
    written in another orthographic tradition reaches the same analysis. The rules are data,
    not code.
@@ -91,14 +91,14 @@ treated "digraph" as a single class would rank the corpus's own analysis second 
 it.** Where one of `u`, `i`, `v` or `j` stands between two vowels, gold reads it as a consonant or a
 vowel as follows: `v` consonantal 29,784 against vocalic 11, `u` vocalic 92 against consonantal 1,
 `j` consonantal 3,408 against vocalic 215, `i` vocalic 1,966 against consonantal 688. Those figures
-describe what the corpus does; they are not how the analysis works. Once the letters are folded,
+describe what the corpus does; they are not how the analysis works. Once the letters are normalised,
 `u` and `v` are the same letter and so are `i` and `j`, and the decision is taken from context
 alone, so that a word is analysed identically whether the text writes `silvae` or `siluae`,
 `cuius` or `cujus`, `Troia` or `Troja`. Aggregated over both spellings the count favours the
 consonantal reading at this site — 29,785 to 103 for `u`, 4,096 to 2,181 for `i` — and that is what
 the ranking uses. It is also the one place where the *number* of syllables in a word is not fixed by
 its letters, so the lattice branches over syllable count here and not only over placement. 2,745
-words (0.23%), over 445 distinct foldings, contain such a site.
+words (0.23%), over 445 distinct normalisations, contain such a site.
 
 **What length by position actually requires.** A syllable is long by position when a short vowel is
 followed by two consonants, other than a mute before a liquid, or by a double consonant; the length
@@ -143,11 +143,11 @@ class Letter:
     """One letter of a word, with where it came from.
 
     ``source`` records the character as printed, which the orthography report needs and
-    which makes the fold reversible. Nothing in the analysis reads it: ``u`` and ``v``
+    which makes the normalisation reversible. Nothing in the analysis reads it: ``u`` and ``v``
     behave alike, and so do ``i`` and ``j``, so that a word is analysed the same way
     whichever spelling the text uses.
     """
-    char: str          # folded: lowercased, v->u, j->i, macra removed
+    char: str          # normalised: lowercased, v->u, j->i, macra removed
     long: bool         # the source vowel carried a macron
     source: str        # the character as printed, for the report and for reversibility
     start: int         # offset into Word.text
@@ -203,12 +203,12 @@ justification is the project lead's judgement rather than a published descriptio
 [profile]
 name = "classical"
 
-[[fold]]
+[[normalise]]
 from = "v"
 to = "u"
 source = "the corpus spells consonantal u as v, 96,397 occurrences, 2026-11-29"
 
-[[fold]]
+[[normalise]]
 from = "j"
 to = "i"
 source = "the corpus spells consonantal i as j, 19,594 occurrences, 2026-11-29"
@@ -252,7 +252,7 @@ than over examples.
 1. **Reversibility.** `Word.text` is recoverable from a `NormalisedWord`: the letters carry their
    source character and their offsets, the macra are recorded per letter, and everything else
    appears in `dropped` with its offset. No character is lost without being named.
-2. **Spelling invariance.** The lattice depends on the folded letters and not on how they were
+2. **Spelling invariance.** The lattice depends on the normalised letters and not on how they were
    written: rewriting `u`↔`v` or `i`↔`j` anywhere in a word leaves its divisions identical, in the
    same order and with the same costs. This is a correctness condition, not a convenience, because
    accuracy on a text that does not distinguish the pairs must equal accuracy on one that does.
@@ -274,10 +274,10 @@ than over examples.
 
 ## 5. Algorithm
 
-**Normalisation.** Fold case; fold `v` to `u` and `j` to `i`, keeping the printed character in
+**Normalisation.** Casefold, then normalise `v` to `u` and `j` to `i`, keeping the printed character in
 `Letter.source` for the report and for reversibility but never reading it in the analysis; strip any
 punctuation, quotation marks, editorial brackets and dagger into `dropped`; record a macron as
-`Letter.long` and remove it from the letter. Two things are deliberately not folded: digraphs
+`Letter.long` and remove it from the letter. Two things are deliberately not normalised: digraphs
 (`ae` stays two letters, and becomes one nucleus by rule rather than by rewriting, so that a
 hiatus reading remains available) and geminates (`ss` stays two letters, because a doubled
 consonant bears on the weight of the syllable before it, which is M2's business). Greek script is
@@ -381,7 +381,7 @@ were written from.
 ## 6. Coverage
 
 A gold word is **covered** when the gold division appears among the candidates. The comparison is
-on letters: strip punctuation from both sides, case-fold, fold `u`/`v` and `i`/`j`, ignore macra.
+on letters: strip punctuation from both sides, case-fold, normalise `u`/`v` and `i`/`j`, ignore macra.
 
 That the division is a candidate rather than a decision follows Allen (*Vox Latina*, 2nd edn, 2004,
 p. 89), who says of his two rules that "these rules do not necessarily mean that the division
@@ -468,7 +468,7 @@ caller and never a silent guess.
 
 Unit tests, one per rule, with the corpus count that justifies each rule in the docstring:
 
-- normalisation: case folding, `v`/`j` folding, macra extraction, the printed character kept but
+- normalisation: case folding, `v`/`j` normalising, macra extraction, the printed character kept but
   not read, punctuation and bracket dropping, offsets into the original text, reversibility;
 - spelling invariance: the lattice for a word is identical after rewriting `u`↔`v` and `i`↔`j`,
   asserted for a fixture set that includes `silvae`/`siluae`, `cuius`/`cujus`, `Troia`/`Troja` and
@@ -607,7 +607,7 @@ written and the gate's denominator is fixed.
 Two points that might otherwise be reopened, settled before the note was submitted:
 
 1. **The printed character is never read by the analysis.** `v` and `u` are one letter after
-   folding, and so are `j` and `i`, and a word's lattice is identical whichever spelling the text
+   normalising, and so are `j` and `i`, and a word's lattice is identical whichever spelling the text
    uses (invariant 2 in §4, tests in §9). Accuracy on a text that does not distinguish the pairs
    must equal accuracy on one that does, and a rule that leans on the printing is a rule that will
    behave differently on every medieval witness. The cost is bounded and known: gold's single
@@ -700,20 +700,20 @@ quantity stage, not to this one.
 
 **Accents, breathings and the iota.** Greek is printed precomposed: `ἄ` is one character standing
 for *alpha* with a smooth breathing and an acute. Normalisation decomposes a letter of another
-script, takes the base character, folds it through the profile and records the combining marks as
+script, takes the base character, normalises it through the profile and records the combining marks as
 dropped with the offset of the character they came from. The combining iota is the exception,
 because it stands for a second letter: `ῷ` is *omega* with an iota written under it, `κοινῷ` is
 `coinoi`, and the i is appended from the character itself.
 
 **A script per word.** The corpus chooses the script for a word, not for a line, so a word
 containing any Greek letter is read through the Greek profile and everything else through the Latin
-one. A word carrying both scripts is Greek, and the Greek profile repeats the two Latin folds so
-that the Latin letters in such a word fold exactly as they would anywhere else. Two consequences are
+one. A word carrying both scripts is Greek, and the Greek profile repeats the two Latin normalisations so
+that the Latin letters in such a word normalise exactly as they would anywhere else. Two consequences are
 worth stating plainly. The Greek profile is not a variant of the Latin one: the same letter pair
 means different things in the two scripts, since `ei` and `eu` are diphthongs in Greek and split by
 default in Latin, so the alternative to a second profile would be entries that contradict each
 other. And one source defect is read as the letter it looks like: `πρоπίνειν` and `σαπρоφαγεῖς`
-print a Cyrillic omicron, and that fold is marked provisional in the knowledge base and counted by
+print a Cyrillic omicron, and that normalisation is marked provisional in the knowledge base and counted by
 the report like any other provisional entry.
 
 **The Greek diphthongs, with their counts.** Over the 132 Greek words, αι stands inside one gold

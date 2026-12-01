@@ -58,15 +58,15 @@ def test_the_corpus_profiles_load(
     assert classical.name == 'classical'
     assert medieval.name == 'medieval'
     for profile in (classical, medieval):
-        assert profile.folds
-        assert all(entry.evidence for entry in profile.folds)
+        assert profile.normalisations
+        assert all(entry.evidence for entry in profile.normalisations)
         assert all(entry.evidence for entry in profile.nuclei)
 
 
-def test_consonantal_spellings_fold_to_the_vowel_letter(classical: OrthographyProfile) -> None:
+def test_consonantal_spellings_normalise_to_the_vowel_letter(classical: OrthographyProfile) -> None:
     """`v` becomes `u` and `j` becomes `i`, and the printed character is kept."""
     word = normalise('silva', classical)
-    assert word.folded == 'silua'
+    assert word.normalised == 'silua'
     assert [letter.source for letter in word.letters] == list('silva')
     assert word.letters[3].char == 'u'
 
@@ -74,7 +74,7 @@ def test_consonantal_spellings_fold_to_the_vowel_letter(classical: OrthographyPr
 def test_macra_are_recorded_and_removed(classical: OrthographyProfile) -> None:
     """A long vowel keeps its mark as a flag and loses it as a character."""
     word = normalise('siluā', classical)
-    assert word.folded == 'silua'
+    assert word.normalised == 'silua'
     assert [letter.long for letter in word.letters] == [False, False, False, False, True]
 
 
@@ -92,14 +92,14 @@ def test_spans_point_back_into_the_printed_word(classical: OrthographyProfile) -
 def test_non_letters_are_dropped_with_their_offsets(classical: OrthographyProfile) -> None:
     """Punctuation and editorial marks are recorded rather than silently lost."""
     word = normalise('silvae,', classical)
-    assert word.folded == 'siluae'
+    assert word.normalised == 'siluae'
     assert word.dropped == ((',', 6),)
 
 
 def test_a_ligature_expands_into_two_letters(medieval: OrthographyProfile) -> None:
     """`æ` stands for `ae`, and both letters share the span of the character printed."""
     word = normalise('sæpe', medieval)
-    assert word.folded == 'saepe'
+    assert word.normalised == 'saepe'
     assert [(letter.char, letter.start, letter.end) for letter in word.letters[1:3]] == [
         ('a', 1, 2),
         ('e', 1, 2),
@@ -121,7 +121,7 @@ def test_the_spelling_is_not_read(
     """Two spellings of one word reduce to the same letters, differing only in what was printed."""
     one = normalise(first, classical)
     other = normalise(second, classical)
-    assert one.folded == other.folded
+    assert one.normalised == other.normalised
     assert [letter.char for letter in one.letters] == [letter.char for letter in other.letters]
     assert [(letter.start, letter.end) for letter in one.letters] == [
         (letter.start, letter.end) for letter in other.letters
@@ -139,7 +139,7 @@ def test_the_loader_refuses_an_entry_without_a_source(tmp_path: Path) -> None:
     """An entry that cannot say where it came from is an error, not a default."""
     path = tmp_path / 'bad.toml'
     path.write_text(
-        '[profile]\nname = "bad"\n\n[[fold]]\nfrom = "v"\nto = "u"\n',
+        '[profile]\nname = "bad"\n\n[[normalise]]\nfrom = "v"\nto = "u"\n',
         encoding='utf-8',
     )
     with pytest.raises(ProfileError):
@@ -189,7 +189,7 @@ def test_the_report_is_json_ready() -> None:
 def test_the_greek_profile_loads(greek: OrthographyProfile) -> None:
     """The Greek profile names itself, and every entry carries its evidence."""
     assert greek.name == 'greek'
-    assert all(entry.evidence for entry in greek.folds)
+    assert all(entry.evidence for entry in greek.normalisations)
     assert all(entry.evidence for entry in greek.nuclei)
     assert greek.join_cost('ai') == 0
     assert greek.join_cost('ui') == 1
@@ -198,7 +198,7 @@ def test_the_greek_profile_loads(greek: OrthographyProfile) -> None:
 def test_a_greek_word_reduces_to_latin_letters(greek: OrthographyProfile) -> None:
     """Accents and breathings are dropped, and every letter keeps the character it came from."""
     word = normalise('ἄνδρα', greek)
-    assert word.folded == 'andra'
+    assert word.normalised == 'andra'
     assert [letter.source for letter in word.letters] == list('ἄνδρα')
     assert [(letter.start, letter.end) for letter in word.letters] == [
         (index, index + 1) for index in range(5)
@@ -208,7 +208,7 @@ def test_a_greek_word_reduces_to_latin_letters(greek: OrthographyProfile) -> Non
 def test_the_iota_subscript_is_a_second_letter(greek: OrthographyProfile) -> None:
     """`ῷ` is omega with an iota written under it, and the iota is read as a letter."""
     word = normalise('κοινῷ', greek)
-    assert word.folded == 'coinoi'
+    assert word.normalised == 'coinoi'
     assert word.letters[-1].char == 'i'
     assert word.letters[-1].source == 'ῷ'
     assert ('\u0342', 4) in word.dropped
@@ -217,9 +217,9 @@ def test_the_iota_subscript_is_a_second_letter(greek: OrthographyProfile) -> Non
 def test_a_latin_profile_reads_no_greek(
     classical: OrthographyProfile, greek: OrthographyProfile
 ) -> None:
-    """The same letters are nothing to a profile that has no fold for them."""
-    assert normalise('ἄνδρα', greek).folded == 'andra'
-    assert normalise('ἄνδρα', classical).folded == ''
+    """The same letters are nothing to a profile that has no normalisation for them."""
+    assert normalise('ἄνδρα', greek).normalised == 'andra'
+    assert normalise('ἄνδρα', classical).normalised == ''
     assert len(normalise('ἄνδρα', classical).dropped) == 5
 
 
@@ -236,8 +236,8 @@ def test_a_script_chooses_the_profile(
 def test_a_homoglyph_is_read_as_the_letter_it_looks_like(greek: OrthographyProfile) -> None:
     """A Cyrillic omicron is a defect in the source; it is read as omicron and flagged."""
     word = normalise('πρоπίνειν', greek)
-    assert word.folded == 'propinein'
-    assert any(fold.provisional for fold in greek.folds)
+    assert word.normalised == 'propinein'
+    assert any(normalisation.provisional for normalisation in greek.normalisations)
 
 
 def test_the_report_counts_the_words_in_greek_script() -> None:

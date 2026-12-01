@@ -55,7 +55,7 @@ def _onset(syllable: str) -> str:
     vowel.
 
     Args:
-        syllable: One syllable, folded.
+        syllable: One syllable, normalised.
 
     Returns:
         The onset of the syllable, possibly empty.
@@ -77,7 +77,7 @@ def _boundaries(word: NormalisedWord, parts: tuple[str, ...]) -> list[int]:
 
     Args:
         word: The normalised word.
-        parts: The syllables gold gives it, already folded.
+        parts: The syllables gold gives it, already normalised.
 
     Returns:
         The cut positions, ascending.
@@ -114,13 +114,13 @@ def mine_syllable_rules(
     for line in lines:
         for word in line.words:
             profile = profiles.for_text(word.text)
-            normalised = normalise(word.text, profile)
-            parts = tuple(normalise(part.text, profile).folded for part in word.syllables)
-            if not parts or not all(parts) or ''.join(parts) != normalised.folded:
+            normalised_word = normalise(word.text, profile)
+            parts = tuple(normalise(part.text, profile).normalised for part in word.syllables)
+            if not parts or not all(parts) or ''.join(parts) != normalised_word.normalised:
                 continue
-            chars = normalised.folded
+            chars = normalised_word.normalised
             sounds += 1
-            cuts = tuple(_boundaries(normalised, parts))
+            cuts = tuple(_boundaries(normalised_word, parts))
             first_vowel = next((index for index, char in enumerate(chars) if char in VOWELS), None)
             if first_vowel:
                 onsets[chars[:first_vowel]] += 1

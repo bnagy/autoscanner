@@ -20,7 +20,7 @@ GREEK_RANGES = ((0x0370, 0x03FF), (0x1F00, 0x1FFF))
 IOTA_SUBSCRIPT = '\u0345'
 
 #: Long vowels, and the plain vowel each stands for. The macron is quantity, not spelling,
-#: so it is recorded on the letter rather than folded away silently.
+#: so it is recorded on the letter rather than normalised away silently.
 MACRA = {
     'ā': 'a',
     'ē': 'e',
@@ -31,12 +31,12 @@ MACRA = {
 }
 
 
-def fold(char: str) -> tuple[str, bool]:
+def normalise_char(char: str) -> tuple[str, bool]:
     """Return the plain lowercase letter *char* stands for, and whether it was marked long.
 
-    Case and macra are removed here. Nothing else is: the folds that turn ``v`` into ``u``
-    and ``j`` into ``i`` belong to an orthographic profile, because they are conventions of
-    a text rather than properties of Latin.
+    Case and macra are removed here. Nothing else is: the normalisations that turn ``v``
+    into ``u`` and ``j`` into ``i`` belong to an orthographic profile, because they are
+    conventions of a text rather than properties of Latin.
 
     Args:
         char: One character as printed.
@@ -61,7 +61,7 @@ def is_letter(char: str) -> bool:
     Returns:
         True if the character represents a Latin letter.
     """
-    plain, _ = fold(char)
+    plain, _ = normalise_char(char)
     return len(plain) == 1 and plain.isascii() and plain.isalpha()
 
 
@@ -106,7 +106,7 @@ def decompose(char: str) -> tuple[str, tuple[str, ...]]:
 
     A Greek vowel is printed as one precomposed character that carries its accent and
     breathing: ``ἄ`` is *alpha* with a smooth breathing and an acute. The base character is
-    what the analyser reads, so the marks are returned separately rather than folded away
+    what the analyser reads, so the marks are returned separately rather than normalised away
     silently.
 
     Args:

@@ -58,7 +58,7 @@ def key_of(text: str) -> str:
         text: A word as printed.
 
     Returns:
-        Its letters, folded the way ``orthography.normalise`` folds them.
+        Its letters, normalised the way ``orthography.normalise`` does it.
     """
     plain = ''.join(char for char in _deaccent(text) if char.isalpha())
     return ''.join({'v': 'u', 'j': 'i'}.get(char, char) for char in plain)

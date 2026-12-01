@@ -82,7 +82,7 @@ class Lengthening:
         """Return whether the vowel at *index* falls in this class.
 
         Args:
-            letters: The word's folded letters.
+            letters: The word's normalised letters.
             index: The position of the vowel being decided.
 
         Returns:
@@ -114,7 +114,7 @@ class PositionRules:
         """Return the length one of Allen's classes gives the vowel at *index*.
 
         Args:
-            letters: The word's folded letters.
+            letters: The word's normalised letters.
             index: The position of the vowel being decided.
 
         Returns:
@@ -415,7 +415,7 @@ def _nuclei(
     """Return each syllable's nucleus, as its place among the vowels and whether it is a diphthong.
 
     Args:
-        letters: The word's folded letters.
+        letters: The word's normalised letters.
         spans: Each syllable's letter span.
         vowels: The vowel letters' positions.
 
@@ -447,7 +447,7 @@ def _coda_and_onset(
     """Return the consonants that follow a syllable's nucleus and those that open the next.
 
     Args:
-        letters: The word's folded letters.
+        letters: The word's normalised letters.
         spans: Each syllable's letter span.
         vowels: The vowel letters' positions.
         nucleus: The place of this syllable's nucleus among the vowels.
@@ -532,7 +532,7 @@ def _rule_lengths(
 
     Args:
         word: The normalised word, whose letters keep the character that was printed.
-        letters: The word's folded letters.
+        letters: The word's normalised letters.
         vowels: The vowel letters' positions.
         nuclei: Each syllable's nucleus: its vowel place, and whether it is a diphthong.
         rules: The position rules in force.
@@ -635,7 +635,7 @@ def weightings(
     Returns:
         The weightings, cheapest first; empty when a syllable has no vowel to weight.
     """
-    letters = word.folded
+    letters = word.normalised
     spans = _slices(division, len(word.letters))
     vowels = _vowel_positions(word)
     if not vowels:

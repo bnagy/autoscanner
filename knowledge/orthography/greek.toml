@@ -14,150 +14,150 @@
 # them plain e and o, because quantity belongs to M2 and a division does not need it.
 #
 # A Greek word that also carries Latin letters is read through this profile, since the script of
-# a word is decided once for the whole word. The two Latin folds are therefore repeated here,
+# a word is decided once for the whole word. The two Latin normalisations are therefore repeated here,
 # with their counts, so that such a word divides exactly as it would in Latin.
 
 [profile]
 name = "greek"
 description = "Greek script transliterated letter for letter; accents and breathings dropped; Greek diphthongs as one nucleus."
 
-[[fold]]
+[[normalise]]
 from = "α"
 to = "a"
 source = "romanised a; the corpus prints α 98 times in its 132 Greek words, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "β"
 to = "b"
 source = "romanised b; the corpus prints β once in its 132 Greek words, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "γ"
 to = "g"
 source = "romanised g; the corpus prints γ 10 times in its 132 Greek words, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "δ"
 to = "d"
 source = "romanised d; the corpus prints δ 11 times in its 132 Greek words, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "ε"
 to = "e"
 source = "romanised e; the corpus prints ε 46 times in its 132 Greek words, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "ζ"
 to = "z"
 source = "romanised z, the letter Latin took from Greek zeta (Allen p. 45); the corpus prints ζ 6 times, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "η"
 to = "e"
 source = "romanised e; η is always long, and the length is M2's to record, not division's; printed 13 times, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "θ"
 to = "th"
 source = "θ is the aspirated plosive Latin wrote th (Allen p. 40); printed twice in the corpus, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "ι"
 to = "i"
 source = "romanised i; the corpus prints ι 71 times in its 132 Greek words, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "κ"
 to = "c"
 source = "romanised c, the letter Latin uses for the Greek kappa; printed 27 times, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "λ"
 to = "l"
 source = "romanised l; the corpus prints λ 28 times in its 132 Greek words, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "μ"
 to = "m"
 source = "romanised m; the corpus prints μ 27 times in its 132 Greek words, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "ν"
 to = "n"
 source = "romanised n; the corpus prints ν 69 times in its 132 Greek words, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "ξ"
 to = "x"
 source = "ξ stands for ks, the value of Latin x (Allen p. 45); printed 4 times in the corpus, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "ο"
 to = "o"
 source = "romanised o; the corpus prints ο 65 times in its 132 Greek words, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "π"
 to = "p"
 source = "romanised p; the corpus prints π 31 times in its 132 Greek words, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "ρ"
 to = "r"
 source = "romanised r; the corpus prints ρ 37 times in its 132 Greek words, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "σ"
 to = "s"
 source = "romanised s; the corpus prints σ 18 times in its 132 Greek words, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "ς"
 to = "s"
 source = "the same letter word-final; the corpus prints ς 19 times in its 132 Greek words, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "τ"
 to = "t"
 source = "romanised t; the corpus prints τ 34 times in its 132 Greek words, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "υ"
 to = "u"
 source = "Greek υ was rendered in spelling and pronunciation by Latin u in early borrowings, bursa from βύρσα (Allen p. 42); printed 31 times, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "φ"
 to = "ph"
 source = "φ is the aspirated plosive Latin wrote ph (Allen p. 40); printed 8 times in the corpus, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "χ"
 to = "ch"
 source = "χ is the aspirated plosive Latin wrote ch (Allen p. 40); printed 9 times in the corpus, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "ψ"
 to = "ps"
 source = "ψ stands for ps; printed twice in the corpus, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "ω"
 to = "o"
 source = "romanised o; ω is always long, and the length is M2's to record, not division's; printed 20 times, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "о"
 to = "o"
 source = "Cyrillic о is a homoglyph for Greek omicron, printed once in πρоπίνειν; read as the letter it looks like, 2026-11-30"
 provisional = true
 
-[[fold]]
+[[normalise]]
 from = "v"
 to = "u"
 source = "repeated from the classical profile: the corpus spells consonantal u as v, 96,397 times, so a Greek word carrying Latin letters divides as it would in Latin, 2026-11-30"
 
-[[fold]]
+[[normalise]]
 from = "j"
 to = "i"
 source = "repeated from the classical profile: the corpus spells consonantal i as j, 19,594 times, so a Greek word carrying Latin letters divides as it would in Latin, 2026-11-30"

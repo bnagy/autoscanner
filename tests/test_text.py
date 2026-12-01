@@ -1,10 +1,10 @@
-"""Characters are classified and folded, and nothing about a word is decided here."""
+"""Characters are classified and normalised, and nothing about a word is decided here."""
 
 from __future__ import annotations
 
 import pytest
 
-from autoscanner.text import decompose, fold, is_greek_letter, is_letter
+from autoscanner.text import decompose, is_greek_letter, is_letter, normalise_char
 
 
 @pytest.mark.parametrize(
@@ -19,9 +19,9 @@ from autoscanner.text import decompose, fold, is_greek_letter, is_letter
         ('j', ('j', False)),
     ],
 )
-def test_fold_removes_case_and_macra_only(char: str, expected: tuple[str, bool]) -> None:
-    """The fold strips case and the macron, and leaves a consonantal spelling alone."""
-    assert fold(char) == expected
+def test_normalise_char_removes_case_and_macra_only(char: str, expected: tuple[str, bool]) -> None:
+    """The normalisation strips case and the macron, and leaves a consonantal spelling alone."""
+    assert normalise_char(char) == expected
 
 
 @pytest.mark.parametrize('char', ['a', 'Z', 'ā', 'ȳ'])

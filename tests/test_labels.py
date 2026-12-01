@@ -14,7 +14,7 @@ from autoscanner.corpus.labels import (
 from autoscanner.model import Feature, Resolution, Weight
 
 
-def test_labels_fold_case_and_spacing() -> None:
+def test_labels_normalise_case_and_spacing() -> None:
     """Labels are case-folded and their spaces become underscores."""
     assert normalise_label('Hexameter') == 'hexameter'
     assert normalise_label(' Iambic Trimeter ') == 'ia6'

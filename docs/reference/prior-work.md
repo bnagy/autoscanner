@@ -48,7 +48,7 @@ joint lattice avoids.
 | `data/MqDqMacrons.json` | 19 MB | `{form: {scansion: {author: count}}}` from Musisque Deoque scansions |
 | `data/PoetiDItaliaMacrons.json` | 38 MB | same shape, from *Poeti d'Italia in lingua latina* |
 | `data/MorpheusMacrons.txt` | 33 MB | TSV from Morpheus: `form, parse-code, lemma, macronised-form` |
-| `data/MqDqMacronsNoDiphthongs.json` | 19 MB | variant with `ae`/`oe` folded to `e_` |
+| `data/MqDqMacronsNoDiphthongs.json` | 19 MB | variant with `ae`/`oe` normalised to `e_` |
 
 The MqDq dictionary's author list goes well beyond the six hexameter works bundled locally:
 Claudianus, Dracontius, Venantius Fortunatus, Prudentius, Paulinus Nolanus, Sidonius,
@@ -87,7 +87,7 @@ the same flat poem-versus-line meter confusion that the M0 note guards against.
 
 | setting | long | short | elision |
 |---|---|---|---|
-| LSTM per author, 5-fold CV: Iuvenal | 0.9812 | 0.9695 | 0.9490 |
+| LSTM per author, 5-normalisation CV: Iuvenal | 0.9812 | 0.9695 | 0.9490 |
 | — Lucretius | 0.9943 | 0.9910 | 0.9842 |
 | — Ovid *Metamorphoses* | 0.9963 | 0.9952 | 0.9829 |
 | — Persius (649 lines) | 0.9135 | 0.8458 | 0.4382 |

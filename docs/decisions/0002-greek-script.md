@@ -60,6 +60,6 @@ Two consequences follow, and both are in the knowledge base rather than in code:
 - A Greek word whose text carries Latin letters is read in one pass, since the script is chosen
   for the word rather than for the line.
 - One source defect is read as the letter it looks like: a Cyrillic omicron in `πρоπίνειν`. The
-  fold is marked provisional and counted by the report.
+  normalisation is marked provisional and counted by the report.
 - A script the analyser still cannot read — anything but Greek — keeps the `non_latin_script`
   note and its own stratum.

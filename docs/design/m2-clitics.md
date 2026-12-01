@@ -1,9 +1,9 @@
 # M2 — the clitic splitter
 
-**Status:** draft for review, 2026-12-01. Not approved, and no code is written until it is. The module
-is `clitics`, and it is milestone-independent: the note sits under M2 because M2 is its first
-consumer, not because the module belongs to the quantity work. Its second consumer is outside this
-repository, which is the reason for the decoupling §4 describes.
+**Status:** approved 2026-12-01 by the project lead. The module is `clitics`, and it is
+milestone-independent: the note sits under M2 because M2 is its first consumer, not because the module
+belongs to the quantity work. Its second consumer is outside this repository, which is the reason for
+the decoupling §4 describes.
 
 ## 1. What the module is for
 
@@ -42,7 +42,7 @@ lookup.
 |---|---|---|---|---|
 | `-que` | 266 | 90 | 2,438 | 0 |
 | `-ne` | 3,251 | 2,303 | 101 | 0 |
-| `-ve` (written `ue` once folded) | 503 | 205 | 87 | 0 |
+| `-ve` (written `ue` once normalised) | 503 | 205 | 87 | 0 |
 
 The `-ne` column is the one that matters. `disquisitione`, `absorptione`, `suffragatione` and
 `inundatione` all end in `ne` and all have a host the index knows, because they are ablatives of
@@ -100,7 +100,7 @@ on a corpus reader and an artefact model to find out where a clitic starts or wh
 @dataclass(frozen=True, slots=True)
 class Clitic:
     """One enclitic, as the knowledge base states it."""
-    text: str                  # folded: 'que', 'ne', 'ue'
+    text: str                  # normalised: 'que', 'ne', 'ue'
     written: str               # as printed: 'que', 'ne', 've'
     slot: str                  # 'enclitic', with the particle's name: coordinating, interrogative
     pos: frozenset[str]        # parts of speech it attaches to; empty means any
@@ -165,7 +165,7 @@ for its behaviour. The lengths are text and not `quantity.Length` so that this m
 the analysis path; a consumer that needs a length converts it, and one that does not never sees it.
 
 The index is the interface, not the artefact. The quantity artefact is restricted to the corpus
-vocabulary and folded to a canonical key, which is exactly what a splitter must not rely on: it needs
+vocabulary and normalised to a canonical key, which is exactly what a splitter must not rely on: it needs
 the index's 849,856 lemmas, its 2,770,939 forms and their parts of speech. An implementation may back
 `Index` with a SQLite connection, with an in-memory set, or with a derived table built once; the module
 does not care which.
@@ -210,7 +210,7 @@ question directly and over its whole vocabulary, so a consumer holding such a li
 
 ## 6. Algorithm
 
-**Match the clitic.** The token is folded with the same fold the rest of the project uses, and each
+**Match the clitic.** The token is normalised with the same normalisation the rest of the project uses, and each
 clitic in the table is tested against it, longest text first so that a longer clitic wins over a
 shorter one that is its suffix. A token shorter than the clitic plus two letters is not considered,
 since a one-letter host is not a host.
@@ -307,7 +307,7 @@ the date.
 2. **An attested token is never split at rank 0, but may be split below it.** The guard against
    `usque`, `ave` and `disquisitione` is a ranking rather than a veto, because `ave` is genuinely two
    words in some texts and the meter decides.
-3. **The index is the interface, not the artefact.** The corpus-restricted, folded lexicon is the wrong
+3. **The index is the interface, not the artefact.** The corpus-restricted, normalised lexicon is the wrong
    input for a question about spelling and lemma identity.
 4. **The clitic's own quantity lives in the table as text.** The module states it so that a consumer
    needs no second source, and types it as text so that this module owes nothing to `quantity`.

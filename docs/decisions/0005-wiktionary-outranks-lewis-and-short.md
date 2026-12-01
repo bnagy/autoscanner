@@ -18,7 +18,7 @@ diphthongs:
 
 Where both dictionaries speak they do not disagree: an audit of ten cases found no definite
 contradiction between them, and the disagreements that did appear were artefacts of our own parsing —
-homographs counted as division, enclitic and abbreviation headwords folded onto ordinary keys,
+homographs counted as division, enclitic and abbreviation headwords normalised onto ordinary keys,
 diphthongs scored as if a lexicon should state them. All three are fixed.
 
 What remains is a trade. Lewis & Short adds 1,180 spoken vowels and settles 3.3 points of ambiguity,

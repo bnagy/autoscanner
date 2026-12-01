@@ -173,7 +173,7 @@ def test_qu_is_never_divided(profile: OrthographyProfile, rules: SyllableRules) 
     lattice = divisions(word, profile, rules)
     for division in lattice.divisions:
         for cut in division.cuts:
-            assert word.folded[cut - 1 : cut + 1] != 'qu'
+            assert word.normalised[cut - 1 : cut + 1] != 'qu'
 
 
 def test_a_greek_word_divides_as_its_transliteration(
@@ -203,12 +203,12 @@ def test_the_digraph_consonant_is_one_consonant(
         assert lattice.divisions
         cheapest = lattice.divisions[0]
         for cut in cheapest.cuts:
-            assert lattice.word.folded[cut - 1 : cut + 1] not in digraphs
+            assert lattice.word.normalised[cut - 1 : cut + 1] not in digraphs
         for division in lattice.divisions:
-            if any(lattice.word.folded[cut - 1 : cut + 1] in digraphs for cut in division.cuts):
+            if any(lattice.word.normalised[cut - 1 : cut + 1] in digraphs for cut in division.cuts):
                 assert division.cost >= 1
         assert any(
-            lattice.word.folded[cut - 1 : cut + 1] in digraphs
+            lattice.word.normalised[cut - 1 : cut + 1] in digraphs
             for division in lattice.divisions
             for cut in division.cuts
         )

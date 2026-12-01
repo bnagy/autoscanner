@@ -49,7 +49,7 @@ def _measure(lines: list[Line], medieval: bool = False) -> CoverageReport:
 
 
 def test_medievalise_rewrites_what_the_scribes_rewrote() -> None:
-    """The transform folds the pairs, expands digraphs to single vowels, and drops h."""
+    """The transform normalises the pairs, expands digraphs to single vowels, and drops h."""
     assert medievalise('silvae') == 'silue'
     assert medievalise('quae') == 'cue'
     assert medievalise('gratia') == 'gracia'

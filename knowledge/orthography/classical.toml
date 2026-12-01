@@ -1,19 +1,19 @@
 # Classical Latin as the canonical corpus prints it: `u` and `v`, `i` and `j` distinguished,
 # digraphs written out rather than as ligatures, and macra on half the words.
 #
-# The folds below are spelling equivalences, not analyses. Both spellings of `siluae` and
+# The normalisations below are spelling equivalences, not analyses. Both spellings of `siluae` and
 # `cuius` reach the same letters, so nothing downstream can tell which one the text used.
 
 [profile]
 name = "classical"
 description = "u/v and i/j distinguished in print; digraphs written out; macra frequent."
 
-[[fold]]
+[[normalise]]
 from = "v"
 to = "u"
 source = "the corpus spells consonantal u as v, 96,397 occurrences, 2026-11-29"
 
-[[fold]]
+[[normalise]]
 from = "j"
 to = "i"
 source = "the corpus spells consonantal i as j, 19,594 occurrences, 2026-11-29"

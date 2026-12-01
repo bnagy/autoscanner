@@ -15,7 +15,7 @@ A digraph that stands for one consonant counts as one consonant for division: ``
 and Greek zeta is a double consonant written with one letter, which the ``double`` table handles.
 
 Nothing here reads the character a letter was printed as. The input is a normalised word, which
-has already folded ``v`` to ``u``, ``j`` to ``i``, and Greek script to Latin letters, so a text
+has already normalised ``v`` to ``u``, ``j`` to ``i``, and Greek script to Latin letters, so a text
 that does not distinguish a pair divides the same way as one that does.
 """
 
@@ -197,7 +197,7 @@ def roles(word: NormalisedWord) -> tuple[str, ...]:
     Returns:
         One role per letter: ``vowel``, ``consonant`` or ``ambiguous``.
     """
-    chars = word.folded
+    chars = word.normalised
     out: list[str] = []
     for index, char in enumerate(chars):
         following = chars[index + 1] if index + 1 < len(chars) else ''
@@ -256,7 +256,7 @@ def _groupings(
 
     Args:
         positions: The letter indices of the vowels, ascending.
-        chars: The folded letters.
+        chars: The normalised letters.
         long_flags: Whether each letter was printed long.
         profile: The profile whose nucleus costs apply.
 
@@ -373,7 +373,7 @@ def divisions(
     Returns:
         The lattice, with a note when it is empty or truncated.
     """
-    chars = word.folded
+    chars = word.normalised
     if not chars:
         foreign = any(is_foreign_letter(char) for char, _ in word.dropped)
         note = 'non_latin_script' if foreign else 'no_letters'
@@ -419,14 +419,14 @@ def divisions(
 
 
 def syllables(word: NormalisedWord, division: Division) -> tuple[str, ...]:
-    """Return the syllables of a division, as folded letters.
+    """Return the syllables of a division, as normalised letters.
 
     Args:
         word: The normalised word the division belongs to.
         division: One of the word's divisions.
 
     Returns:
-        The syllables, in order, without macra and folded.
+        The syllables, in order, without macra and normalised.
     """
     cuts = (0, *division.cuts, len(word.letters))
     return tuple(

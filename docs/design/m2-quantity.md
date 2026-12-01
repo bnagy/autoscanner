@@ -67,7 +67,7 @@ called hidden.
 
 **What the evidence outside the corpus can reach.** The Wiktionary index built from the kaikki.org
 Latin extract holds 2,770,939 forms over 849,856 lemmas. Matched against the corpus vocabulary of
-99,330 keys (99,302 forms, folded as §6 folds them):
+99,330 keys (99,302 forms, normalised as §6 normalises them):
 
 | | types | share | tokens | share |
 |---|---|---|---|---|
@@ -205,8 +205,8 @@ restricted extract is the file to publish, and committing it is a decision to ta
 ## 6. Algorithm
 
 **The canonical key.** The key identifies the word, not its quantity: letters only, decomposed with
-combining marks dropped, casefolded, `v` folded to `u` and `j` to `i`. That is exactly the string M1
-already calls `NormalisedWord.folded`, and the same key the Wiktionary index uses, so no new
+combining marks dropped, casefolded, `v` normalised to `u` and `j` to `i`. That is exactly the string M1
+already calls `NormalisedWord.normalised`, and the same key the Wiktionary index uses, so no new
 normalisation is introduced and the measurement in §2 is a measurement of the real key. The index
 holds both `silva` and `silua`, and both reach one entry.
 
@@ -251,7 +251,7 @@ n. 1), which the meter label on the line lets the rule see.
 
 **What the measurement counts.** A reading's lengths are aligned to the spelling the artefact read,
 in which a printed `v` or `j` is a consonant and occupies no vowel slot. The measurement therefore
-counts a word's vowels from the word as printed and not from the canonical key, because folding `v`
+counts a word's vowels from the word as printed and not from the canonical key, because normalising `v`
 to `u` adds a slot the reading never had, and a reading whose length tuple is shorter than the count
 is rejected outright and every vowel of that word scored silent. 8,530 of the 76,010 keys are words
 of that shape. Counting the key instead moves 11,571 of the held-out determinable vowels into the
@@ -305,7 +305,7 @@ since both weights are available at a cost, and no division is excluded by ignor
 **Not in M2.** Elision, prodelision, synizesis, hiatus and correption as decisions; the meter; the
 lattice. Greek vowels are not marked, because the script already states them: η and ω are long and ε
 and ο are short, while α, ι and υ are dichronous and stay unknown unless something else speaks. Those
-lengths are carried through the fold so that weight, and therefore scansion, can use them, and no
+lengths are carried through the normalisation so that weight, and therefore scansion, can use them, and no
 macron is ever added to Greek text in output: the letters are the statement and the marking would
 restate it.
 
@@ -322,7 +322,7 @@ Each is a named outcome, reported and counted, never a silent guess.
 | syllable closed by position, vowel unknown | heavy regardless; the vowel stays unknown |
 | word whose M1 lattice is empty | no weightings; the M1 note carries it |
 | text merging two words | no key, no readings; M1's stratum carries it |
-| Greek vowel other than η or ω, no other evidence | unknown; η and ω arrive long from the profile's fold |
+| Greek vowel other than η or ω, no other evidence | unknown; η and ω arrive long from the profile's normalisation |
 | more than one weighting for a division | all kept, ranked by cost, the rank and the ambiguity reported |
 
 ## 9. Test plan
@@ -338,7 +338,7 @@ the count:
 - **the lexicon**: readings load with lemma, POS, tags and evidence; a form with two lemmas and two
   lengths yields two readings; a form whose six readings agree yields one weighting;
 - **the vowel count is the printed word's**: a word printed with `v` or `j` has no vowel slot there,
-  so its reading aligns and is scored, where counting the folded key would make it silent;
+  so its reading aligns and is scored, where counting the normalised key would make it silent;
 - **morphology**: a regular form absent from the index is derived from its lemma's principal parts,
   and an irregular one is not invented;
 - **Allen's classes**: each of `ns`/`nf`, `nct`/`nx`, `x`/`ps`, `sc`, `gn`, `r` plus consonant, final
@@ -359,7 +359,7 @@ the count:
 - **Greek lengths**: η and ω yield long, ε and ο yield short, α, ι and υ stay unknown, and no rendered
   Greek word carries a macron;
 - **the Lewis & Short parser**: `būcĭna` yields long, short, short; an unmarked vowel is unknown and
-  not short; a capitalised or hyphenated headword folds to the key the analyser uses;
+  not short; a capitalised or hyphenated headword normalises to the key the analyser uses;
 - **purity**: the same inputs give the same weightings, in the same order, twice.
 
 The measurements themselves are commands, not fixtures:
@@ -370,7 +370,7 @@ autoscanner quantity-coverage --artefact ARTEFACT --lexicon LEXICON --split held
 autoscanner quantity-coverage --artefact ARTEFACT --lexicon LEXICON --macron-ablation
 ```
 
-`vocab.txt` is the artefact's own vocabulary: every word of every line folded with `normalise`, one key
+`vocab.txt` is the artefact's own vocabulary: every word of every line normalised with `normalise`, one key
 per line, sorted. It is an input to the artefact and is recorded by digest with it, because a lexicon
 whose vocabulary cannot be rebuilt cannot be reproduced even when its own digest is known.
 
@@ -387,7 +387,7 @@ The milestone gate from [`docs/plan.md`](../plan.md) §6, restated in the vocabu
 | attribution | every weighting names its source; a sample of 29,246 words audited by hand, §10.1 |
 
 **What was measured.** Built 2026-12-01 from the Wiktionary index and the Perseus Lewis & Short, over
-a vocabulary of the corpus's own 99,318 keys folded from every word of the artefact (vocabulary sha256
+a vocabulary of the corpus's own 99,318 keys normalised from every word of the artefact (vocabulary sha256
 `dc2461d636f224013ec1d3be22dce02fea166c5de2751832bb6a3059075dd7fd`): 76,010 keys, 189,887 readings,
 41,715,843 bytes, artefact sha256
 `27c16aa990112de0a59d252dafb901d6c0cbb0690155636d4553224facc32b0e`. The gold is the artefact whose
@@ -462,7 +462,7 @@ fixed:
 7. **No gate threshold in advance.** The M2 figures are measured first and the thresholds fixed on
    that evidence (§10).
 8. **Greek vowels are not marked.** The script states the length — η and ω long, ε and ο short, α, ι
-   and υ dichronous and unknown — and the fold carries it for the weight computation, but no macron is
+   and υ dichronous and unknown — and the normalisation carries it for the weight computation, but no macron is
    added to Greek text in output (§7).
 9. **Lewis & Short is a lexical source, and Wiktionary outranks it** (ADR 0004 for the source, ADR
    0005 for the rank). The dictionary fills gaps because Wiktionary indexes forms and it has lemmas.
@@ -476,5 +476,5 @@ All three were settled by the project lead on 2026-11-30, before implementation:
 2. **The lexicon stays out of the repository for reasons of size, not licence.** Share-alike is
    acceptable for anything derived from the index; the full index is 375 MB and a corpus-restricted
    extract about 26 MB, so committing one is a decision for when it exists.
-3. **Greek lengths are used but not marked.** A fold may carry a length, so that η and ω reach the
+3. **Greek lengths are used but not marked.** A normalisation may carry a length, so that η and ω reach the
    weight computation as long and ε and ο as short, and no macron is written on Greek text.
