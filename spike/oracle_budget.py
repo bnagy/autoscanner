@@ -1,4 +1,4 @@
-"""Spike: where does hexameter scanning lose its lines? (throwaway, plan §7 and §5.)
+"""Spike: where does hexameter scanning lose its lines? (throwaway, plan §7 and §5).
 
 Builds the weight sequence for each line of a fixed slice in three ways, each substituting one more
 oracle than the last, and reports how many lines are legal for a hexameter under each:
@@ -7,9 +7,9 @@ oracle than the last, and reports how many lines are legal for a hexameter under
 2. ``division`` — gold's syllable boundaries, but the weights the quantity code derives;
 3. ``lattice``  — the cheapest division and weighting the M1/M2 lattice offers.
 
-The gap between one row and the next is where the error is bought. The slice is the hexameter lines of
-Ovid's Metamorphoses and Vergil's Aeneid in the headline sample, in artefact order and capped at
-``LIMIT``, so the run is reproducible without a seed.
+The gap between one row and the next is where the error is bought. The slice is the hexameter
+lines of Ovid's Metamorphoses and Vergil's Aeneid in the headline sample, in artefact order and
+capped at ``LIMIT``, so the run is reproducible without a seed.
 
 Run it from the repository root with the project interpreter:
 
@@ -202,7 +202,8 @@ def main() -> None:
     print(f'lines {lines}; carrying an elision and excluded from rows 2-3: {with_elision}')
     print(f'  gold      {rows["gold"]:5d}  {rows["gold"] / lines:8.4%}  of all {lines}')
     for name in ('agreed', 'division', 'lattice'):
-        print(f'  {name:<8s} {rows[name]:5d}  {rows[name] / rows["compared"]:8.4%}  of {rows["compared"]}')
+        share = rows[name] / rows['compared']
+        print(f'  {name:<8s} {rows[name]:5d}  {share:8.4%}  of {rows["compared"]}')
 
 
 if __name__ == '__main__':

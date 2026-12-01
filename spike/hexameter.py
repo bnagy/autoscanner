@@ -1,0 +1,1040 @@
+"""Scan a line of dactylic hexameter, choosing divisions and weights together.
+
+The spike in ``oracle_budget.py`` measured what it costs to choose each word's analysis without
+the line; this module chooses them with it. Every word offers the readings its lattice and its
+weights allow, the meter states which sequences of weights are legal, and a search composes the
+two: it keeps, at each word and each position of the template, only the cheapest way of arriving
+there, so the choice of division and the choice of weight are made by one decision.
+
+Three phenomena take a syllable out of the sequence. All three are inferred from the text rather
+than read from gold, because gold's marks are one opinion and this project may disagree.
+
+``standard``
+    a word-final vowel, or a vowel and ``m``, is lost before a word beginning with a vowel or
+    ``h``, and the consonants that stood before it close the preceding syllable.
+``prodelision``
+    the initial vowel of ``est`` or ``es`` is lost after an elidable word, so the host keeps its
+    own vowel and the letters of ``st`` close it.
+``enclitic``
+    the same loss in a word ending in ``-que``, kept apart because the word break it stands at
+    is claimed not to disappear with it.
+
+All 5,405 elisions gold records in the Aeneid are the word's last syllable, whose nucleus is one
+of ``a``, ``e``, ``i``, ``o`` and ``u`` optionally followed by ``m``, before a word beginning with
+a vowel (5,028) or ``h`` (377); measured 2026-12-01 from the artefact. That is the rule
+implemented here, so the three types differ in what they say about the word break rather than in
+what they take out of the line.
+
+The one part of the context a word cannot see for itself is the weight of its last syllable, which
+depends on the consonants that follow it. A reading therefore leaves the last weight open, and the
+search carries whether the word after a word is expected to leave no syllable behind: a word that
+elides still hands the preceding syllable its own consonants, and a word fully elided hands on the
+consonants that remain.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
+from enum import StrEnum
+from itertools import product
+from typing import Literal
+
+from autoscanner.model import Weight
+from autoscanner.orthography import (
+    NormalisedWord,
+    OrthographyProfile,
+    OrthographyProfiles,
+    normalise,
+)
+from autoscanner.quantity import (
+    Lexicon,
+    PositionRules,
+    Syllable,
+    weight_options,
+    weightings,
+)
+from autoscanner.syllabify import Division, SyllableRules, divisions, roles
+from autoscanner.text import VOWELS
+
+#: The hexameter: five feet that are a dactyl or a spondee, then a heavy syllable and an anceps.
+FEET: tuple[tuple[str, ...], ...] = (('Sww', 'SS'),) * 5 + (('Sx',),)
+
+#: What each position of a template admits.
+ADMITS: dict[str, tuple[Weight, ...]] = {
+    'S': (Weight.LONG,),
+    'w': (Weight.SHORT,),
+    'x': (Weight.LONG, Weight.SHORT),
+}
+
+#: The set of positions the matcher has reached, one offset per template still alive.
+State = frozenset[tuple[int, int]]
+
+#: What it costs to reach for a licence, so that a line which uses one on every foot stands out.
+ELISION_COST = 1
+PRODELISION_COST = 0
+HIATUS_COST = 3
+
+#: The vowels a word may end in and still elide. Gold names only these, never ``y`` or a pair.
+ELIDABLE = frozenset('aeiou')
+
+#: What the decoder charges for a glide, by where the letter stands. A ``u`` or ``i`` that opens a
+#: word is a consonant in the overwhelming majority of cases — *uērus*, *uentus*, *uia*, *iam* — and
+#: one inside the word is a vowel more often than not — *maria*, *Ītaliam*, *fuit* — so the two
+#: positions are priced apart. The charges matter because the template admits thirteen syllables as
+#: readily as seventeen, so nothing else stops the scanner shrinking a line by calling a vowel a
+#: glide: the corpus reads a ``u`` before a vowel as a consonant 4,772 times to 1,121 in the
+#: Aeneid and an ``i`` as a vowel 3,217 times to 1,574, measured 2026-12-01.
+GLIDE_ONSET_COST = 0
+GLIDE_U_COST = 2
+GLIDE_I_COST = 2
+
+#: What the decoder charges for joining two vowels the profile does not call a diphthong.
+JOIN_COST = 1
+
+#: Words whose final ``-que`` belongs to the headword rather than to an enclitic.
+NOT_ENCLITIC = frozenset(
+    {'atque', 'neque', 'quoque', 'namque', 'denique', 'itaque', 'usque', 'undique', 'utique'}
+)
+
+#: What the word after a silent word must be doing.
+NONE = 'none'
+OWN = 'own'
+PRODELIDED = 'prodelided'
+Pending = Literal['none', 'own', 'prodelided']
+
+#: The statuses a line may have, in the order the scanner tries them.
+OK = 'ok'
+HYPERMETRIC = 'hypermetric'
+PARTIAL = 'partial'
+UNSCANNABLE = 'unscannable'
+class Elision(StrEnum):
+    """Why a syllable left the sequence."""
+
+    STANDARD = 'standard'
+    PRODELISION = 'prodelision'
+    ENCLITIC = 'enclitic'
+
+
+@dataclass(frozen=True, slots=True)
+class Elided:
+    """What a phenomenon took out of the line, and the word break it stood at."""
+
+    kind: Elision
+    removed: str
+    break_at: int
+
+
+@dataclass(frozen=True, slots=True)
+class Option:
+    """One way a word fills its place in the line."""
+
+    weights: tuple[Weight, ...]
+    syllables: tuple[str, ...]
+    cost: int
+    cuts: tuple[int, ...]
+    rules: tuple[str, ...]
+    elision: Elided | None = None
+    after_silent: bool = False
+    extra: str = ''
+
+    @property
+    def silent(self) -> bool:
+        """Return whether the word leaves no syllable behind.
+
+        Returns:
+            True when the word contributes nothing to the weight sequence.
+        """
+        return not self.weights
+
+
+@dataclass(frozen=True, slots=True)
+class Reading:
+    """One division and weighting of a word, with the last weight left to the line."""
+
+    syllables: tuple[Syllable, ...]
+    cost: int
+    cuts: tuple[int, ...]
+    rules: tuple[str, ...]
+    elidable: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Token:
+    """A word of the line, read far enough to place its neighbours around it."""
+
+    text: str
+    letters: str
+    onset: str
+    soft: bool
+    elidable: bool
+    est: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Scan:
+    """What the scanner made of one line.
+
+    ``path`` is false when no parse exists and the options are each word's cheapest reading
+    instead: they are a diagnosis of the failure, not a scansion of the line, and nothing may
+    read them as one.
+    """
+
+    status: str
+    cost: int
+    options: tuple[Option, ...]
+    marks: str = ''
+    feet: tuple[int, ...] = ()
+    extra: str = ''
+    reached: int = 0
+    note: str = ''
+    path: bool = True
+
+    @property
+    def syllables(self) -> int:
+        """Return how many syllables the scan put in the line.
+
+        Returns:
+            The length of the weight sequence, after any elision.
+        """
+        return sum(len(option.weights) for option in self.options)
+
+    @property
+    def elisions(self) -> tuple[Elided, ...]:
+        """Return the elisions the scan used, in word order.
+
+        Returns:
+            One record per syllable that left the sequence.
+        """
+        return tuple(option.elision for option in self.options if option.elision is not None)
+
+
+def _fill(alternative: str) -> tuple[str, ...]:
+    """Return every concrete sequence one foot's alternative stands for.
+
+    Args:
+        alternative: A foot such as ``Sww``, ``SS`` or ``Sx``.
+
+    Returns:
+        The alternative with each anceps settled both ways.
+    """
+    places = [index for index, mark in enumerate(alternative) if mark == 'x']
+    out = []
+    for choice in product('Sw', repeat=len(places)):
+        marks = list(alternative)
+        for index, mark in zip(places, choice, strict=True):
+            marks[index] = mark
+        out.append(''.join(marks))
+    return tuple(out)
+
+
+def _variants() -> tuple[str, ...]:
+    """Return every weight sequence the hexameter admits, one per reading of its feet.
+
+    Returns:
+        The 64 concrete templates, which are the states of the matcher's automaton.
+    """
+    out = ['']
+    for alternatives in FEET:
+        out = [
+            prefix + filled
+            for prefix in out
+            for alternative in alternatives
+            for filled in _fill(alternative)
+        ]
+    return tuple(out)
+
+
+VARIANTS = _variants()
+
+
+def _boundaries(variant: str) -> tuple[int, ...]:
+    """Return the offset at which each foot of *variant* ends.
+
+    A concrete template is a concatenation of blocks of two and three positions that reads
+    unambiguously from the left, so its feet are recovered by taking two positions where they are
+    both heavy and three otherwise.
+
+    Args:
+        variant: One concrete template.
+
+    Returns:
+        One offset per foot, ascending, the last being the template's length.
+    """
+    out = []
+    offset = 0
+    for _ in FEET:
+        offset += 2 if variant[offset : offset + 2] == 'SS' else 3
+        out.append(offset)
+    return tuple(out)
+
+
+BOUNDARIES = tuple(_boundaries(variant) for variant in VARIANTS)
+
+#: Every state the matcher can begin in: each variant at its first position.
+START: State = frozenset((index, 0) for index in range(len(VARIANTS)))
+
+
+def advance(state: State, weights: Sequence[Weight]) -> State | None:
+    """Return the state after consuming *weights*, or None if the template admits no such line.
+
+    Args:
+        state: The positions the matcher has reached in each variant still alive.
+        weights: The weights the next word contributes.
+
+    Returns:
+        The next state, or None when every variant has failed.
+    """
+    for weight in weights:
+        state = frozenset(
+            (variant, offset + 1)
+            for variant, offset in state
+            if offset < len(VARIANTS[variant]) and weight in ADMITS[VARIANTS[variant][offset]]
+        )
+        if not state:
+            return None
+    return state
+
+
+def complete(state: State) -> bool:
+    """Return whether the template is filled exactly.
+
+    Args:
+        state: The positions the matcher has reached.
+
+    Returns:
+        True if some variant has consumed the whole sequence.
+    """
+    return any(offset == len(VARIANTS[variant]) for variant, offset in state)
+
+
+def feet_filled(state: State) -> int:
+    """Return how many whole feet the furthest live variant has filled.
+
+    Args:
+        state: The positions the matcher has reached.
+
+    Returns:
+        The largest number of complete feet any path still alive has reached.
+    """
+    return max(
+        sum(1 for boundary in BOUNDARIES[variant] if boundary <= offset)
+        for variant, offset in state
+    )
+
+
+def onset_of(letters: str) -> str:
+    """Return the consonants a word begins with, up to its first nucleus.
+
+    A ``u`` or ``i`` that opens a word and is followed by a vowel is read as the consonant it
+    usually is, so that ``uirumque`` begins with a consonant and ``iam`` with a glide. Inside a
+    word the reading belongs to the lattice, which offers both at their own prices: ``fuit`` is
+    *fu-it* and its ``u`` is a vowel.
+
+    Args:
+        letters: The word's normalised letters.
+
+    Returns:
+        The leading consonants, possibly empty, with the ``u`` of ``qu`` counted as one.
+    """
+    out = ''
+    for index, char in enumerate(letters):
+        following = letters[index + 1 : index + 2]
+        part_of_qu = char == 'u' and index and letters[index - 1] == 'q'
+        if char in VOWELS and not part_of_qu:
+            if index == 0 and char in 'iu' and following in VOWELS:
+                return out + char
+            break
+        out += char
+    return out
+
+
+def _elidable_end(letters: str) -> bool:
+    """Return whether a word ends in a vowel, or a vowel and ``m``, that may elide.
+
+    Args:
+        letters: The word's normalised letters.
+
+    Returns:
+        True when the last letter is an elidable vowel, or ``m`` after one.
+    """
+    return letters[-1] in ELIDABLE or (letters[-1] == 'm' and letters[-2:-1] in ELIDABLE)
+
+
+def token_of(text: str, profiles: OrthographyProfiles) -> Token:
+    """Read one word into the facts its neighbours need.
+
+    Args:
+        text: The word as printed.
+        profiles: The orthographies to read it in.
+
+    Returns:
+        The token, whose letters are empty when the word has none.
+    """
+    letters = normalise(text, profiles.for_text(text)).normalised
+    onset = onset_of(letters)
+    return Token(
+        text=text,
+        letters=letters,
+        onset=onset,
+        soft=onset in ('', 'h'),
+        elidable=bool(letters) and _elidable_end(letters),
+        est=letters in ('est', 'es'),
+    )
+
+
+class Reader:
+    """Reads words into the options the line allows, caching the part that needs no context."""
+
+    def __init__(
+        self,
+        profiles: OrthographyProfiles,
+        rules: SyllableRules,
+        position: PositionRules,
+        lexicon: Lexicon,
+    ) -> None:
+        """Store the knowledge a reading is built from.
+
+        Args:
+            profiles: The orthographies words are read in.
+            rules: The syllable rules that produce the divisions.
+            position: The rules that make a syllable heavy.
+            lexicon: The lexicon whose readings weight a vowel.
+        """
+        self.profiles = profiles
+        self.rules = rules
+        self.position = position
+        self.lexicon = lexicon
+        self._cache: dict[str, tuple[Reading, ...]] = {}
+
+    def readings(self, text: str) -> tuple[Reading, ...]:
+        """Return every division and weighting of a word, cheapest first.
+
+        The last syllable of every reading keeps an open weight, because it is the line that
+        decides it; what is settled here is the division, the vowels' lengths and every other
+        syllable's weight.
+
+        Args:
+            text: The word as printed.
+
+        Returns:
+            The readings, or nothing when the word has no division at all.
+        """
+        known = self._cache.get(text)
+        if known is not None:
+            return known
+        profile = self.profiles.for_text(text)
+        word: NormalisedWord = normalise(text, profile)
+        lattice = divisions(word, profile, self.rules)
+        out: list[Reading] = []
+        for division in lattice.divisions:
+            extra = self._licence(word, division, profile)
+            for weighting in weightings(word, division, self.lexicon, self.position):
+                out.append(
+                    Reading(
+                        syllables=weighting.syllables,
+                        cost=weighting.cost + division.cost + extra,
+                        cuts=division.cuts,
+                        rules=weighting.rules,
+                        elidable=_elidable(weighting.syllables[-1]),
+                    )
+                )
+        out.sort(key=lambda reading: (reading.cost, len(reading.syllables)))
+        self._cache[text] = tuple(out)
+        return self._cache[text]
+
+    def _licence(
+        self, word: NormalisedWord, division: Division, profile: OrthographyProfile
+    ) -> int:
+        """Return what the decoder charges for the readings a division takes.
+
+        A vowel pair the profile calls a diphthong is not charged: the lattice already says the two
+        letters stand as one nucleus, and the meter has nothing to add. A pair it does not is a
+        synizesis, and that is the decoder's to price.
+
+        Args:
+            word: The normalised word the division belongs to.
+            division: One of the word's divisions, with the rules that produced it.
+            profile: The orthography the word is read in.
+
+        Returns:
+            The cost of the glides it resolved and of the vowels it joined.
+        """
+        open_roles = roles(word)
+        glides = 0
+        for index, (before, after) in enumerate(zip(open_roles, division.roles, strict=True)):
+            if before == 'ambiguous' and after == 'consonant':
+                if index == 0:
+                    glides += GLIDE_ONSET_COST
+                else:
+                    glides += GLIDE_I_COST if word.normalised[index] == 'i' else GLIDE_U_COST
+        joins = sum(
+            1
+            for rule in division.rules
+            if rule.startswith('join:') and profile.join_cost(rule[5:]) > 0
+        )
+        return glides + joins * JOIN_COST
+
+
+    def options(
+        self,
+        token: Token,
+        following: str,
+        next_token: Token | None,
+        after_silent: bool,
+        prodelided: bool = False,
+    ) -> tuple[Option, ...]:
+        """Return every way a word may fill its place, given what follows it.
+
+        Args:
+            token: The word.
+            following: The consonants that follow the word, which weight its last syllable.
+            next_token: The word after it, or None at the end of the line.
+            after_silent: Whether *following* assumes the next word leaves no syllable.
+            prodelided: Whether the word before it may lose this word's initial vowel, which is
+                the one way an ``est`` contributes no syllable of its own.
+
+        Returns:
+            The options, cheapest first.
+        """
+        soft = next_token is not None and next_token.soft
+        tail = next_token.letters[1:] if next_token is not None and next_token.est else ''
+        found: dict[tuple[tuple[Weight, ...], str], Option] = {}
+        if prodelided:
+            self._keep(
+                found,
+                Option(
+                    weights=(),
+                    syllables=(),
+                    cost=0,
+                    cuts=(),
+                    rules=('prodelision',),
+                    elision=Elided(
+                        kind=Elision.PRODELISION, removed=token.letters[:1], break_at=0
+                    ),
+                    after_silent=after_silent,
+                ),
+            )
+        for reading in self.readings(token.text):
+            self._plain(found, reading, following, soft, after_silent)
+            if soft and reading.elidable:
+                self._elided(found, reading, following, token, after_silent)
+            if tail and reading.elidable:
+                self._prodelided(found, reading, tail, after_silent)
+        return tuple(sorted(found.values(), key=lambda option: option.cost))
+
+    def _keep(self, found: dict[tuple[tuple[Weight, ...], str], Option], option: Option) -> None:
+        """Record an option if it is cheaper than the one already known for its shape.
+
+        Args:
+            found: The options gathered so far.
+            option: The option to record.
+        """
+        key = (option.weights, option.elision.kind if option.elision else '')
+        known = found.get(key)
+        if known is None or option.cost < known.cost:
+            found[key] = option
+
+    def _plain(
+        self,
+        found: dict[tuple[tuple[Weight, ...], str], Option],
+        reading: Reading,
+        following: str,
+        soft: bool,
+        after_silent: bool,
+    ) -> None:
+        """Record the readings that keep every syllable of the word.
+
+        A word that could have elided and did not stands in hiatus, which costs more than
+        eliding does.
+
+        Args:
+            found: The options gathered so far.
+            reading: The reading to finish.
+            following: The consonants that follow the word.
+            soft: Whether the next word begins with a vowel or ``h``.
+            after_silent: Whether the next word is expected to leave no syllable.
+        """
+        last = reading.syllables[-1]
+        licence = HIATUS_COST if soft and reading.elidable else 0
+        if soft and last.coda.endswith('m'):
+            # A final -m before a vowel cannot open the next syllable: it elides or, in hiatus, it
+            # closes this one. Anything else would make `circum` light before `dea`.
+            for weight, extra, tag in _final_m(last):
+                self._keep(
+                    found,
+                    Option(
+                        weights=(*_weights(reading.syllables[:-1]), weight),
+                        syllables=(*_texts(reading.syllables[:-1]), _text(last, last.coda)),
+                        cost=reading.cost + extra + licence,
+                        cuts=reading.cuts,
+                        rules=(*reading.rules, tag),
+                        after_silent=after_silent,
+                    ),
+                )
+            return
+        for weight, extra, tag in weight_options(
+            last.nucleus, '', last.coda + following, False, self.position
+        ):
+            self._keep(
+                found,
+                Option(
+                    weights=(*_weights(reading.syllables[:-1]), weight),
+                    syllables=(*_texts(reading.syllables[:-1]), _text(last, last.coda)),
+                    cost=reading.cost + extra + licence,
+                    cuts=reading.cuts,
+                    rules=(*reading.rules, tag),
+                    after_silent=after_silent,
+                ),
+            )
+
+    def _elided(
+        self,
+        found: dict[tuple[tuple[Weight, ...], str], Option],
+        reading: Reading,
+        following: str,
+        token: Token,
+        after_silent: bool,
+    ) -> None:
+        """Record the readings that elide the word's last syllable.
+
+        The letters the elided syllable began with are still pronounced, so they close the
+        syllable before it: ``multum`` losing ``um`` leaves ``mult``, closed by ``lt``.
+
+        Args:
+            found: The options gathered so far.
+            reading: The reading to elide.
+            following: The consonants that follow the word.
+            token: The word, whose spelling says whether the elision is an enclitic's.
+            after_silent: Whether the next word is expected to leave no syllable.
+        """
+        last = reading.syllables[-1]
+        kept = reading.syllables[:-1]
+        kind = _kind(token)
+        removed = _text(last, last.coda)
+        if not kept:
+            self._keep(
+                found,
+                Option(
+                    weights=(),
+                    syllables=(),
+                    cost=reading.cost + ELISION_COST,
+                    cuts=(),
+                    rules=(*reading.rules, 'elision'),
+                    elision=Elided(kind=kind, removed=removed, break_at=0),
+                    after_silent=after_silent,
+                ),
+            )
+            return
+        closing = kept[-1].coda + last.onset
+        for weight, extra, tag in weight_options(
+            kept[-1].nucleus, '', closing + following, False, self.position
+        ):
+            self._keep(
+                found,
+                Option(
+                    weights=(*_weights(kept[:-1]), weight),
+                    syllables=(*_texts(kept[:-1]), _text(kept[-1], kept[-1].coda)),
+                    cost=reading.cost + extra + ELISION_COST,
+                    cuts=reading.cuts[:-1],
+                    rules=(*reading.rules, tag, 'elision'),
+                    elision=Elided(kind=kind, removed=removed, break_at=0),
+                    after_silent=after_silent,
+                ),
+            )
+
+    def _prodelided(
+        self,
+        found: dict[tuple[tuple[Weight, ...], str], Option],
+        reading: Reading,
+        tail: str,
+        after_silent: bool,
+    ) -> None:
+        """Record the readings that keep the word and absorb the next word's tail.
+
+        Prodelision runs the other way round from an elision: the host keeps its own vowel and
+        the consonants of ``est`` close it, so ``data est`` scans ``da|tast``.
+
+        Args:
+            found: The options gathered so far.
+            reading: The reading whose last syllable absorbs the tail.
+            tail: The letters of the following ``est`` or ``es`` after its initial vowel.
+            after_silent: Always true, since the word after is the one losing a syllable.
+        """
+        last = reading.syllables[-1]
+        closing = last.coda + tail
+        for weight, extra, tag in weight_options(last.nucleus, '', closing, False, self.position):
+            self._keep(
+                found,
+                Option(
+                    weights=(*_weights(reading.syllables[:-1]), weight),
+                    syllables=(*_texts(reading.syllables[:-1]), _text(last, closing)),
+                    cost=reading.cost + extra + PRODELISION_COST,
+                    cuts=reading.cuts,
+                    rules=(*reading.rules, tag, 'prodelision'),
+                    after_silent=after_silent,
+                ),
+            )
+
+
+def _weights(syllables: Sequence[Syllable]) -> tuple[Weight, ...]:
+    """Return the weights of syllables the division and the vowel already decided.
+
+    Args:
+        syllables: The syllables of one reading, the last of which may be open.
+
+    Returns:
+        One weight per syllable.
+    """
+    return tuple(syllable.weight for syllable in syllables)
+
+
+def _texts(syllables: Sequence[Syllable]) -> tuple[str, ...]:
+    """Return each syllable spelled as its parts spell it.
+
+    Args:
+        syllables: The syllables of one reading.
+
+    Returns:
+        One string per syllable, of normalised letters.
+    """
+    return tuple(_text(syllable, syllable.coda) for syllable in syllables)
+
+
+def _text(syllable: Syllable, coda: str) -> str:
+    """Return one syllable's letters, with its coda possibly extended by a neighbour.
+
+    Args:
+        syllable: The syllable.
+        coda: The consonants closing it, which may include letters of a syllable that elided.
+
+    Returns:
+        The onset, the nucleus and the coda, as normalised letters.
+    """
+    return syllable.onset + syllable.nucleus.letters + coda
+
+
+def _final_m(syllable: Syllable) -> tuple[tuple[Weight, int, str], ...]:
+    """Return the weights a syllable closed by a word-final ``m`` may carry before a vowel.
+
+    A final ``m`` is a consonant that closes the syllable but never opens the next one, so the
+    syllable is heavy. Allen states that it makes position before a consonant and is lost before a
+    vowel (p. 30); the reading that keeps it is the hiatus, and it stays heavy there.
+
+    Args:
+        syllable: The word's last syllable.
+
+    Returns:
+        The weight with its cost and a tag.
+    """
+    return ((Weight.LONG, 0, 'final-m'),)
+
+
+def _elidable(syllable: Syllable) -> bool:
+    """Return whether a word's last syllable may be elided.
+
+    A diphthong elides as readily as a single vowel, which gold confirms: `quae` before `in` loses
+    its syllable in *Aeneid* 1.109.
+
+    Args:
+        syllable: The word's last syllable.
+
+    Returns:
+        True when every letter of its nucleus is an elidable vowel and nothing but ``m`` follows.
+    """
+    return all(char in ELIDABLE for char in syllable.nucleus.letters) and syllable.coda in ('', 'm')
+
+
+def _kind(token: Token) -> Elision:
+    """Return which of the three phenomena an elision of this word's last syllable is.
+
+    Args:
+        token: The word being elided.
+
+    Returns:
+        ``enclitic`` when a host stands before the ``-que`` inside the word, else ``standard``.
+    """
+    letters = token.letters
+    if (
+        letters.endswith('que')
+        and letters not in NOT_ENCLITIC
+        and any(char in ELIDABLE for char in letters[:-3])
+    ):
+        return Elision.ENCLITIC
+    return Elision.STANDARD
+
+
+def _fits(option: Option, pending: Pending) -> bool:
+    """Return whether an option satisfies what the word before it required.
+
+    ``none`` is the absence of a requirement, not a demand that the word be heard: a word may
+    elide entirely of its own accord, and only the word before it has an opinion about whether it
+    does.
+
+    Args:
+        option: The option being considered for a word.
+        pending: What that word must be doing, from :func:`_pending_for`.
+
+    Returns:
+        True if the option is compatible.
+    """
+    if pending == NONE:
+        return True
+    if option.elision is None:
+        return False
+    if pending == OWN:
+        return option.silent and option.elision.kind is not Elision.PRODELISION
+    return option.silent and option.elision.kind is Elision.PRODELISION
+
+
+def _pending_for(option: Option) -> Pending:
+    """Return what the word after *option* must be doing.
+
+    Args:
+        option: The option chosen for a word.
+
+    Returns:
+        ``prodelided`` after a word that prodelided, ``own`` after one that assumed its neighbour
+        leaves no syllable, and ``none`` otherwise.
+    """
+    if option.elision is not None and option.elision.kind is Elision.PRODELISION:
+        return PRODELIDED
+    return OWN if option.after_silent else NONE
+
+
+def _following(tokens: Sequence[Token], index: int, silent: bool) -> str:
+    """Return the consonants that follow one word of the line.
+
+    Args:
+        tokens: The line's words.
+        index: The word whose last syllable is being weighted.
+        silent: Whether the word after it is expected to leave no syllable behind, in which case
+            its own consonants still stand and the word after it follows them.
+
+    Returns:
+        The consonant run, possibly empty.
+    """
+    if index + 1 >= len(tokens):
+        return ''
+    run = tokens[index + 1].onset
+    if silent and index + 2 < len(tokens):
+        run += tokens[index + 2].onset
+    return run
+
+
+def _option_sets(tokens: Sequence[Token], reader: Reader) -> tuple[tuple[Option, ...], ...]:
+    """Return every option of every word, cheap answers first.
+
+    A word's last syllable is weighted against what follows it, and what follows differs when the
+    next word leaves no syllable behind. Both readings are generated whenever they differ, and
+    each option records which one it was built from.
+
+    Args:
+        tokens: The line's words.
+        reader: The reader that turns a word into readings.
+
+    Returns:
+        One tuple of options per word.
+    """
+    out = []
+    for index, token in enumerate(tokens):
+        following = tokens[index + 1] if index + 1 < len(tokens) else None
+        prodelidable = following is not None and following.est and token.elidable
+        prodelided = index > 0 and token.est and tokens[index - 1].elidable
+        found: dict[tuple[tuple[Weight, ...], str, bool], Option] = {}
+        for after_silent in (False, True):
+            run = _following(tokens, index, after_silent)
+            if after_silent and run == _following(tokens, index, False) and not prodelidable:
+                continue
+            for option in reader.options(token, run, following, after_silent, prodelided):
+                key = (
+                    option.weights,
+                    option.elision.kind if option.elision else '',
+                    option.after_silent,
+                )
+                known = found.get(key)
+                if known is None or option.cost < known.cost:
+                    found[key] = option
+        out.append(tuple(sorted(found.values(), key=lambda option: option.cost)))
+    return tuple(out)
+
+
+def _solve(
+    options: Sequence[Sequence[Option]],
+    accept: Callable[[State], bool],
+) -> tuple[int, tuple[Option, ...]] | None:
+    """Return the cheapest way to fill the template, or None when there is none.
+
+    The search keeps, for each word and each position of the template, only the cheapest way of
+    arriving there, which is what makes the cost of a line linear in its words.
+
+    Args:
+        options: One tuple of options per word.
+        accept: Whether the state left after the last word fills the template.
+
+    Returns:
+        The cost of the parse and the option chosen for each word, or None.
+    """
+    count = len(options)
+    memo: dict[tuple[int, State, Pending], tuple[int, tuple[Option, ...]] | None] = {}
+
+    def best(index: int, state: State, pending: Pending) -> tuple[int, tuple[Option, ...]] | None:
+        if index == count:
+            return (0, ()) if pending == NONE and accept(state) else None
+        key = (index, state, pending)
+        if key in memo:
+            return memo[key]
+        found: tuple[int, tuple[Option, ...]] | None = None
+        for option in options[index]:
+            if not _fits(option, pending):
+                continue
+            following = advance(state, option.weights)
+            if following is None:
+                continue
+            rest = best(index + 1, following, _pending_for(option))
+            if rest is None:
+                continue
+            total = option.cost + rest[0]
+            if found is None or total < found[0]:
+                found = (total, (option, *rest[1]))
+        memo[key] = found
+        return found
+
+    return best(0, START, NONE)
+
+
+def _prune(option: Option) -> Option | None:
+    """Return the same option with its last syllable left outside the template.
+
+    Args:
+        option: An option of the line's last word.
+
+    Returns:
+        The option with one syllable fewer, or None when it has none to give.
+    """
+    if not option.weights:
+        return None
+    return replace(
+        option,
+        weights=option.weights[:-1],
+        syllables=option.syllables[:-1],
+        extra=option.syllables[-1],
+    )
+
+
+def _state_of(path: Sequence[Option]) -> State | None:
+    """Return the template position a parse leaves the matcher in.
+
+    Args:
+        path: The option chosen for each word.
+
+    Returns:
+        The state, or None if the parse does not fit the template at all.
+    """
+    state: State | None = START
+    for option in path:
+        if state is None:
+            return None
+        state = advance(state, option.weights)
+    return state
+
+
+def _feet(state: State, count: int) -> tuple[int, ...]:
+    """Return the foot each syllable of a filled template falls in.
+
+    Args:
+        state: The state left after the last word.
+        count: How many syllables the parse used.
+
+    Returns:
+        One foot number per syllable, counting from one; empty when no template is filled.
+    """
+    for variant, offset in state:
+        if offset == len(VARIANTS[variant]):
+            boundaries = BOUNDARIES[variant]
+            return tuple(
+                1 + sum(1 for boundary in boundaries if boundary <= place) for place in range(count)
+            )
+    return ()
+
+
+def _result(found: tuple[int, tuple[Option, ...]], status: str) -> Scan:
+    """Assemble the record of one scanned line.
+
+    Args:
+        found: The cost of the parse and the option chosen for each word.
+        status: What the line turned out to be.
+
+    Returns:
+        The scan.
+    """
+    cost, path = found
+    options = tuple(
+        replace(option, elision=replace(option.elision, break_at=index + 1))
+        if option.elision is not None
+        else option
+        for index, option in enumerate(path)
+    )
+    marks = ''.join(
+        ('S' if weight is Weight.LONG else 'w') + '.'
+        for option in options
+        for weight in option.weights
+    )
+    state = _state_of(options)
+    count = sum(len(option.weights) for option in options)
+    filled = status in (OK, HYPERMETRIC) and state is not None
+    return Scan(
+        status=status,
+        cost=cost,
+        options=options,
+        marks=marks + '|',
+        feet=_feet(state, count) if filled and state is not None else (),
+        extra=''.join(option.extra for option in options),
+        reached=feet_filled(state) if state is not None else 0,
+    )
+
+
+def scan_line(tokens: Sequence[Token], reader: Reader) -> Scan:
+    """Scan one line, assuming it is a hexameter.
+
+    The line is tried as a whole verse first, then as one syllable more than a verse, then as a
+    fragment of one. A line that is none of the three is reported as unscannable rather than
+    forced into the nearest shape.
+
+    Args:
+        tokens: The line's words, in order.
+        reader: The reader that turns a word into readings.
+
+    Returns:
+        The scan, whose status is ``ok``, ``hypermetric``, ``partial`` or ``unscannable``.
+    """
+    if not tokens:
+        return Scan(status=UNSCANNABLE, cost=0, options=(), note='no words')
+    options = _option_sets(tokens, reader)
+    if any(not word for word in options):
+        return Scan(status=UNSCANNABLE, cost=0, options=(), note='a word with no reading')
+    found = _solve(options, complete)
+    if found is not None:
+        return _result(found, OK)
+    pruned = (*options[:-1], tuple(item for item in map(_prune, options[-1]) if item is not None))
+    if pruned[-1]:
+        found = _solve(pruned, complete)
+        if found is not None:
+            return _result(found, HYPERMETRIC)
+    found = _solve(options, lambda state: True)
+    if found is None or sum(len(option.weights) for option in found[1]) < 2:
+        return Scan(
+            status=UNSCANNABLE,
+            cost=0,
+            options=tuple(word[0] for word in options),
+            note='no prefix of the template',
+            path=False,
+        )
+    return _result(found, PARTIAL)
+
+
+
+
+
+
+

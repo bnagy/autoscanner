@@ -1,0 +1,583 @@
+"""Scan the Aeneid as hexameters, and measure the result against two oracles.
+
+This is the experiment the handoff asks for: a scanner that assumes hexameter, accepts only the
+divisions the lattice allows, infers elision rather than reading it, and reports one record per
+line. The records are compared against hypotactic gold, syllable by syllable, and against
+pedecerto, which is an independent opinion and a licence to quote only aggregates from
+(CC BY-NC-ND 4.0, `docs/data.md`).
+
+Run it from the repository root with the project interpreter:
+
+    /Users/ben/venv/py314/bin/python spike/scan_aeneid.py --limit 200
+
+The artefacts it reads are rebuilt with `autoscanner build-gold` and `autoscanner build-lexicon`;
+`docs/handoff.md` records the commands and the digests.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections import Counter
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, TextIO
+
+import hexameter
+
+from autoscanner.model import Line, Weight
+from autoscanner.orthography import KB_ROOT, OrthographyProfiles, load_profile, normalise
+from autoscanner.quantity import Lexicon, load_position_rules
+from autoscanner.syllabify import load_rules
+
+#: The author and work this experiment is about.
+AUTHOR, WORK = 'Vergil', 'Aeneid'
+
+#: Where the artefacts and the second oracle live unless the caller says otherwise.
+ARTEFACT = Path('/tmp/autoscan-gold2')
+LEXICON = Path('/tmp/autoscan-lexicon-full')
+PEDECERTO = Path('datasets/allpedecertoscans/VERG-aene.xml')
+OUT = Path('/tmp/autoscan-aeneid.jsonl')
+
+#: What a pedecerto slot code says about the syllable's weight. ``X`` is the line-final anceps.
+SLOTS: dict[str, str] = {'A': 'S', 'T': 'S', 'b': 'w', 'c': 'w', 'X': 'x'}
+
+
+def marks_of(weights: Sequence[Weight]) -> str:
+    """Return a weight sequence as the letters the comparison uses.
+
+    Args:
+        weights: The weights of a line's syllables.
+
+    Returns:
+        ``S`` for a heavy syllable and ``w`` for a light one.
+    """
+    return ''.join('S' if weight is Weight.LONG else 'w' for weight in weights)
+
+
+def gold_marks(line: Line) -> str:
+    """Return the weight sequence gold gives a line, with elided syllables dropped.
+
+    Args:
+        line: The verse.
+
+    Returns:
+        The sequence, as ``S`` and ``w``.
+    """
+    return ''.join(
+        'S' if syllable.weight is Weight.LONG else 'w'
+        for word in line.words
+        for syllable in word.syllables
+        if syllable.weight in (Weight.LONG, Weight.SHORT)
+    )
+
+
+def gold_words(line: Line) -> list[tuple[str, ...]]:
+    """Return each word's weights as gold gives them, with elided syllables dropped.
+
+    Args:
+        line: The verse.
+
+    Returns:
+        One string of ``S`` and ``w`` per word.
+    """
+    return [
+        ''.join(
+            'S' if syllable.weight is Weight.LONG else 'w'
+            for syllable in word.syllables
+            if syllable.weight in (Weight.LONG, Weight.SHORT)
+        )
+        for word in line.words
+    ]
+
+
+def agree(ours: str, theirs: str, anceps: bool = True) -> bool:
+    """Return whether two weight sequences say the same thing.
+
+    The last position of a line is an anceps, which admits either weight, so by default it is not
+    counted as a disagreement: a scanner is not wrong to say a syllable is heavy where the meter
+    allows it to be light.
+
+    Args:
+        ours: The scanned sequence.
+        theirs: The oracle's sequence.
+        anceps: Whether to leave the last position out of the comparison.
+
+    Returns:
+        True when the sequences agree on every position compared.
+    """
+    if len(ours) != len(theirs):
+        return False
+    return ours[:-1] == theirs[:-1] if anceps else ours == theirs
+
+
+def _slots(sy: str) -> list[str]:
+    """Return the slots a pedecerto ``sy`` string names.
+
+    The string is a run of foot numbers with a slot letter after each, such as ``1A1b1c2A``,
+    which is four slots and not one.
+
+    Args:
+        sy: The ``sy`` attribute of a pedecerto word.
+
+    Returns:
+        The slots, in order.
+    """
+    import re
+
+    return [slot for slot in re.findall(r'\d+[A-Za-z]', sy) if slot[-1] in SLOTS]
+
+
+@dataclass(frozen=True, slots=True)
+class PedecertoWord:
+    """One word of a pedecerto line: its slots, its caesura code and its figure."""
+
+
+    text: str
+    letters: str
+    slots: tuple[str, ...]
+    wb: str
+    mf: str
+
+    @property
+    def marks(self) -> str:
+        """Return the word's weights, as the comparison letters.
+
+        Returns:
+            One ``S`` or ``w`` per slot, with ``x`` where pedecerto leaves the weight open.
+        """
+        return ''.join(SLOTS[slot[-1]] for slot in self.slots)
+
+
+def load_pedecerto(
+    path: Path, profiles: OrthographyProfiles
+) -> dict[tuple[str, str], tuple[PedecertoWord, ...]]:
+    """Read pedecerto's scansions of one work.
+
+    Args:
+        path: The XML file to read.
+        profiles: The orthographies a word is read in.
+
+    Returns:
+        The words of each line, keyed by book and line number as text.
+    """
+    import xml.etree.ElementTree as ElementTree
+
+    root = ElementTree.parse(path).getroot()
+    out: dict[tuple[str, str], tuple[PedecertoWord, ...]] = {}
+    for division in root.iter('division'):
+        book = str(division.get('title', ''))
+        for line in division.iter('line'):
+            words = []
+            for word in line.iter('word'):
+                text = word.text or ''
+                letters = normalise(text, profiles.for_text(text)).normalised
+                slots = tuple(_slots(word.get('sy', '')))
+                words.append(
+                    PedecertoWord(
+                        text=text,
+                        letters=letters,
+                        slots=slots,
+                        wb=str(word.get('wb', '')),
+                        mf=str(word.get('mf', '')),
+                    )
+                )
+            out[(book, str(line.get('name', '')))] = tuple(words)
+    return out
+
+
+def align(ours: list[str], theirs: list[str]) -> list[tuple[int, int]]:
+    """Return the pairs of words two lines spell the same way.
+
+    Pedecerto prints its own orthography, so a word is aligned only when its letters match
+    exactly; anything else is left out of the comparison rather than guessed at.
+
+    Args:
+        ours: The letters of the artefact's words.
+        theirs: The letters of pedecerto's words.
+
+    Returns:
+        ``(index in ours, index in theirs)`` for each word that matches.
+    """
+    import difflib
+
+    pairs = []
+    matcher = difflib.SequenceMatcher(a=ours, b=theirs, autojunk=False)
+    for block in matcher.get_matching_blocks():
+        for offset in range(block.size):
+            pairs.append((block.a + offset, block.b + offset))
+    return pairs
+
+
+def _compare(ours: str, theirs: str) -> tuple[int, int, bool]:
+    """Compare two weight strings for one word.
+
+    Args:
+        ours: The scanned weights of the word.
+        theirs: The oracle's weights, in which ``x`` accepts either reading.
+
+    Returns:
+        The agreeing positions, the disagreeing ones, and whether the counts matched at all.
+    """
+    if len(ours) != len(theirs):
+        return 0, 0, False
+    same = sum(1 for left, right in zip(ours, theirs, strict=True) if right == 'x' or left == right)
+    return same, len(ours) - same, True
+
+
+def measure(
+    lines: list[tuple[str, Line]],
+    reader: hexameter.Reader,
+    pedecerto: dict[tuple[str, str], tuple[PedecertoWord, ...]],
+    out: Path,
+) -> Counter[str]:
+    """Scan each line, compare it with both oracles, write the records and count the results.
+
+    Args:
+        lines: The verses, each with the book it belongs to.
+        reader: The reader that turns a word into readings.
+        pedecerto: The second oracle, keyed by book and line number.
+        out: The JSONL file to write one record per line to.
+
+    Returns:
+        The counters the report is printed from.
+    """
+    counts: Counter[str] = Counter()
+    wrong: Counter[str] = Counter()
+    with out.open('w', encoding='utf-8') as handle:
+        for book, line in lines:
+            counts['lines'] += 1
+            tokens = [hexameter.token_of(word.text, reader.profiles) for word in line.words]
+            scan = hexameter.scan_line(tokens, reader)
+            counts[f'status:{scan.status}'] += 1
+            if scan.note:
+                counts[f'note:{scan.note}'] += 1
+            ours = marks_of([weight for option in scan.options for weight in option.weights])
+            theirs = gold_marks(line)
+            counts['sequence_agree'] += agree(ours, theirs)
+            counts['sequence_strict'] += agree(ours, theirs, anceps=False)
+            counts['sequence_same_length'] += len(ours) == len(theirs)
+            ours_words = (
+                [marks_of(option.weights) for option in scan.options]
+                if len(scan.options) == len(tokens)
+                else [''] * len(tokens)
+            )
+            theirs_words = gold_words(line)
+            elided_gold = {
+                index
+                for index, word in enumerate(line.words)
+                if any(syllable.weight is Weight.ELIDED for syllable in word.syllables)
+            }
+            elided_ours = {
+                index for index, option in enumerate(scan.options) if option.elision is not None
+            }
+            counts['elided_gold'] += len(elided_gold)
+            counts['elided_ours'] += len(elided_ours)
+            counts['elided_both'] += len(elided_gold & elided_ours)
+            for option in scan.options:
+                if option.elision is not None:
+                    counts[f'elision:{option.elision.kind}'] += 1
+            for index, (mine, other) in enumerate(zip(ours_words, theirs_words, strict=True)):
+                counts['words'] += 1
+                same, different, matched = _compare(mine, other)
+                counts['word_agree'] += same
+                counts['word_disagree'] += different
+                counts['word_compared'] += same + different
+                if not matched:
+                    counts['word_count_mismatch'] += 1
+                if (not matched or different) and index < len(tokens):
+                    wrong[tokens[index].letters] += 1
+            record = _record(book, line, scan, tokens, pedecerto.get((book, line.number)))
+            counts['pedecerto_lines'] += record['pedecerto'] is not None
+            ped = record['pedecerto']
+            if ped is not None:
+                counts['pedecerto_words'] += ped['words']
+                counts['pedecerto_agree'] += ped['agree']
+                counts['pedecerto_disagree'] += ped['disagree']
+                counts['pedecerto_count_mismatch'] += ped['count_mismatch']
+                counts['pedecerto_elision_both'] += ped['elision_both']
+                counts['pedecerto_elision_ours_only'] += ped['elision_ours_only']
+                counts['pedecerto_elision_ped_only'] += ped['elision_ped_only']
+                second = ''.join(word.marks for word in pedecerto[(book, line.number)])
+                counts['ped_line_agree'] += agree(ours, second)
+                counts['ped_line_same_length'] += len(ours) == len(second)
+                counts['oracle_agree'] += agree(theirs, second)
+            handle.write(json.dumps(record, ensure_ascii=False) + '\n')
+    for letters, count in wrong.most_common(20):
+        counts[f'wrong:{letters}'] = count
+    return counts
+
+
+def _word(token: hexameter.Token, option: hexameter.Option | None, chosen: bool) -> dict[str, Any]:
+    """Return one word of a line's record.
+
+    Args:
+        token: The word as the scanner read it.
+        option: The reading chosen for it, or None when the line has none.
+        chosen: Whether *option* belongs to a parse of the line. When it does not, it is the
+            word's cheapest reading and the record says so rather than passing it off as a
+            scansion.
+
+    Returns:
+        The word's record, ready to serialise.
+    """
+    if option is None:
+        return {
+            'text': token.text,
+            'chosen': False,
+            'syllables': '',
+            'weights': '',
+            'cost': 0,
+            'elision': None,
+        }
+    elision = option.elision
+    return {
+        'text': token.text,
+        'chosen': chosen,
+        'syllables': '|'.join(option.syllables),
+        'weights': marks_of(option.weights),
+        'cost': option.cost,
+        'elision': None
+        if elision is None
+        else {
+            'kind': elision.kind.value,
+            'removed': elision.removed,
+            'break': elision.break_at,
+        },
+    }
+
+
+def _record(
+    book: str,
+    line: Line,
+    scan: hexameter.Scan,
+    tokens: list[hexameter.Token],
+    ped: tuple[PedecertoWord, ...] | None,
+) -> dict[str, Any]:
+    """Build the JSON record of one scanned line.
+
+    Args:
+        book: The book the line belongs to.
+        line: The verse.
+        scan: What the scanner made of it.
+        tokens: The line's words, as the scanner read them.
+        ped: Pedecerto's words for the line, or None when it has none.
+
+    Returns:
+        The record, ready to serialise.
+    """
+    ours_words = [marks_of(option.weights) for option in scan.options]
+    if len(ours_words) != len(tokens):
+        ours_words = [''] * len(tokens)
+    gold = gold_words(line)
+    record: dict[str, Any] = {
+        'book': book,
+        'line': line.number,
+        'status': scan.status,
+        'note': scan.note,
+        'path': scan.path,
+        'cost': scan.cost,
+        'syllables': scan.syllables,
+        'marks': scan.marks,
+        'extra': scan.extra,
+        'feet': list(scan.feet),
+        'reached': scan.reached,
+        'words': [
+            _word(token, scan.options[index] if index < len(scan.options) else None, scan.path)
+            for index, token in enumerate(tokens)
+        ],
+        'gold': {
+            'marks': gold_marks(line),
+            'words': gold,
+            'same_length': len(ours_words) == len(gold),
+        },
+        'pedecerto': None,
+    }
+    if ped is None:
+        return record
+    pairs = align([token.letters for token in tokens], [word.letters for word in ped])
+    agree = disagree = mismatch = 0
+    both = ours_only = ped_only = 0
+    for mine, theirs in pairs:
+        same, different, matched = _compare(ours_words[mine], ped[theirs].marks)
+        if not matched:
+            mismatch += 1
+        else:
+            agree += same
+            disagree += different
+        elided = (
+            mine < len(scan.options) and scan.options[mine].elision is not None
+        )
+        figure = ped[theirs].mf
+        if elided and figure in ('SY', 'PE'):
+            both += 1
+        elif elided:
+            ours_only += 1
+        elif figure in ('SY', 'PE'):
+            ped_only += 1
+    record['pedecerto'] = {
+        'words': len(pairs),
+        'agree': agree,
+        'disagree': disagree,
+        'count_mismatch': mismatch,
+        'elision_both': both,
+        'elision_ours_only': ours_only,
+        'elision_ped_only': ped_only,
+    }
+    return record
+
+
+def read_lines(artefact: Path, limit: int, book: str | None) -> list[tuple[str, Line]]:
+    """Read the verses of the Aeneid from the gold artefact.
+
+    Args:
+        artefact: The directory holding ``gold.jsonl``.
+        limit: How many lines to read, or 0 for all of them.
+        book: A book number to restrict the run to, or None for every book.
+
+    Returns:
+        Each verse with the book it belongs to, in artefact order.
+    """
+    out: list[tuple[str, Line]] = []
+    with (artefact / 'gold.jsonl').open(encoding='utf-8') as handle:
+        for raw in handle:
+            record = json.loads(raw)
+            poem = record['poem']
+            if (poem['author'], poem['work']) != (AUTHOR, WORK):
+                continue
+            number = str(poem.get('subwork') or '').split()[-1]
+            if book is not None and number != book:
+                continue
+            out.append((number, Line.from_dict(record['line'])))
+            if limit and len(out) >= limit:
+                break
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run the experiment and print what it measured.
+
+    Args:
+        argv: The arguments to parse, defaulting to the process arguments.
+
+    Returns:
+        The process exit status.
+    """
+    parser = argparse.ArgumentParser(
+        description='Scan the Aeneid and measure it against two oracles.'
+    )
+    parser.add_argument('--artefact', type=Path, default=ARTEFACT)
+    parser.add_argument('--lexicon', type=Path, default=LEXICON)
+    parser.add_argument('--pedecerto', type=Path, default=PEDECERTO)
+    parser.add_argument('--out', type=Path, default=OUT)
+    parser.add_argument('--limit', type=int, default=0, help='stop after N lines')
+    parser.add_argument('--book', default=None, help='restrict the run to one book')
+    parser.add_argument('--glide-i', type=int, default=None, help='what an i-glide costs')
+    parser.add_argument('--glide-u', type=int, default=None, help='what a u-glide costs')
+    parser.add_argument('--join', type=int, default=None, help='what joining two vowels costs')
+    args = parser.parse_args(argv)
+    if args.glide_i is not None:
+        hexameter.GLIDE_I_COST = args.glide_i
+    if args.glide_u is not None:
+        hexameter.GLIDE_U_COST = args.glide_u
+    if args.join is not None:
+        hexameter.JOIN_COST = args.join
+
+    profiles = OrthographyProfiles(
+        latin=load_profile(KB_ROOT / 'orthography' / 'classical.toml'),
+        greek=load_profile(KB_ROOT / 'orthography' / 'greek.toml'),
+    )
+    reader = hexameter.Reader(
+        profiles,
+        load_rules(KB_ROOT / 'syllabify' / 'latin.toml'),
+        load_position_rules(KB_ROOT / 'quantity' / 'position.toml'),
+        Lexicon.load(args.lexicon / 'lexicon.jsonl'),
+    )
+    pedecerto = (
+        load_pedecerto(args.pedecerto, profiles) if args.pedecerto.exists() else {}
+    )
+    lines = read_lines(args.artefact, args.limit, args.book)
+    counts = measure(lines, reader, pedecerto, args.out)
+    report(counts, sys.stdout)
+    print(f'records: {args.out}')
+    return 0
+
+
+def report(counts: Counter[str], stream: TextIO) -> None:
+    """Print what the run measured, line first and word behind it.
+
+    The line is the unit the scanner is judged on. A line either ends up with the weights the
+    oracle gives it or it does not, and a word-level share can look healthy while a line carries
+    one error that moves every weight after it. The word figures are printed underneath as the
+    diagnosis of the line figure, never as the headline.
+
+    Args:
+        counts: The counters :func:`measure` returned.
+        stream: Where the report goes.
+    """
+    lines = counts['lines'] or 1
+    print(f'lines {counts["lines"]}', file=stream)
+    for status in ('ok', 'hypermetric', 'partial', 'unscannable'):
+        found = counts[f'status:{status}']
+        print(f'  {status:<12} {found:6d}  {found / lines:8.4%}', file=stream)
+    for note in sorted(key for key in counts if key.startswith('note:')):
+        print(f'  {note:<24} {counts[note]:6d}', file=stream)
+    for label, key in (
+        ('line ~ gold', 'sequence_agree'),
+        ('line = gold', 'sequence_strict'),
+        ('line = gold length', 'sequence_same_length'),
+        ('line ~ pedecerto', 'ped_line_agree'),
+        ('line = pedecerto length', 'ped_line_same_length'),
+        ('gold ~ pedecerto', 'oracle_agree'),
+    ):
+        print(f'  {label:<22} {counts[key]:6d}  {counts[key] / lines:8.4%}', file=stream)
+    compared = counts['word_compared'] or 1
+    print(
+        f'diagnosis: words {counts["words"]} compared {counts["word_compared"]} '
+        f'weight agree {counts["word_agree"] / compared:8.4%} '
+        f'count mismatch {counts["word_count_mismatch"] / (counts["words"] or 1):8.4%}',
+        file=stream,
+    )
+    ours = counts['elided_ours'] or 1
+    gold = counts['elided_gold'] or 1
+    print(
+        f'  elision ours {counts["elided_ours"]} gold {counts["elided_gold"]} '
+        f'both {counts["elided_both"]} precision {counts["elided_both"] / ours:8.4%} '
+        f'recall {counts["elided_both"] / gold:8.4%}',
+        file=stream,
+    )
+    for kind in ('standard', 'prodelision', 'enclitic'):
+        print(f'  {kind:<12} {counts[f"elision:{kind}"]:6d}', file=stream)
+    both = counts['pedecerto_elision_both']
+    ours_only = counts['pedecerto_elision_ours_only']
+    ped_only = counts['pedecerto_elision_ped_only']
+    print(
+        f'  elision vs pedecerto both {both} ours_only {ours_only} its_only {ped_only} '
+        f'precision {both / (both + ours_only or 1):8.4%} '
+        f'recall {both / (both + ped_only or 1):8.4%}',
+        file=stream,
+    )
+    ped_total = counts['pedecerto_words'] or 1
+    ped_words = counts['pedecerto_agree'] + counts['pedecerto_disagree'] or 1
+    print(
+        f'  pedecerto words {counts["pedecerto_words"]} weight agree '
+        f'{counts["pedecerto_agree"] / ped_words:8.4%} '
+        f'count mismatch {counts["pedecerto_count_mismatch"] / ped_total:8.4%}',
+        file=stream,
+    )
+    for letters, count in sorted(
+        ((key[6:], value) for key, value in counts.items() if key.startswith('wrong:')),
+        key=lambda item: -item[1],
+    ):
+        print(f'  wrong {letters:<14} {count:5d}', file=stream)
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
+
+
+
+
+
