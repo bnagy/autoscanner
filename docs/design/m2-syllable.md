@@ -12,8 +12,9 @@ indices, `syllables()` turns that into strings, and the parts are computed on de
 the vowel index and a diphthong flag per syllable, `_coda_and_onset` returns two strings, and
 `mine._onset` does its own version of the second for the miner. Quantity is attached to a letter, so a
 diphthong — a nucleus of two letters that is long as a unit — has to be handled by forcing a length
-(`_reading_lengths`), excluded from the measurement (`measure_quantity`), and mislabelled in the weight
-tags (`long-vowel` for a nucleus whose letters are individually unknown).
+(`_reading_lengths`), excluded from the measurement (`measure_quantity`), mislabelled in the weight tags
+(`long-vowel` for a nucleus whose letters are individually unknown), and recognised from a hardcoded
+eight-pair set (`DIPHTHONGS`) that agrees with neither the profile nor the division.
 
 This note makes the syllable a type, moves `Length` onto its nucleus, and derives weight in one place.
 The reasons for doing it now rather than after M3 are that the decoder consumes these types, that the
@@ -80,29 +81,43 @@ its weight depends on the first consonant of the following word.
 ## 3. Invariants
 
 1. **A diphthong is long by nature.** Its kind settles its length, and no reading, macron or position
-   rule can make it short. A nucleus of two letters that the profile does not join is two nuclei, not
-   one, and the division has already said which it is.
-2. **Quantity belongs to the nucleus.** `Length` appears nowhere else in the analysis: not on a letter,
+   rule can make it short.
+2. **The kind follows the division.** A nucleus is a diphthong exactly when the division put two
+   adjacent vowel letters in one syllable, and the cost that division paid for the grouping is the
+   lattice's business, not the nucleus's. The profile prices `eu` and `ei` at 1 rather than 0 because
+   the corpus divides them more often than it joins them, and the joined readings are still the ones
+   that make `Orpheus` two syllables and `Achilleus` three; a rule that asked the profile for a verdict
+   would throw those readings away.
+3. **Quantity belongs to the nucleus.** `Length` appears nowhere else in the analysis: not on a letter,
    not on a syllable, and not on a weighting except through its syllables.
-3. **`Letter.long` is evidence, not a conclusion.** It records what the text printed, and a nucleus
+4. **`Letter.long` is evidence, not a conclusion.** It records what the text printed, and a nucleus
    takes its length from it only through the evidence ladder of
    [`m2-quantity.md`](m2-quantity.md) §6, at the cost that ladder assigns.
-4. **Weight is derived once, in `weight_of`.** Nothing else may set a syllable's weight, and the tag
+5. **Weight is derived once, in `weight_of`.** Nothing else may set a syllable's weight, and the tag
    that comes back names what decided it, which is `diphthong` where the nucleus is one.
-5. **A syllable's parts are nullable at the ends and never in the middle.** An onset may be empty, a
+6. **A syllable's parts are nullable at the ends and never in the middle.** An onset may be empty, a
    coda may be empty, and a nucleus never is; a span with no vowel is not a syllable and is counted
    rather than returned.
-6. **The artefact is unchanged.** A reading states one length per vowel letter, because it cannot know
+7. **The artefact is unchanged.** A reading states one length per vowel letter, because it cannot know
    the division; the grouping into nuclei happens in `structure`.
-7. **Determinism and purity.** The same word, division, lengths and rules give the same syllables in
+8. **Determinism and purity.** The same word, division, lengths and rules give the same syllables in
    the same order, and no function here reads global state.
 
 ## 4. Algorithm
 
 **Build the nuclei.** For each syllable span, the onset is the letters before the first vowel, the coda
 is the letters after the last vowel, and the nucleus is what remains. A span whose remainder is empty
-is not a syllable. The nucleus is a diphthong when it is two adjacent letters that the profile joins at
-cost 0, which is the same test the division used to make the cut; otherwise it is a single vowel.
+is not a syllable. A nucleus of one vowel letter is a `VOWEL`; a nucleus of two adjacent vowel letters
+is a `DIPHTHONG`, because the division joined them and paid the profile's price for doing so. The
+profile is not consulted again here, and must not be: its costs price a grouping in the lattice, and
+they do not classify the result.
+
+That distinction is what keeps the Greek names working. `Orpheus` has two divisions, one of two
+syllables (`or|pheus`) and one of three (`or|phe|us`), and the two-syllable reading exists only because
+the lattice may join `eu` at the profile's cost of 1. `Achilleus` has twelve divisions over three and
+four syllables, and `cui` and `huius` have both a monosyllabic and a longer reading. A rule that
+declared a nucleus a diphthong only where the profile charges nothing would reject every one of those
+joined readings, which is the ambiguity the meter is there to settle.
 
 **Give each nucleus a length.** A diphthong is `LONG` with the evidence `diphthong`. A single vowel
 takes the length at its ordinal from `lengths`, which the caller built either from a lexicon reading or
@@ -125,7 +140,8 @@ consume at M3.
 | a syllable span holds no vowel | not a syllable; counted as `empty_nucleus` and the division is skipped |
 | a span holds three or more vowels | the division is rejected, since the grouping should have cut it |
 | a reading does not cover a nucleus's ordinal | that nucleus is `UNKNOWN` with evidence `no_reading` |
-| a nucleus is two letters the profile does not join | two nuclei, which means the division was misread; rejected |
+| a nucleus is two vowel letters the division did not join | impossible: the span defines the nucleus |
+| a nucleus holds two vowels that are not adjacent | the division is malformed; counted as `split_nucleus` and rejected |
 | the word is Greek and the vowel is dichronous | `UNKNOWN`, as the profile states |
 | the syllable is the word's last | `UNKNOWN` weight with the tag `final-syllable` |
 | a diphthong in a closed syllable | heavy by both routes, tagged `closed`, since position is the stronger statement |
@@ -138,6 +154,10 @@ Unit tests, one per rule, each stating its own evidence:
   `a`, coda empty; `a|mo` gives an empty onset on the first syllable;
 - **the diphthong**: `sae|uae` gives two nuclei of kind `DIPHTHONG`, each `LONG`, tagged `diphthong`;
   `sa|e|uae` gives three nuclei, the first two single vowels with whatever length the reading states;
+- **the Greek names keep both readings**: `or|pheus` and `or|phe|us` both survive, the first with `eu`
+  as a diphthong and the second with `e` and `u` as separate nuclei; `Achilleus` keeps its three- and
+  four-syllable readings, and `cui` keeps its monosyllabic one, even though the profile prices `eu` and
+  `ei` at 1 and everything else by default;
 - **the length is the nucleus's**: a reading of `rosa` states short and short, and the syllables carry
   those lengths on their nuclei while `Letter.long` stays false;
 - **a macron is evidence**: `rōsa` yields a long first nucleus through the text evidence at its cost,
@@ -154,10 +174,18 @@ Unit tests, one per rule, each stating its own evidence:
   position and scores the same vowels as before, with the held-out figures unchanged;
 - **purity**: the same inputs give the same syllables, in the same order, twice.
 
-The regression that matters is that the M2 gate does not move. The measurement is re-run over the
-held-out works and the whole corpus after the change, against the lexicon artefact in force, and the
-figures are compared with [`m2-quantity.md`](m2-quantity.md) §10; any difference is a defect in the
-change rather than a new measurement.
+The regression that matters is that the syllable counts do not move. Every division the lattice offers
+today must still be offered, with the same syllables, because a count that changes is a defect in the
+change rather than a new measurement. The gate figures themselves are expected to move in one place:
+the measurement excludes diphthong nuclei from its denominator, and today it recognises a diphthong
+from a hardcoded eight-pair set rather than from the syllable. 789 held-out syllables carry two vowels
+whose pair is outside that set, 543 of them currently scored, so the exclusion grows when the kind comes
+from the division. That is a correction, and the figures are re-recorded with it rather than matched to
+the old ones.
+
+The old set also loses data that the type recovers: a joined pair it does not recognise, such as the
+`ui` of `cui`, is treated as a single nucleus holding the second vowel, so the first vowel's length is
+silently dropped. The note's `structure` keeps both letters and the nucleus owns them.
 
 ## 7. What does not change
 
@@ -177,8 +205,11 @@ in, spans and strings out.
    that needs a part reads it from the syllable rather than recomputing it.
 3. **A diphthong's kind settles its length.** The forced-length special case is deleted rather than
    moved.
-4. **The weight tag names the diphthong**, so a trace can say why a syllable is heavy without
+4. **The kind follows the division, not the profile's cost.** The lattice prices a grouping and the
+   syllable reports what was chosen; asking the profile again would reject the joined readings that
+   `Orpheus`, `Achilleus` and `cui` depend on, and the hardcoded `DIPHTHONGS` set is deleted with it.
+5. **The weight tag names the diphthong**, so a trace can say why a syllable is heavy without
    pretending a vowel is long.
-5. **Gold's `Syllable` keeps its name.** Renaming the source's record would touch the artefact reader
+6. **Gold's `Syllable` keeps its name.** Renaming the source's record would touch the artefact reader
    and every test for no gain in meaning.
 

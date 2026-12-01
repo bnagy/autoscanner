@@ -9,8 +9,10 @@ Length is currently a property of a letter. `Reading.lengths` holds one value pe
 `Letter.long` records that the printed character carried a macron, and the analyser reconstructs
 per-syllable quantity from those by three special cases: `_reading_lengths` forces `LONG` on a
 diphthong, `measure_quantity` excludes diphthong nuclei from its denominator, and the weight options
-tag a diphthong nucleus `long-vowel` because the only thing they can see is a length. A diphthong is a
-nucleus of two letters that is long as a unit; neither of its letters is long, and the project's own
+tag a diphthong nucleus `long-vowel` because the only thing they can see is a length. A fourth
+convention decides what counts as a diphthong at all: a hardcoded eight-pair set in `quantity`, which
+agrees with neither the profile that prices a grouping nor the division that chose one. A diphthong is
+a nucleus of two letters that is long as a unit; neither of its letters is long, and the project's own
 rule that a vowel is long or short has no subject in `ae`.
 
 Nothing in the architecture holds a syllable's structure either. `syllabify.Division` is a tuple of cut
