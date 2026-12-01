@@ -26,6 +26,14 @@ line it claims to have scanned is a legal hexameter. The two oracles agree with 
 of lines, so the ceiling is high and the remaining gap is the scanner's. The numbers, the price
 experiments and the error taxonomy are in [`design/spike-report.md`](design/spike-report.md).
 
+**A thousand mined counts are worth more than every price.** [`design/m3-counts.md`](design/m3-counts.md)
+records the syllable count the corpus uses each hard form with, for forms whose letters leave the count
+open. A thousand of them, mined from everything except the Aeneid and entering the decoder as a price
+rather than a filter, raise agreement to 87.96% with gold and 87.44% with pedecerto, fixing 176 lines
+and breaking 8. The artefact is 86 KB, built in sixteen seconds by `autoscanner mine-scan-counts`, and
+the counts are knowledge about a word rather than a preference about readings, so they belong beside
+the lexicon rather than among the decoder's costs.
+
 **Two findings from that run bear on M3.** The first is that the interface between lattice and decoder
 has to expose three things rather than one: a word's last weight is left open for the line to settle,
 whether the next word leaves a syllable behind changes that weight, and `quantity.weightings` does not
@@ -51,10 +59,14 @@ scheduled and nothing implements it.
    standard elision removes the word break a caesura needs, and whether an elided `-que` leaves it
    standing. The scanner's records already carry the break each elision stood at, so this is an
    analysis of the JSONL rather than new scanning.
-2. **The hard regime**, on iambic senarius and trochaic septenarius, where resolution, iambic shortening
+2. **The residue the counts cannot reach**: 183 failing lines whose forms appear nowhere else in the
+   corpus are Greek names and rare compounds (`Trīnacriī`, `Anchīsiadēs`, `Mnēsthea`, `Euandrus`,
+   `Euryale`, `Typhōia`). The routes are a lemma-level record, the morphology fallback, or a stated
+   rule about names, and each needs a design note before it is built.
+3. **The hard regime**, on iambic senarius and trochaic septenarius, where resolution, iambic shortening
    and hiatus all operate: the same scanner should fail in ways that name the phonology it lacks, which
    is the evidence M5 and the licences proposal both need.
-3. **The licence ledger**, if the project lead wants it, since the data is already in memory at the
+4. **The licence ledger**, if the project lead wants it, since the data is already in memory at the
    moment a line is scanned.
 
 ## Traps this session found
@@ -95,7 +107,12 @@ scheduled and nothing implements it.
 - The scanner runs in about 35 seconds over the Aeneid:
   `/Users/ben/venv/py314/bin/python spike/scan_aeneid.py`, which writes one JSONL record per line to
   `/tmp/autoscan-aeneid.jsonl` and prints the line-level summary. `--book`, `--limit`, `--glide-i`,
-  `--glide-u` and `--join` set the run and the prices.
+  `--glide-u`, `--join` and `--count-penalty` set the run and the prices.
+- The counts artefact is built with
+  `autoscanner mine-scan-counts --artefact /tmp/autoscan-gold2 --out /tmp/autoscan-counts --split training --exclude Vergil/Aeneid --limit 1000`,
+  which takes sixteen seconds, and the scanner reads it with
+  `spike/scan_aeneid.py --counts /tmp/autoscan-counts`. Leaving the scanned work out of the mining is
+  what makes the figure a measurement rather than a restatement.
 - The M3 meters note lists five questions in §10 that are still unanswered: whether a stanza is matched
   as a unit, whether definitions ever take parameters, whether the event list is complete, whether `.`
   is emitted after every word, and whether a matcher may see anceps in its input.

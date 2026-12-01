@@ -112,6 +112,11 @@ The 1,364 that remain are where the scanner is wrong, and they split by where ea
 diverges from gold: 1,332 lines diverge in a word's syllable count or a weight, and 32 have no parse
 at all. The count is the dominant cause, which is what the price experiments in §4 were about.
 
+A second artefact does better than any price can, because it answers the question the prices were
+approximating. Recording the syllable count the corpus uses each hard form with, on 1,000 forms and
+with the work being scanned left out of the mining, fixes 176 of those lines and breaks 8, for 87.96%
+against gold and 87.44% against pedecerto. §7 states it.
+
 ## 4. What the scanner had to be told
 
 `quantity.weightings` does not add the division's own cost to a weighting, so a division the lattice
@@ -205,7 +210,46 @@ prefix. 1.547 and 4.620 are the shape: an elision is taken where gold takes none
 the line's length then falls inside the template's range but in the wrong places. They are reported
 rather than forced, which is what the four-status scheme is for.
 
-## 7. What this says for M3
+## 7. The counts the corpus keeps
+
+The prices of §4 are a proxy. A glide costs two because *uērus* is usually consonantal, but the real
+question is not what a letter usually does; it is how a poet uses this word. That is a fact about the
+form, it is measurable, and it is what the corpus is full of. `counts.py` records it: for each form
+whose letters leave the syllable count open, the count the corpus uses it with, the tokens it rests on
+and how uniform the practice is.
+
+The record is deliberately weak. It states no vowel quantity and no syllable weight, only how many
+syllables the form occupies, which is exactly the question the spelling leaves open and exactly what a
+line breaks on. It records nothing for a form whose letters settle the count, and nothing for a form
+the corpus uses two ways: `Troia` is two syllables in twenty-seven lines and three in nine, and a
+record that picked one would be inventing a fact.
+
+Mining the corpus outside the Aeneid gives 34,718 hard forms over 268,761 tokens. The artefact takes
+the thousand most frequent that appear at least twenty times with 95% of those tokens at one count,
+which is 130,134 tokens in 86 KB. Against the Aeneid, which was left out of the mining:
+
+| | lines with gold | share | lines with pedecerto | share |
+|---|---|---|---|---|
+| before the counts | 8,532 | 86.2167% | 8,486 | 85.7518% |
+| after the counts | 8,705 | 87.9648% | 8,653 | 87.4394% |
+
+Line by line, 176 lines that agreed with neither oracle now agree with both, and 8 that agreed with
+both now agree with neither. The wrong syllable count falls from 2.30% of words to 1.94%. Doubling the
+artefact to the 2,102 forms the thresholds allow fixes another 43 lines, so the thousand carries most
+of what the evidence offers and the tail is thin.
+
+It enters as a price rather than a filter, at ten per syllable of difference, and the sweep is what
+justifies that. Charges of 2, 4, 6, 10 and 16 give 8,647, 8,668, 8,674, 8,705 and 8,708 lines, and a
+charge of 100, which is a filter in all but name, gives 8,709. The curve flattens at ten and a filter
+buys one line, so the artefact never removes a reading: a form the corpus uses one way may still be
+used another in a line whose metre leaves no choice.
+
+What the artefact cannot reach is 183 of the failing lines, whose forms appear nowhere else in the
+corpus: `Trīnacriī`, `Anchīsiadēs`, `Mnēsthea`, `Euandrus`, `Euryale`, `Typhōia` and the like, Greek
+names and rare compounds. That is the residue the next route has to take, whether by lemma, by
+morphology or by a rule for names, and it is smaller than the class the counts removed.
+
+## 8. What this says for M3
 
 The first finding is that the shape works. A scanner that only composes what M1 and M2 already
 produce, with no meter-specific knowledge beyond the template itself, agrees with two independent
@@ -235,7 +279,16 @@ distinguishes them, and gold's own bookkeeping is a third convention again: it d
 syllable and keeps `est`, where this scanner keeps the host and drops `est`. The type exists and is
 recorded, and what it is for is the caesura question rather than the weight.
 
-## 8. Next
+The fifth is that the corpus can answer the question the costs were guessing at, and that the answer
+is cheap. A count per form, stating nothing but how many syllables a word occupies, is worth more than
+every price in §4 put together: 1.75 points of line agreement for an 86 KB file, mined in sixteen
+seconds, from forms the corpus uses plainly. Two things follow for M3. The knowledge belongs in the
+evidence ladder beside the lexicon rather than in the decoder's costs, because it is a fact about the
+word and not a preference about readings. And the artefact has to be mined on the training half and
+measured on held-out works, since the form a poet uses one way is exactly the form the corpus will
+confirm.
+
+## 9. Next
 
 1. The caesura test, using pedecerto's `wb` codes: whether a standard elision removes the word break
    a caesura needs, and whether an elided `-que` leaves it standing. The record already holds the

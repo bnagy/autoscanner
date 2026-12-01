@@ -27,6 +27,7 @@ from typing import Any, TextIO
 
 import hexameter
 
+from autoscanner.counts import COUNTS_NAME, Counts
 from autoscanner.model import Line, Weight
 from autoscanner.orthography import KB_ROOT, OrthographyProfiles, load_profile, normalise
 from autoscanner.quantity import Lexicon, load_position_rules
@@ -474,6 +475,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--out', type=Path, default=OUT)
     parser.add_argument('--limit', type=int, default=0, help='stop after N lines')
     parser.add_argument('--book', default=None, help='restrict the run to one book')
+    parser.add_argument('--counts', type=Path, default=None, help='counts artefact directory')
+    parser.add_argument(
+        '--count-penalty', type=int, default=None, help='what a contradicted count costs a syllable'
+    )
     parser.add_argument('--glide-i', type=int, default=None, help='what an i-glide costs')
     parser.add_argument('--glide-u', type=int, default=None, help='what a u-glide costs')
     parser.add_argument('--join', type=int, default=None, help='what joining two vowels costs')
@@ -484,6 +489,8 @@ def main(argv: list[str] | None = None) -> int:
         hexameter.GLIDE_U_COST = args.glide_u
     if args.join is not None:
         hexameter.JOIN_COST = args.join
+    if args.count_penalty is not None:
+        hexameter.COUNT_PENALTY = args.count_penalty
 
     profiles = OrthographyProfiles(
         latin=load_profile(KB_ROOT / 'orthography' / 'classical.toml'),
@@ -494,6 +501,7 @@ def main(argv: list[str] | None = None) -> int:
         load_rules(KB_ROOT / 'syllabify' / 'latin.toml'),
         load_position_rules(KB_ROOT / 'quantity' / 'position.toml'),
         Lexicon.load(args.lexicon / 'lexicon.jsonl'),
+        Counts.load(args.counts / COUNTS_NAME) if args.counts is not None else None,
     )
     pedecerto = (
         load_pedecerto(args.pedecerto, profiles) if args.pedecerto.exists() else {}

@@ -40,6 +40,7 @@ from enum import StrEnum
 from itertools import product
 from typing import Literal
 
+from autoscanner.counts import Counts
 from autoscanner.model import Weight
 from autoscanner.orthography import (
     NormalisedWord,
@@ -91,6 +92,17 @@ GLIDE_I_COST = 2
 
 #: What the decoder charges for joining two vowels the profile does not call a diphthong.
 JOIN_COST = 1
+
+#: What the decoder charges for a reading whose syllable count the corpus contradicts.
+#:
+#: A count is weaker knowledge than a vowel's length and stronger than any letter-level prior: it
+#: says only how many syllables a form is used with, which is exactly the question the letters leave
+#: open and exactly the question a line is broken by. The charge is per syllable of difference, so a
+#: reading one syllable away stays available and a reading two away is a last resort. It is a price
+#: and never a filter, because a form the corpus uses one way may still be used another in a line
+#: whose metre leaves no choice. Ten is where the gain stops growing: the same lines are fixed at
+#: a hundred, which is why this stays a price rather than becoming a filter.
+COUNT_PENALTY = 10
 
 #: Words whose final ``-que`` belongs to the headword rather than to an enclitic.
 NOT_ENCLITIC = frozenset(
@@ -392,6 +404,7 @@ class Reader:
         rules: SyllableRules,
         position: PositionRules,
         lexicon: Lexicon,
+        counts: Counts | None = None,
     ) -> None:
         """Store the knowledge a reading is built from.
 
@@ -400,11 +413,13 @@ class Reader:
             rules: The syllable rules that produce the divisions.
             position: The rules that make a syllable heavy.
             lexicon: The lexicon whose readings weight a vowel.
+            counts: The syllable counts the corpus uses forms with, where it says so plainly.
         """
         self.profiles = profiles
         self.rules = rules
         self.position = position
         self.lexicon = lexicon
+        self.counts = counts if counts is not None else Counts.empty()
         self._cache: dict[str, tuple[Reading, ...]] = {}
 
     def readings(self, text: str) -> tuple[Reading, ...]:
@@ -427,13 +442,17 @@ class Reader:
         word: NormalisedWord = normalise(text, profile)
         lattice = divisions(word, profile, self.rules)
         out: list[Reading] = []
+        known = self.counts.of(word.normalised)
         for division in lattice.divisions:
             extra = self._licence(word, division, profile)
             for weighting in weightings(word, division, self.lexicon, self.position):
+                penalty = 0
+                if known is not None:
+                    penalty = COUNT_PENALTY * abs(len(weighting.syllables) - known.syllables)
                 out.append(
                     Reading(
                         syllables=weighting.syllables,
-                        cost=weighting.cost + division.cost + extra,
+                        cost=weighting.cost + division.cost + extra + penalty,
                         cuts=division.cuts,
                         rules=weighting.rules,
                         elidable=_elidable(weighting.syllables[-1]),
