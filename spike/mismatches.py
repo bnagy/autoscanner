@@ -3,8 +3,10 @@
 The report is written to be read on a screen or in an editor: the line as the corpus prints it, then
 one aligned block per source, each block a row of marks above a row of syllables so that a reader
 can follow the scansion position by position across the three of them. The three sources divide a
-line differently and sometimes count it differently, so the columns are syllable positions and a
-source that runs out simply stops.
+line differently and sometimes count it differently, so the columns are syllables laid against
+gold's: a source that reads a dactyl where gold reads a spondee is shown where it diverges, and the
+rows come back together at the next syllable the two agree on rather than running a position apart
+to the end of the line.
 
     /Users/ben/venv/py314/bin/python spike/mismatches.py --limit 10
 
@@ -16,7 +18,9 @@ sources said about one line and leaves the judgement to the reader.
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
+import unicodedata
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -200,27 +204,133 @@ def _split(letters: str, count: int) -> list[str]:
     return out
 
 
-def _row(cells: tuple[Cell, ...], width: int) -> tuple[str, str]:
-    """Return one source's mark row and syllable row.
+def _key(cell: Cell) -> str:
+    """Return a syllable's letters, folded, for deciding where two sources line up.
 
     Args:
-        cells: The source's cells.
-        width: The column width for this line.
+        cell: One syllable.
 
     Returns:
-        The row of marks and the row of syllables, padded to align.
+        The letters in lower case with macra and punctuation removed, and the empty string for a
+        syllable the source elides, which takes no position in the scansion.
     """
-    marks = ''.join(f'{cell.mark:<{width}}' for cell in cells).rstrip()
-    texts = ''.join(f'{cell.text:<{width}}' for cell in cells).rstrip()
-    return marks, texts
+    if cell.removed:
+        return ''
+    decomposed = unicodedata.normalize('NFD', cell.text)
+    folded = ''.join(char for char in decomposed if not unicodedata.combining(char))
+    return ''.join(char for char in folded.lower() if char.isalpha())
 
 
-def _diff(ours: tuple[Cell, ...], theirs: tuple[Cell, ...], width: int) -> str:
-    """Return a row saying where one source's marks differ from another's.
+def _alignment(
+    reference: list[str], other: list[str]
+) -> tuple[dict[int, int], dict[int, list[int]]]:
+    """Return where each of *other*'s syllables falls against the *reference*.
+
+    Args:
+        reference: The keys of the reference source's syllables.
+        other: The keys of the source being laid against it.
+
+    Returns:
+        A map from the other source's index to the reference index it stands in, and a map from a
+        reference index to the syllables of the other source that fall just before it.
+    """
+    at: dict[int, int] = {}
+    before: dict[int, list[int]] = {}
+    matcher = difflib.SequenceMatcher(a=reference, b=other, autojunk=False)
+    for tag, i_start, i_end, j_start, j_end in matcher.get_opcodes():
+        if tag in ('equal', 'replace'):
+            shared = min(i_end - i_start, j_end - j_start)
+            for step in range(shared):
+                at[j_start + step] = i_start + step
+            for step in range(j_start + shared, j_end):
+                before.setdefault(i_start + shared, []).append(step)
+        elif tag == 'insert':
+            before.setdefault(i_start, []).extend(range(j_start, j_end))
+    return at, before
+
+
+def _columns(
+    ours: tuple[Cell, ...], gold: tuple[Cell, ...], ped: tuple[Cell, ...] | None
+) -> list[tuple[int | None, int | None, int | None]]:
+    """Return the report's columns, each holding one syllable of each source or nothing.
+
+    Gold is the spine: its syllables fix the columns, and a syllable one of the other sources has
+    and gold does not gets a column of its own just before the syllable that follows it. A source
+    that counts the line as gold does therefore lines up throughout, and one that does not comes
+    back into line at the next syllable the two agree on.
 
     Args:
         ours: The scanner's cells.
+        gold: Gold's cells.
+        ped: Pedecerto's cells, when it has been read.
+
+    Returns:
+        One ``(ours, gold, pedecerto)`` triple per column, each an index into that source's cells
+        or `None` where the source has no syllable there.
+    """
+    keys = [_key(cell) for cell in gold]
+    ours_at, ours_before = _alignment(keys, [_key(cell) for cell in ours])
+    if ped is None:
+        ped_at, ped_before = {}, {}
+    else:
+        ped_at, ped_before = _alignment(keys, [_key(cell) for cell in ped])
+    mine = {index: step for step, index in ours_at.items()}
+    other = {index: step for step, index in ped_at.items()}
+    columns: list[tuple[int | None, int | None, int | None]] = []
+    for index in range(len(gold) + 1):
+        for step in ours_before.get(index, ()):
+            columns.append((step, None, None))
+        for step in ped_before.get(index, ()):
+            columns.append((None, None, step))
+        if index < len(gold):
+            columns.append((mine.get(index), index, other.get(index)))
+    return columns
+
+
+def _row(
+    columns: list[tuple[int | None, int | None, int | None]],
+    cells: tuple[Cell, ...],
+    slot: int,
+    width: int,
+) -> tuple[str, str]:
+    """Return one source's mark row and syllable row.
+
+    Args:
+        columns: The line's columns, as `_columns` built them.
+        cells: The source's cells.
+        slot: Which entry of each column this source occupies.
+        width: The column width for this line.
+
+    Returns:
+        The row of marks and the row of syllables, with the source's gaps left blank.
+    """
+    marks = []
+    texts = []
+    for column in columns:
+        index = column[slot]
+        if index is None:
+            marks.append(' ' * width)
+            texts.append(' ' * width)
+            continue
+        marks.append(f'{cells[index].mark:<{width}}')
+        texts.append(f'{cells[index].text:<{width}}')
+    return ''.join(marks).rstrip(), ''.join(texts).rstrip()
+
+
+def _diff(
+    columns: list[tuple[int | None, int | None, int | None]],
+    ours: tuple[Cell, ...],
+    theirs: tuple[Cell, ...],
+    slot: int,
+    width: int,
+) -> str:
+    """Return a row saying where one source's marks differ from another's.
+
+    Args:
+        columns: The line's columns, as `_columns` built them.
+        ours: The scanner's cells.
         theirs: The oracle's cells.
+        slot: Which entry of each column the oracle occupies.
         width: The column width for this line.
 
     Returns:
@@ -228,9 +338,11 @@ def _diff(ours: tuple[Cell, ...], theirs: tuple[Cell, ...], width: int) -> str:
         ``-`` where only one of them has a syllable.
     """
     out = []
-    for index in range(max(len(ours), len(theirs))):
-        mine = ours[index] if index < len(ours) else None
-        other = theirs[index] if index < len(theirs) else None
+    for column in columns:
+        mine = ours[column[0]] if column[0] is not None else None
+        other = theirs[column[slot]] if column[slot] is not None else None
+        if mine is None and other is None:
+            continue
         if mine is None:
             mark = '+'
         elif other is None:
@@ -337,16 +449,21 @@ def render(record: Record) -> list[str]:
     out.append(f'  line    {record.text}')
     if record.status == 'unscannable':
         out.append('  note    no parse exists; the cells below are each word\'s cheapest reading')
-    for name, cells in (('ours', record.ours), ('gold', record.gold), ('ped', record.ped)):
+    columns = _columns(record.ours, record.gold, record.ped)
+    for name, cells, slot in (
+        ('ours', record.ours, 0),
+        ('gold', record.gold, 1),
+        ('ped', record.ped, 2),
+    ):
         if cells is None:
             out.append(f'  {name:<7} (none)')
             continue
-        marks, texts = _row(cells, width)
+        marks, texts = _row(columns, cells, slot, width)
         out.append(f'  {name:<7} {marks}')
         out.append(f'  {"":<7} {texts}')
-    out.append(f'  {"vs gold":<7} {_diff(record.ours, record.gold, width)}')
+    out.append(f'  {"vs gold":<7} {_diff(columns, record.ours, record.gold, 1, width)}')
     if record.ped is not None:
-        out.append(f'  {"vs ped":<7} {_diff(record.ours, record.ped, width)}')
+        out.append(f'  {"vs ped":<7} {_diff(columns, record.ours, record.ped, 2, width)}')
     if record.ped_removed:
         out.append('  figure  pedecerto ' + '  '.join(record.ped_removed))
     return out
