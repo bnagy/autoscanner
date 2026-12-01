@@ -158,6 +158,17 @@ def test_a_closed_syllable_is_heavy_on_any_vowel(
     assert 'closed' in found[0].rules
 
 
+def test_a_lone_coda_consonant_before_h_is_not_position(
+    classical: OrthographyProfile, latin: SyllableRules, position: PositionRules
+) -> None:
+    """`ad|hūc` leaves `a` short: one coda consonant with nothing after it is not position."""
+    lexicon = Lexicon({'adhuc': (_reading(Length.SHORT, Length.LONG),)})
+    word, division = _division('adhūc', classical, latin, ('ad', 'huc'))
+    found = weightings(word, division, lexicon, position)
+    assert found[0].weights[0] is Weight.SHORT
+    assert 'closed' not in found[0].rules
+
+
 def test_a_long_vowel_makes_an_open_syllable_heavy(
     classical: OrthographyProfile, latin: SyllableRules, position: PositionRules
 ) -> None:

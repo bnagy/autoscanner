@@ -718,7 +718,10 @@ def weight_options(
     """Return the weights a syllable may carry, with the cost of each reading.
 
     A diphthong is long by nature, so where a long nucleus licenses a heavy syllable the tag names
-    the diphthong rather than a vowel length.
+    the diphthong rather than a vowel length. A syllable is heavy by position when the consonants
+    that close it and those that open the next amount to two between them: one consonant in the coda
+    and nothing after it leaves the vowel short, which is what `adhūc` shows, since `h` neither
+    closes a syllable nor counts towards position.
 
     Args:
         nucleus: The syllable's nucleus, with its length.
@@ -732,7 +735,7 @@ def weight_options(
     """
     if final:
         return ((Weight.UNKNOWN, 0, 'final-syllable'),)
-    if rules.closing(coda) >= 1:
+    if rules.closing(coda) >= 1 and rules.closing(coda) + rules.closing(next_onset) >= 2:
         return ((Weight.LONG, 0, 'closed'),)
     tag = 'diphthong' if nucleus.kind is NucleusKind.DIPHTHONG else 'long-vowel'
     if rules.closing(next_onset) >= 2:
