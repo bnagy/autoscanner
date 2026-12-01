@@ -18,44 +18,64 @@ rendering (`S`, `w`, `.` for a word break, `|` for a line end) paired with a per
 because the string is portable and the Latin phenomena are not. The project lead has not signed it off
 and said it should float until the experiments produce evidence.
 
-**The experiments so far** are in [`design/spike-report.md`](design/spike-report.md) and
-`spike/oracle_budget.py`. On 2,000 hexameter lines of Ovid's *Metamorphoses* and Vergil's *Aeneid*,
-gold's own answer is legal 100% of the time; gold's divisions with derived weights gives 6.57% of the
-1,522 lines without elision; the cheapest lattice division gives 6.24%. The cause is one word: `nova`
-is cheapest as `no|ua`, because M1 admits the `u` as a vowel and M2 then reads `ua` as a diphthong,
-whereas gold scans `no|wa`. Nothing at the word level prefers the right reading and only the line can,
-which is M2's claim that division and weight must be chosen together, now priced.
+**The scanning experiment now has a scanner.** `spike/hexameter.py` composes the lattice with the
+hexameter template, and `spike/scan_aeneid.py` runs it over the whole Aeneid and measures the result
+against gold and against pedecerto. On all 9,896 lines it agrees with gold about the weight sequence
+on 86.22% of lines and with pedecerto on 85.75%, counting the line-final anceps as free, and every
+line it claims to have scanned is a legal hexameter. The two oracles agree with each other on 98.87%
+of lines, so the ceiling is high and the remaining gap is the scanner's. The numbers, the price
+experiments and the error taxonomy are in [`design/spike-report.md`](design/spike-report.md).
+
+**Two findings from that run bear on M3.** The first is that the interface between lattice and decoder
+has to expose three things rather than one: a word's last weight is left open for the line to settle,
+whether the next word leaves a syllable behind changes that weight, and `quantity.weightings` does not
+add `Division.cost` to a weighting, so a decoder that takes `Weighting.cost` alone is reading an
+incomplete price. The second is that the template is a weak constraint — thirteen syllables are as
+legal as seventeen — so cost is what protects a syllable count, which is why the scanner's own prices
+for a glide and a joined vowel move 63 lines in one book.
+
+**An earlier measurement stands as the motivation, and it is still in the note.** `spike/oracle_budget.py`
+shows that the cheapest word-level reading produces a legal hexameter for one line in fifteen, against
+gold's own answer scoring 100%, because nothing at the word level prefers `no|wa` to `no|ua`. That is
+M2's claim that division and weight must be chosen together, priced.
+
+**A notes-only proposal records the next idea.** [`design/licences.md`](design/licences.md) proposes a
+licence ledger per line (which reading the meter overruled, and at what cost), affordance profiles
+aggregated by lemma, a four-mark confidence scale, and the loop by which a named phenomenon such as
+iambic shortening could be induced from anomalies rather than taken from a handbook. It is not
+scheduled and nothing implements it.
 
 ## What to build next
 
-A tool that scans the Aeneid, assuming hexameter, accepting only legal divisions, with these decisions
-already taken by the project lead:
-
-1. **Elision is inferred, not read from gold**, because we may disagree with gold. Three types, kept
-   apart per syllable: `standard` (a word-final vowel or `-m` merges with the next word's onset), the
-   `prodelision` of `est`/`es`, and the elision of the enclitic `-que`, which is separate because in
-   Vergil it is claimed not to remove the word break a caesura needs while a standard elision does.
-2. **Four statuses per line**: `ok`, `partial`, `hypermetric`, `unscannable`. A partial line matches a
-   prefix of the definition and reports the feet it filled; a fragment that is not dactylic at all is
-   `unscannable`, so the two are never conflated. A hypermetric line gets one syllable beyond the
-   definition's longest and is flagged, not run into the next line.
-3. **Output is one JSONL record per line**: the metronome string, the status, the elision events with
-   their type and the word break each stood at, and the parse by foot — plus the syllable-and-weight
-   scansion per line, compared with both oracles below.
-4. **Two oracles.** Hypotactic gold, per syllable, from the artefact. Pedecerto,
-   `datasets/allpedecertoscans/VERG-aene.xml`, as an independent second opinion: `sy="1A1b1c2A"` reads
-   as scansion slots (`A` arsis, a longum; `T` thesis, a single longum forming a spondee; `b`, `c` the
-   breves of a dactyl; `X` the line-final anceps), and `wb` names the caesura: `CF` weak, a break after
-   the first breve; `CM` strong, a break after the arsis; `DI` diaeresis, after a spondee's thesis or a
-   dactyl's second breve. Pedecerto is CC BY-NC-ND 4.0: an evaluation oracle only, nothing derived from
-   it published.
+1. **The caesura test.** Pedecerto's `wb` codes make the elided `-que` claim testable: whether a
+   standard elision removes the word break a caesura needs, and whether an elided `-que` leaves it
+   standing. The scanner's records already carry the break each elision stood at, so this is an
+   analysis of the JSONL rather than new scanning.
+2. **The hard regime**, on iambic senarius and trochaic septenarius, where resolution, iambic shortening
+   and hiatus all operate: the same scanner should fail in ways that name the phonology it lacks, which
+   is the evidence M5 and the licences proposal both need.
+3. **The licence ledger**, if the project lead wants it, since the data is already in memory at the
+   moment a line is scanned.
 
 ## Traps this session found
 
 - **The cheapest division is not the scanning division.** A word-level analysis chosen without the line
-  scans a hexameter one time in fifteen (see the numbers above).
-- **M2 weights no word-final syllable**, because its weight depends on the next word's onset. The spike
-  stitches that by hand; the interface between lattice and decoder has to make it explicit.
+  scans a hexameter one time in fifteen.
+- **`quantity.weightings` omits `Division.cost`.** A joined nucleus and a consonantal `u` or `i` both
+  arrive free unless the decoder adds the division's own price.
+- **The template admits thirteen syllables as readily as seventeen**, so nothing but cost stops a
+  scanner shrinking a line. Book 1 moves from 57.80% to 83.33% of lines on the price of one glide.
+- **M2 weights no word-final syllable**, because its weight depends on the next word's onset. The
+  scanner leaves the last weight open and settles it against the next word, which is the interface that
+  has to be made explicit.
+- **A word-final consonant before a vowel usually resyllabifies, and not always.** Measured against
+  gold: `b`, `l`, `r` and `t` end light far more often than heavy, `x` never does, and `c`, `n` and `s`
+  are divided. A final `-m` cannot open the next syllable at all.
+- **An `est` after an elidable word is prodelided, but the reading is not uniquely determined**: the
+  standard elision of the host gives the same weights and the same count, so only the bookkeeping
+  distinguishes them, and gold's is a third convention.
+- **A line with no parse has no reading.** Its record says so (`"path": false`, `"chosen": false`),
+  because the alternative is a per-word list that looks like a scansion and is not one.
 - **A division carries its resolution** (`Division.roles`), because a glide and a diphthong share the
   same cuts and the lattice keeps only the cheaper reading.
 - **`nova` is `no|ua` at cost 0** and `no|wa` is what a hexameter needs. Keep the word as a fixture.
@@ -67,12 +87,16 @@ already taken by the project lead:
 ## Working notes
 
 - Four gates before any commit, on either branch: `ruff check .`, `mypy`, `pydoclint src`, `pytest`.
-- The artefacts used by the spike live in `/tmp` and do not survive. Rebuild them with:
+- The artefacts the spikes use live in `/tmp` and do not survive. Rebuild them with:
   `autoscanner build-gold --source ~/code/syntax-danger-paper/hypotactic_data_6_17_2025 --out /tmp/autoscan-gold2`
   and `autoscanner build-lexicon --index ~/.local/share/wikt/index.sqlite --lewis-short datasets/perseus-ls/lat.ls.perseus-eng1.xml --out /tmp/autoscan-lexicon-full`
   (about a minute, 1,095,088 keys, sha256 `a5c0b109…`). The morphology artefact is only needed for the
   M2 gate, not for scanning.
+- The scanner runs in about 35 seconds over the Aeneid:
+  `/Users/ben/venv/py314/bin/python spike/scan_aeneid.py`, which writes one JSONL record per line to
+  `/tmp/autoscan-aeneid.jsonl` and prints the line-level summary. `--book`, `--limit`, `--glide-i`,
+  `--glide-u` and `--join` set the run and the prices.
 - The M3 meters note lists five questions in §10 that are still unanswered: whether a stanza is matched
   as a unit, whether definitions ever take parameters, whether the event list is complete, whether `.`
-  is emitted after every word, and whether a matcher may see anceps in its input. They can wait until
-  the experiments say which of them matter.
+  is emitted after every word, and whether a matcher may see anceps in its input.
+
