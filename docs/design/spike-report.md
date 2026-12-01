@@ -72,6 +72,29 @@ instead of being assumed.
   their type and the word break each stood at, and the parse by foot.
 
 
+## The two oracles for a scansion
+
+**Hypotactic gold**, already in the artefact: each syllable carries `weight` (`long`, `short`,
+`elided`, `unk`), a `resolution`, the `features` that license a weight, and the raw tokens behind
+them. A scansion compares against that per syllable, aligned on the word, and a disagreement names
+which of the two said what.
+
+**Pedecerto**, `datasets/allpedecertoscans/VERG-aene.xml`, read as an independent second opinion. Its
+Aeneid encodes one syllable per slot in a word: `<word sy="1A1b1c2A" wb="CM">Italiam</word>`, where
+`1A`, `1b` and `1c` are the three positions of the first foot and `2A` the first position of the
+second, with `T` marking a spondaic second position and `X` the line-final anceps, so a word's `sy`
+string is its scansion position by position. The line carries `meter="H"` and `pattern="DDSS"`, and
+each word carries a `wb` code for the word break it stands at, which is the caesura information.
+
+The mapping is close enough to write, with one thing to pin down when it is implemented: the
+difference between `A` and `T` in a foot's second position, and what the `wb` codes (`CF`, `CM`, `DI`)
+name. Nothing here needs guessing yet; if the first comparison disagrees systematically, the codes are
+where to look.
+
+Its licence is CC BY-NC-ND 4.0, so it is an evaluation oracle only: nothing derived from it may be
+published, which `docs/data.md` already records.
+
+
 ## Next
 
 1. The Aeneid tool: hexameter assumed, divisions restricted to legal ones, elision inferred with its
