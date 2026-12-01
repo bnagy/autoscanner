@@ -549,23 +549,21 @@ def strip_macra(text: str) -> str:
     return unicodedata.normalize('NFC', decomposed.replace('\u0304', ''))
 
 
-def count_vowels(key: str) -> int:
-    """Return how many vowel letters *key* has, excluding the `u` of `qu`.
+def count_vowels(text: str) -> int:
+    """Return how many vowel letters a word as printed has, excluding the `u` of `qu`.
+
+    A reading's lengths are aligned to the spelling the artefact read, where a printed `v` or `j`
+    is a consonant and occupies no vowel slot. Counting the folded key instead adds a slot for
+    every `v` and `j`, so a reading can never line up with the vowel count and every vowel of the
+    word is scored silent: 8,530 of the 76,010 keys are words of that shape.
 
     Args:
-        key: A canonical key.
+        text: A word as printed.
 
     Returns:
         The number of vowels a reading must cover.
     """
-    total = 0
-    previous = ''
-    for char in key:
-        if char in VOWELS and not (char == 'u' and previous == 'q'):
-            total += 1
-        if char.isalpha():
-            previous = char
-    return total
+    return len(_vowels_in(text))
 
 
 def _onset_of(text: str) -> str:
@@ -686,7 +684,7 @@ def measure_quantity(
             profile = profiles.for_text(text)
             key = normalise(text, profile).folded
             readings = lexicon.readings(key)
-            prepared.append((key, readings, count_vowels(key)))
+            prepared.append((key, readings, count_vowels(text)))
             words += 1
             if key not in seen:
                 seen.add(key)

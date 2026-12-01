@@ -249,6 +249,14 @@ plosive plus liquid group is asymmetric — a light syllable there licenses **sh
 and dactylic verse, while a heavy one licenses **long** only in comedy and not in a compound (p. 64
 n. 1), which the meter label on the line lets the rule see.
 
+**What the measurement counts.** A reading's lengths are aligned to the spelling the artefact read,
+in which a printed `v` or `j` is a consonant and occupies no vowel slot. The measurement therefore
+counts a word's vowels from the word as printed and not from the canonical key, because folding `v`
+to `u` adds a slot the reading never had, and a reading whose length tuple is shorter than the count
+is rejected outright and every vowel of that word scored silent. 8,530 of the 76,010 keys are words
+of that shape. Counting the key instead moves 11,571 of the held-out determinable vowels into the
+silent stratum, which is 9.1% of them, and takes held-out accuracy from 98.1211% down to 96.9293%.
+
 **Deriving weight.** One function, called once per syllable, takes the vowel's length and the
 letters around it:
 
@@ -329,6 +337,8 @@ the count:
   `nox` — carries a mark anywhere;
 - **the lexicon**: readings load with lemma, POS, tags and evidence; a form with two lemmas and two
   lengths yields two readings; a form whose six readings agree yields one weighting;
+- **the vowel count is the printed word's**: a word printed with `v` or `j` has no vowel slot there,
+  so its reading aligns and is scored, where counting the folded key would make it silent;
 - **morphology**: a regular form absent from the index is derived from its lemma's principal parts,
   and an irregular one is not invented;
 - **Allen's classes**: each of `ns`/`nf`, `nct`/`nx`, `x`/`ps`, `sc`, `gn`, `r` plus consonant, final
@@ -360,6 +370,10 @@ autoscanner quantity-coverage --artefact ARTEFACT --lexicon LEXICON --split held
 autoscanner quantity-coverage --artefact ARTEFACT --lexicon LEXICON --macron-ablation
 ```
 
+`vocab.txt` is the artefact's own vocabulary: every word of every line folded with `normalise`, one key
+per line, sorted. It is an input to the artefact and is recorded by digest with it, because a lexicon
+whose vocabulary cannot be rebuilt cannot be reproduced even when its own digest is known.
+
 ## 10. Gate
 
 The milestone gate from [`docs/plan.md`](../plan.md) §6, restated in the vocabulary of §3:
@@ -367,32 +381,36 @@ The milestone gate from [`docs/plan.md`](../plan.md) §6, restated in the vocabu
 | | |
 |---|---|
 | lexicon hit rate | share of held-out tokens for which some reading exists: **95.1371%** of tokens and **85.4832%** of types with both dictionaries, against 94.8230% and 84.8312% with Wiktionary alone |
-| vowel-length accuracy | over vowels whose length gold determines under §6, and excluding diphthong nuclei, which are long by nature: **96.9293%** on the held-out works, with Wiktionary ranking and Lewis & Short filling gaps |
-| ambiguity | **16.0140%** of spoken vowels divided, against 16.1981% for Wiktionary alone and 12.8929% with the dictionary ranked first |
-| macron ablation | no change to any figure, since the lexicon does not read the text's macra |
-| attribution | every weighting names its source; a sample audited by hand |
+| vowel-length accuracy | over vowels whose length gold determines under §6, and excluding diphthong nuclei, which are long by nature: **98.1211%** on the held-out works, with Wiktionary ranking and Lewis & Short filling gaps |
+| ambiguity | **16.0889%** of spoken vowels divided, against 16.2589% for Wiktionary alone and 13.0741% with the dictionary ranked first |
+| macron ablation | **no change to any figure**: the ablated run's JSON is byte-identical to the plain run's, because neither the lexicon nor the measurement reads the text's macra |
+| attribution | every weighting names its source; a sample of 29,246 words audited by hand, §10.1 |
 
-**What was measured.** Built 2026-11-30 from the Wiktionary index and the Perseus Lewis & Short
-(76,000 keys, 189,858 readings, 41,710,050 bytes, artefact sha256
-`07d798ff502ac04994d8ae00b57de0e0a39532756679550944ea69cf2f543203`), against gold whose `gold.jsonl`
-digests to `5b443da823ef4bb7`. On the held-out works, 126,621 vowels are determinable under §6 and not
-a diphthong: with Lewis & Short first, 86,646 are right, 3,333 wrong, 23,324 silent and 13,318 divided.
+**What was measured.** Built 2026-12-01 from the Wiktionary index and the Perseus Lewis & Short, over
+a vocabulary of the corpus's own 99,318 keys folded from every word of the artefact (vocabulary sha256
+`dc2461d636f224013ec1d3be22dce02fea166c5de2751832bb6a3059075dd7fd`): 76,010 keys, 189,887 readings,
+41,715,843 bytes, artefact sha256
+`27c16aa990112de0a59d252dafb901d6c0cbb0690155636d4553224facc32b0e`. The gold is the artefact whose
+`gold.jsonl` digests to `5b443da823ef4bb7`. On the held-out works, 126,621 vowels are determinable
+under §6 and not a diphthong: with Lewis & Short as the gap-filler, 94,576 are right, 1,811 wrong,
+11,753 silent and 18,481 divided. Over the whole corpus: 1,246,080 determinable, 930,852 right,
+16,364 wrong, 114,038 silent and 184,826 divided — 98.2724% accuracy and 16.3268% divided, on
+95.1739% of tokens and 76.5852% of types.
 
 **What the two dictionaries do to each other.** Three runs answer it, all on the same held-out vowels:
 
 | lexicon | accuracy | divided | silent | tokens hit |
 |---|---|---|---|---|
-| Wiktionary alone | 97.6804% | 16.1981% | 24,504 | 94.8230% |
-| Lewis & Short as a gap-filler — the ruling of ADR 0005 | 96.9293% | 16.0140% | 23,324 | 95.1371% |
-| Lewis & Short first, the ranking ADR 0005 supersedes | 96.2958% | 12.8929% | 23,324 | 95.1371% |
+| Wiktionary alone (75,009 keys, 178,807 readings, sha256 `1251f5de…`) | 98.8107% | 16.2589% | 12,960 | 94.8230% |
+| Lewis & Short as a gap-filler — the ruling of ADR 0005 (sha256 `27c16aa9…`) | 98.1211% | 16.0889% | 11,753 | 95.1371% |
+| Lewis & Short first, the ranking ADR 0005 supersedes | 97.5623% | 13.0741% | 11,753 | 95.1371% |
 
-Lewis & Short adds 1,180 spoken vowels and 3.2 points of settled quantity, and costs accuracy. The
-extra answers it supplies are right about 69% of the time as a gap-filler and about 61% as the
-ranking source. Over the whole corpus with the ruling in force: 1,246,080 determinable vowels, 826,752
-right, 24,413 wrong, 230,744 silent and 164,171 divided — 97.1318% accuracy and 16.1691% divided, on
-95.1727% of tokens and 76.5752% of types. An audit of ten disagreements found the causes were mostly ours rather than the
-dictionary's — headwords folded onto the wrong form, enclitic and abbreviation entries, diphthongs
-scored as if a lexicon should state them — and those are now fixed, but a residual remains.
+Lewis & Short settles 1,207 vowels that the index alone leaves silent, and costs 0.69 points of
+accuracy; of the 1,207 it adds as a gap-filler, 527 agree with gold, 679 disagree and one is divided. Ranked first it
+settles 3,463 vowels that the ruling leaves divided, 2,840 of them correctly, but it also decides 623
+vowels against the index where the index was right, so accuracy falls 0.56 points while division falls
+3.01. That is the trade ADR 0005 rules on, and the ruling stands: the index outranks the dictionary,
+and the dictionary fills gaps.
 
 **No threshold is fixed in advance.** The gate is a set of figures measured on this first full run and
 now settled by the project lead on that evidence, because a threshold set before the first
@@ -401,12 +419,37 @@ gate. The run that supplies the numbers, the artefact digest and the date is the
 
 No gate figure is quoted without the artefact digest and the date, as M1 §10 established.
 
+### 10.1 The attribution audit
+
+Every fortieth line of the artefact was analysed on 2026-12-01 — 29,246 words and 72,022 vowels — and
+the cheapest weighting of each word's cheapest division was read against the evidence that produced
+it. Every weighting carries at least one tag naming a source: a reading as `lemma:pos`, an Allen class
+as `before:<letters>`, a printed macron as `macron`, the Greek script as `greek-letter`, or `unknown`.
+The vowel-level shares over the sample are 92.48% from a lexicon reading, 5.22% unknown, 1.51% from a
+printed macron, 0.51% from an Allen class and 0.01% from the Greek script. A printed macron is the only
+stated evidence for 613 words, 2.10% of the sample, and the ablation run confirms that stripping the
+text's marks changes no measured figure.
+
+The weight tags over the sample are `closed` 12,867, `short-vowel` 10,511, `long-vowel` 9,391,
+`unknown-vowel` 962, `position` 482, `muta-cum-liquida` 306 and `final-syllable` 29,245. The audit
+found one defect, now fixed and covered by the test in §9: the measurement counted a word's vowels
+from the canonical key rather than from the word as printed, which silenced every vowel of the 8,530
+keys whose spelling contains a printed `v` or `j`. Two imprecisions remain, recorded rather than
+fixed:
+
+1. **A reading's tag does not name its source.** `lemma:pos` says which entry was used but not whether
+   it came from the index or from Lewis & Short, and the trace view of M4 has to say which. The rank
+   is already computed where the tag is built, so the tag can carry it when the trace needs it.
+2. **A diphthong's nucleus is tagged `long-vowel`.** The length belongs to the diphthong rather than
+   to the vowel, and the tag names the vowel. The difference matters where a person reads a trace to
+   decide whether a mark is justified.
+
 ## 11. Decisions taken in this note
 
 1. **Macra in the source are weight marks, not evidence of vowel length**, and only the restricted
    reading of gold in §6 may use them (ADR 0003 and this note).
-2. **Evidence order**: Lewis & Short, Wiktionary, morphology, Allen's rules, restricted gold,
-   unknown (§6).
+2. **Evidence order**: Wiktionary, Lewis & Short, morphology, Allen's rules, restricted gold,
+   unknown (§6), which is the rank ADR 0005 rules on.
 3. **Only certain long vowels are marked**; ambiguity is a value, and a heavy syllable never
    produces a mark (§3).
 4. **No meter in M2.** Combining with metrical clues now would make the lexicon's figures a measure

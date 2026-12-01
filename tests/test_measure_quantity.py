@@ -189,3 +189,18 @@ def test_the_ablation_strips_only_macra() -> None:
     """The transform removes the macron and leaves the letters it marked."""
     assert strip_macra('rōsa') == 'rosa'
     assert strip_macra('Aenēās') == 'Aeneas'
+
+
+def test_a_word_printed_with_v_aligns_its_reading() -> None:
+    """A printed `v` is a consonant, so a reading aligned to that spelling is not silent.
+
+    The key of `virum` is `uirum`, which has one more vowel letter than the word as printed.
+    Counting the key therefore rejects every reading of the word and scores its vowels silent.
+    """
+    line = _line((('virum', (('vi', Weight.LONG), ('rum', Weight.LONG))),))
+    lexicon = _lexicon((Length.LONG, Length.SHORT), key='uirum')
+    report = measure_quantity([line], _profiles(), lexicon, _rules())
+    assert report.determinable == 1
+    assert report.silent == 0
+    assert report.correct == 1
+
