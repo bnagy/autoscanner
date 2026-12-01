@@ -90,8 +90,16 @@ The slot codes are settled. `A` is the arsis, always a longum in dactylic verse;
 single longum which forms a spondee with the arsis; `b` and `c` are the two breves that follow an `A`
 to form a dactyl; and `X` is the line-final anceps. A foot is therefore `Abc` (dactyl) or `AT`
 (spondee), a line's last foot is `AX`, and a word's `sy` string reads as its scansion slot by slot.
-What remains unnamed is only the `wb` codes (`CF`, `CM`, `DI`), which are the caesura information
-rather than the scansion and are not needed for legality.
+The `wb` codes are the caesura, and there are three of them: `CF` is a strong caesura, a word break
+after the arsis; `CM` is a weak caesura, a word break after the first breve; `DI` is a diaeresis, a
+break after the thesis of a spondee or after the second breve of a dactyl. This project names them
+strong, weak and diaeresis, and never by the gendered vocabulary that older descriptions use.
+
+That makes the elided `-que` testable rather than merely claimed. A standard elision consumes the
+word break it stood at, so the break cannot carry a caesura; an elided `-que` is claimed to leave the
+break standing. Pedecerto records a `wb` code against the word, so its own judgement of the caesura
+can be read off the file and compared with that claim, symbol by symbol, without adopting its
+scansion as truth.
 
 Its licence is CC BY-NC-ND 4.0, so it is an evaluation oracle only: nothing derived from it may be
 published, which `docs/data.md` already records.
