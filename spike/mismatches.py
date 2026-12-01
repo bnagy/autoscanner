@@ -18,7 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 import scan_aeneid as sa
@@ -39,6 +39,7 @@ class Cell:
     text: str
     mark: str
     end: bool
+    removed: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,10 +63,8 @@ class Record:
     marks: str
     ours: tuple[Cell, ...]
     gold: tuple[Cell, ...]
-    gold_removed: tuple[str, ...]
     ped: tuple[Cell, ...] | None = None
     ped_removed: tuple[str, ...] = ()
-    removed_ours: list[str] = field(default_factory=list)
 
 
 def _strip(text: str) -> str:
@@ -77,7 +76,7 @@ def _strip(text: str) -> str:
     Returns:
         The syllable with edge punctuation removed.
     """
-    return text.strip('\u2018\u2019\'"([]),.;:?!')
+    return text.strip('\u2018\u2019\'"[]{},.;:?!')
 
 
 def _cells(pairs: list[tuple[str, str, bool]]) -> tuple[Cell, ...]:
@@ -96,28 +95,36 @@ def _cells(pairs: list[tuple[str, str, bool]]) -> tuple[Cell, ...]:
     return tuple(out)
 
 
-def gold_cells(line: Line) -> tuple[tuple[Cell, ...], tuple[str, ...]]:
-    """Return gold's syllables as cells, and the syllables it elides.
+def gold_cells(line: Line) -> tuple[Cell, ...]:
+    """Return gold's syllables as cells, with what it elides shown in place.
+
+    An elided syllable takes no position in the scansion, so its cell carries no mark; it is kept
+    in the row so that a reader can see what went missing and where.
 
     Args:
         line: The verse, as the artefact holds it.
 
     Returns:
-        The cells of the syllables gold counts, and the texts it marks elided.
+        The cells, in order, with the elided syllables bracketed.
     """
-    pairs: list[tuple[str, str, bool]] = []
-    removed: list[str] = []
+    pairs: list[tuple[str, str, bool, bool]] = []
     for word in line.words:
-        counted = [s for s in word.syllables if s.weight is not Weight.ELIDED]
-        for index, syllable in enumerate(counted):
+        last = len(word.syllables) - 1
+        for index, syllable in enumerate(word.syllables):
+            if syllable.weight is Weight.ELIDED:
+                pairs.append((f'({syllable.text})', ' ', index == last, True))
+                continue
             mark = 'S' if syllable.weight is Weight.LONG else 'w'
             if syllable.weight is Weight.UNKNOWN:
                 mark = '?'
-            pairs.append((syllable.text, mark, index == len(counted) - 1))
-        removed.extend(
-            syllable.text for syllable in word.syllables if syllable.weight is Weight.ELIDED
-        )
-    return _cells(pairs), tuple(removed)
+            pairs.append((syllable.text, mark, index == last, False))
+    out = []
+    for text, mark, end, removed in pairs:
+        cleaned = _strip(text) or text
+        suffix = '\u00b7' if end else ''
+        out.append(Cell(text=cleaned + suffix, mark=mark, end=end, removed=removed))
+    return tuple(out)
+
 
 
 def ped_cells(words: tuple[sa.PedecertoWord, ...]) -> tuple[tuple[Cell, ...], tuple[str, ...]]:
@@ -197,13 +204,17 @@ def _diff(ours: tuple[Cell, ...], theirs: tuple[Cell, ...], width: int) -> str:
     """
     out = []
     for index in range(max(len(ours), len(theirs))):
-        mine = ours[index].mark if index < len(ours) else None
-        other = theirs[index].mark if index < len(theirs) else None
+        mine = ours[index] if index < len(ours) else None
+        other = theirs[index] if index < len(theirs) else None
         if mine is None:
             mark = '+'
         elif other is None:
             mark = '-'
-        elif other == 'x' or mine == other:
+        elif mine.removed and other.removed:
+            mark = '='
+        elif mine.removed or other.removed:
+            mark = '!'
+        elif other.mark == 'x' or mine.mark == other.mark:
             mark = '='
         else:
             mark = '!'
@@ -212,23 +223,34 @@ def _diff(ours: tuple[Cell, ...], theirs: tuple[Cell, ...], width: int) -> str:
 
 
 def ours_cells(record: dict[str, object]) -> tuple[Cell, ...]:
-    """Return the scanner's syllables as cells.
+    """Return the scanner's syllables as cells, with what it elides shown in place.
+
+    The elided syllable is always the word's last, so its residual goes after the syllables that
+    survive it and carries the word's end marker.
 
     Args:
         record: One line's record from the scanner's JSONL.
 
     Returns:
-        The cells of the chosen reading, in order.
+        The cells of the chosen reading, in order, with the elided syllables bracketed.
     """
-    pairs: list[tuple[str, str, bool]] = []
+    out: list[Cell] = []
     words = record['words']
     assert isinstance(words, list)
     for word in words:
         syllables = str(word['syllables']).split('|') if word['syllables'] else []
         marks = str(word['weights'])
-        for index, syllable in enumerate(syllables):
-            pairs.append((syllable, marks[index], index == len(syllables) - 1))
-    return _cells(pairs)
+        elision = word['elision']
+        cleaned = [_strip(syllable) or syllable for syllable in syllables]
+        for index, mark in enumerate(marks):
+            end = index == len(marks) - 1 and elision is None
+            suffix = '\u00b7' if end else ''
+            out.append(Cell(text=cleaned[index] + suffix, mark=mark, end=end))
+        if elision is not None:
+            lost = f'({elision["removed"]})\u00b7'
+            out.append(Cell(text=lost, mark=' ', end=True, removed=True))
+    return tuple(out)
+
 
 
 def _classify(word: str) -> str:
@@ -256,6 +278,18 @@ def _classify(word: str) -> str:
     return 'settled'
 
 
+def _counted(cells: tuple[Cell, ...]) -> int:
+    """Return how many syllables a source counts, leaving out the ones it elides.
+
+    Args:
+        cells: The source's cells.
+
+    Returns:
+        The number of cells that carry a position in the scansion.
+    """
+    return sum(1 for cell in cells if not cell.removed)
+
+
 def render(record: Record) -> list[str]:
     """Return the report lines for one line of verse.
 
@@ -272,8 +306,8 @@ def render(record: Record) -> list[str]:
     head = f'\u2500\u2500 {record.book}.{record.number} '
     out = [head + '\u2500' * max(0, 76 - len(head))]
     out.append(
-        f'  status  {record.status}   syllables ours {len(record.ours)}'
-        f', gold {len(record.gold)}, pedecerto {len(record.ped) if record.ped else 0}'
+        f'  status  {record.status}   syllables ours {_counted(record.ours)}'
+        f', gold {_counted(record.gold)}, pedecerto {_counted(record.ped or ())}'
     )
     out.append(f'  line    {record.text}')
     if record.status == 'unscannable':
@@ -288,15 +322,8 @@ def render(record: Record) -> list[str]:
     out.append(f'  {"vs gold":<7} {_diff(record.ours, record.gold, width)}')
     if record.ped is not None:
         out.append(f'  {"vs ped":<7} {_diff(record.ours, record.ped, width)}')
-    notes = []
-    if record.removed_ours:
-        notes.append('ours ' + ' '.join(record.removed_ours))
-    if record.gold_removed:
-        notes.append('gold ' + ' '.join(record.gold_removed))
     if record.ped_removed:
-        notes.append('pedecerto ' + ' '.join(record.ped_removed))
-    if notes:
-        out.append('  elision ' + ';  '.join(notes))
+        out.append('  figure  pedecerto ' + '  '.join(record.ped_removed))
     return out
 
 
@@ -431,7 +458,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     for record in chosen:
         key = (str(record['book']), str(record['line']))
-        cells, gold_removed = gold_cells(gold_lines[key])
+        cells = gold_cells(gold_lines[key])
         ped_here, ped_removed = ped_cells(ped.get(key, ()))
         blocks.extend(
             render(
@@ -443,14 +470,8 @@ def main(argv: list[str] | None = None) -> int:
                     marks=str(record['marks']),
                     ours=ours_cells(record),
                     gold=cells,
-                    gold_removed=gold_removed,
                     ped=ped_here if key in ped else None,
                     ped_removed=ped_removed,
-                    removed_ours=[
-                        str(word['elision']['removed'])
-                        for word in record['words']
-                        if word['elision'] is not None
-                    ],
                 )
             )
         )

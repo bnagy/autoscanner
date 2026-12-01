@@ -58,8 +58,34 @@ from autoscanner.quantity import (
 from autoscanner.syllabify import Division, SyllableRules, divisions, roles
 from autoscanner.text import VOWELS
 
+#: What the decoder charges for a reading the meter would rather not see.
+#:
+#: A doubled vowel is a disyllable in Latin and a join of one is a contraction: `studiis` is
+#: *stu-di-is* in 319 of 356 Aeneid tokens and one syllable in the 37 that are really a long vowel.
+#: `ee` runs the other way, because the pair arises at a prefix boundary and the corpus joins it:
+#: `deesse` and `deerat` are joined in 45 of 46 instances across the corpus, and `deest` is one
+#: syllable in ten of its thirteen, the three exceptions all Statius.
+GEMINATE_COST = 10
+EE_SPLIT_COST = 6
+
+#: What the decoder charges for a spondaic fifth foot.
+#:
+#: A dactylic hexameter ends in a dactyl then a spondee, and the exceptions are the spondaic lines a
+#: handbook marks as such. The Aeneid has 18 of them, and the scanner chose a spondaic fifth foot on
+#: 285 lines before this price existed, so the corpus affords a strong preference here.
+SPONDAIC_COST = 10
+
 #: The hexameter: five feet that are a dactyl or a spondee, then a heavy syllable and an anceps.
-FEET: tuple[tuple[str, ...], ...] = (('Sww', 'SS'),) * 5 + (('Sx',),)
+#: Each alternative carries what it costs the decoder to choose it, so the shape of a line can be
+#: preferred without being enforced: a spondaic fifth foot still scans, at a price that names it.
+FEET: tuple[tuple[tuple[str, int], ...], ...] = (
+    (('Sww', 0), ('SS', 0)),
+    (('Sww', 0), ('SS', 0)),
+    (('Sww', 0), ('SS', 0)),
+    (('Sww', 0), ('SS', 0)),
+    (('Sww', 0), ('SS', SPONDAIC_COST)),
+    (('Sx', 0),),
+)
 
 #: What each position of a template admits.
 ADMITS: dict[str, tuple[Weight, ...]] = {
@@ -201,6 +227,7 @@ class Scan:
     reached: int = 0
     note: str = ''
     path: bool = True
+    spondaic: bool = False
 
     @property
     def syllables(self) -> int:
@@ -240,24 +267,24 @@ def _fill(alternative: str) -> tuple[str, ...]:
     return tuple(out)
 
 
-def _variants() -> tuple[str, ...]:
-    """Return every weight sequence the hexameter admits, one per reading of its feet.
+def _variants() -> tuple[tuple[str, ...], tuple[int, ...]]:
+    """Return every weight sequence the hexameter admits, and what each costs.
 
     Returns:
-        The 64 concrete templates, which are the states of the matcher's automaton.
+        The 64 concrete templates, one per reading of the feet, and the price of each.
     """
-    out = ['']
+    pairs: list[tuple[str, int]] = [('', 0)]
     for alternatives in FEET:
-        out = [
-            prefix + filled
-            for prefix in out
-            for alternative in alternatives
+        pairs = [
+            (prefix + filled, cost + extra)
+            for prefix, cost in pairs
+            for alternative, extra in alternatives
             for filled in _fill(alternative)
         ]
-    return tuple(out)
+    return tuple(text for text, _ in pairs), tuple(cost for _, cost in pairs)
 
 
-VARIANTS = _variants()
+VARIANTS, VARIANT_COST = _variants()
 
 
 def _boundaries(variant: str) -> tuple[int, ...]:
@@ -318,6 +345,23 @@ def complete(state: State) -> bool:
         True if some variant has consumed the whole sequence.
     """
     return any(offset == len(VARIANTS[variant]) for variant, offset in state)
+
+
+def completion_cost(state: State) -> int | None:
+    """Return what the cheapest template in *state* costs, or None if none is complete.
+
+    Args:
+        state: The positions the matcher has reached.
+
+    Returns:
+        The price of the cheapest completed variant, or None when the line is not filled.
+    """
+    costs = [
+        VARIANT_COST[variant]
+        for variant, offset in state
+        if offset == len(VARIANTS[variant])
+    ]
+    return min(costs) if costs else None
 
 
 def feet_filled(state: State) -> int:
@@ -477,7 +521,7 @@ class Reader:
             profile: The orthography the word is read in.
 
         Returns:
-            The cost of the glides it resolved and of the vowels it joined.
+            The cost of the glides it resolved, the vowels it joined and the doubled ones it split.
         """
         open_roles = roles(word)
         glides = 0
@@ -492,7 +536,20 @@ class Reader:
             for rule in division.rules
             if rule.startswith('join:') and profile.join_cost(rule[5:]) > 0
         )
-        return glides + joins * JOIN_COST
+        letters = word.normalised
+        geminates = sum(
+            GEMINATE_COST
+            for rule in division.rules
+            if rule.startswith('join:') and len(rule) == 7 and rule[5] == rule[6] != 'e'
+        )
+        splits = sum(
+            EE_SPLIT_COST
+            for index in range(len(letters) - 1)
+            if letters[index] == 'e'
+            and letters[index + 1] == 'e'
+            and index + 1 in division.cuts
+        )
+        return glides + joins * JOIN_COST + geminates + splits
 
 
     def options(
@@ -880,16 +937,17 @@ def _option_sets(tokens: Sequence[Token], reader: Reader) -> tuple[tuple[Option,
 
 def _solve(
     options: Sequence[Sequence[Option]],
-    accept: Callable[[State], bool],
+    terminal: Callable[[State], int | None],
 ) -> tuple[int, tuple[Option, ...]] | None:
     """Return the cheapest way to fill the template, or None when there is none.
 
     The search keeps, for each word and each position of the template, only the cheapest way of
-    arriving there, which is what makes the cost of a line linear in its words.
+    arriving there, which is what makes the cost of a line linear in its words. What the template
+    itself costs is charged once, at the end, on whichever reading of it the parse completed.
 
     Args:
         options: One tuple of options per word.
-        accept: Whether the state left after the last word fills the template.
+        terminal: What completing the template costs from a state, or None if it cannot be filled.
 
     Returns:
         The cost of the parse and the option chosen for each word, or None.
@@ -899,7 +957,10 @@ def _solve(
 
     def best(index: int, state: State, pending: Pending) -> tuple[int, tuple[Option, ...]] | None:
         if index == count:
-            return (0, ()) if pending == NONE and accept(state) else None
+            if pending != NONE:
+                return None
+            closing = terminal(state)
+            return None if closing is None else (closing, ())
         key = (index, state, pending)
         if key in memo:
             return memo[key]
@@ -920,6 +981,7 @@ def _solve(
         return found
 
     return best(0, START, NONE)
+
 
 
 def _prune(option: Option) -> Option | None:
@@ -977,6 +1039,22 @@ def _feet(state: State, count: int) -> tuple[int, ...]:
     return ()
 
 
+def _spondaic(state: State) -> bool:
+    """Return whether a filled template ends in a spondaic fifth foot.
+
+    Args:
+        state: The state left after the last word.
+
+    Returns:
+        True when the template the parse completed has two syllables in its fifth foot.
+    """
+    for variant, offset in state:
+        if offset == len(VARIANTS[variant]):
+            boundaries = BOUNDARIES[variant]
+            return boundaries[4] - boundaries[3] == 2
+    return False
+
+
 def _result(found: tuple[int, tuple[Option, ...]], status: str) -> Scan:
     """Assemble the record of one scanned line.
 
@@ -1008,6 +1086,7 @@ def _result(found: tuple[int, tuple[Option, ...]], status: str) -> Scan:
         options=options,
         marks=marks + '|',
         feet=_feet(state, count) if filled and state is not None else (),
+        spondaic=_spondaic(state) if filled and state is not None else False,
         extra=''.join(option.extra for option in options),
         reached=feet_filled(state) if state is not None else 0,
     )
@@ -1032,15 +1111,15 @@ def scan_line(tokens: Sequence[Token], reader: Reader) -> Scan:
     options = _option_sets(tokens, reader)
     if any(not word for word in options):
         return Scan(status=UNSCANNABLE, cost=0, options=(), note='a word with no reading')
-    found = _solve(options, complete)
+    found = _solve(options, completion_cost)
     if found is not None:
         return _result(found, OK)
     pruned = (*options[:-1], tuple(item for item in map(_prune, options[-1]) if item is not None))
     if pruned[-1]:
-        found = _solve(pruned, complete)
+        found = _solve(pruned, completion_cost)
         if found is not None:
             return _result(found, HYPERMETRIC)
-    found = _solve(options, lambda state: True)
+    found = _solve(options, lambda state: 0)
     if found is None or sum(len(option.weights) for option in found[1]) < 2:
         return Scan(
             status=UNSCANNABLE,

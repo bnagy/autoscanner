@@ -27,7 +27,7 @@ from typing import Any, TextIO
 
 import hexameter
 
-from autoscanner.counts import COUNTS_NAME, Counts
+from autoscanner.counts import COUNTS_NAME, Count, Counts
 from autoscanner.model import Line, Weight
 from autoscanner.orthography import KB_ROOT, OrthographyProfiles, load_profile, normalise
 from autoscanner.quantity import Lexicon, load_position_rules
@@ -478,6 +478,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--limit', type=int, default=0, help='stop after N lines')
     parser.add_argument('--book', default=None, help='restrict the run to one book')
     parser.add_argument('--counts', type=Path, default=None, help='counts artefact directory')
+    parser.add_argument('--names', type=Path, default=None, help='names artefact directory')
     parser.add_argument(
         '--count-penalty', type=int, default=None, help='what a contradicted count costs a syllable'
     )
@@ -498,12 +499,17 @@ def main(argv: list[str] | None = None) -> int:
         latin=load_profile(KB_ROOT / 'orthography' / 'classical.toml'),
         greek=load_profile(KB_ROOT / 'orthography' / 'greek.toml'),
     )
+    entries: dict[str, Count] = {}
+    if args.names is not None:
+        entries.update(Counts.load(args.names / COUNTS_NAME).entries)
+    if args.counts is not None:
+        entries.update(Counts.load(args.counts / COUNTS_NAME).entries)
     reader = hexameter.Reader(
         profiles,
         load_rules(KB_ROOT / 'syllabify' / 'latin.toml'),
         load_position_rules(KB_ROOT / 'quantity' / 'position.toml'),
         Lexicon.load(args.lexicon / 'lexicon.jsonl'),
-        Counts.load(args.counts / COUNTS_NAME) if args.counts is not None else None,
+        Counts(entries=entries) if entries else None,
     )
     pedecerto = (
         load_pedecerto(args.pedecerto, profiles) if args.pedecerto.exists() else {}

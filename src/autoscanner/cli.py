@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import tomllib
 from collections.abc import Iterator, Sequence
 from pathlib import Path
@@ -323,6 +324,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         '--share', type=float, default=0.95, help='how much of a form one count must account for'
     )
     counted.add_argument('--limit', type=int, default=1000, help='how many forms to keep')
+    counted.add_argument(
+        '--names',
+        action='store_true',
+        help='mine only the forms the lexicon calls names, which the thresholds otherwise exclude',
+    )
+    counted.add_argument(
+        '--lexicon', type=Path, default=None, help='lexicon artefact, which --names reads'
+    )
 
     args = parser.parse_args(argv)
 
@@ -351,6 +360,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.exclude:
             author, _, work = str(args.exclude).partition('/')
             exclude = frozenset({(author, work)})
+        allowed: frozenset[str] | None = None
+        if args.names:
+            if args.lexicon is None:
+                print('--names needs --lexicon', file=sys.stderr)
+                return 2
+            source = args.lexicon / 'lexicon.jsonl' if args.lexicon.is_dir() else args.lexicon
+            allowed = frozenset(
+                key
+                for key, readings in Lexicon.load(source).entries.items()
+                if any(
+                    r.pos in ('name', 'proper') or 'name' in r.tags or r.lemma[:1].isupper()
+                    for r in readings
+                )
+            )
         mined_counts = mine_counts(
             _iter_lines(args.artefact, args.split, exclude),
             _profiles(
@@ -360,6 +383,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             minimum_tokens=args.minimum_tokens,
             share=args.share,
             limit=args.limit,
+            allowed=allowed,
         )
         origin = f'the {args.split} half of {args.artefact}, excluding {args.exclude or "nothing"}'
         count_manifest = write_counts(mined_counts, args.out, origin)

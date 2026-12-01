@@ -198,6 +198,7 @@ def mine_counts(
     minimum_tokens: int = 20,
     share: float = 0.95,
     limit: int = 1000,
+    allowed: frozenset[str] | None = None,
 ) -> MinedCounts:
     """Return the syllable count of every hard form the corpus uses plainly.
 
@@ -215,6 +216,7 @@ def mine_counts(
         minimum_tokens: How often a form must appear before its count may be recorded.
         share: How much of a form's usage one count must account for.
         limit: How many forms to keep, the most frequent first.
+        allowed: The forms worth recording, or None for every form the corpus has evidence for.
 
     Returns:
         The counts, with the totals that say how much of the corpus they came from.
@@ -226,8 +228,9 @@ def mine_counts(
         for word in line.words:
             profile = profiles.for_text(word.text)
             key = normalise(word.text, profile).normalised
-            if not ambiguous(key):
+            if (allowed is not None and key not in allowed) or not ambiguous(key):
                 continue
+
             seen += 1
             tally = counts.get(key)
             if tally is None:
