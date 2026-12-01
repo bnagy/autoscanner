@@ -14,7 +14,7 @@ from autoscanner.corpus.hypotactic import read_document
 from autoscanner.corpus.labels import LabelInventory
 from autoscanner.corpus.lexicon import build_lexicon
 from autoscanner.corpus.morphology import build_morphology
-from autoscanner.counts import COUNTS_NAME, mine_counts, write_counts
+from autoscanner.counts import COUNTS_NAME, capitalised_forms, mine_counts, write_counts
 from autoscanner.evaluate import CoverageReport, measure_coverage, measure_quantity
 from autoscanner.mine import mine_syllable_rules, write_rules
 from autoscanner.model import Line
@@ -373,6 +373,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                     r.pos in ('name', 'proper') or 'name' in r.tags or r.lemma[:1].isupper()
                     for r in readings
                 )
+            ) | capitalised_forms(
+                _iter_lines(args.artefact, args.split, exclude),
+                _profiles(
+                    KB_ROOT / 'orthography' / 'classical.toml',
+                    KB_ROOT / 'orthography' / 'greek.toml',
+                ),
             )
         mined_counts = mine_counts(
             _iter_lines(args.artefact, args.split, exclude),

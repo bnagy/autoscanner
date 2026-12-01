@@ -192,6 +192,31 @@ class MinedCounts:
         return sum(count.tokens for count in self.counts)
 
 
+def capitalised_forms(lines: Iterable[Line], profiles: OrthographyProfiles) -> frozenset[str]:
+    """Return the forms a capital anywhere but the start of a line proposes as names.
+
+    Edited texts capitalise named entities, so a capital is how an inflected name the dictionaries
+    do not list is found at all. It only proposes: every line's first word carries a capital
+    whether or not it is a name, and `Deos` at the head of a line says nothing about `deos`. A form
+    proposed here is then counted over every occurrence it has, so a common word that a sentence
+    start wrongly proposed still ends up with the count its occurrences agree on.
+
+    Args:
+        lines: The verses to read.
+        profiles: The orthographies words are read in.
+
+    Returns:
+        The forms that at least one mid-line capital proposes.
+    """
+    proposed: set[str] = set()
+    for line in lines:
+        for index, word in enumerate(line.words):
+            if index == 0 or not word.text[:1].isupper():
+                continue
+            proposed.add(normalise(word.text, profiles.for_text(word.text)).normalised)
+    return frozenset(proposed)
+
+
 def mine_counts(
     lines: Iterable[Line],
     profiles: OrthographyProfiles,
