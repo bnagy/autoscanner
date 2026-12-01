@@ -249,46 +249,86 @@ def _alignment(
     return at, before
 
 
-def _columns(
-    ours: tuple[Cell, ...], gold: tuple[Cell, ...], ped: tuple[Cell, ...] | None
-) -> list[tuple[int | None, int | None, int | None]]:
-    """Return the report's columns, each holding one syllable of each source or nothing.
+def _split_words(cells: tuple[Cell, ...]) -> list[tuple[int, int]]:
+    """Return the range of cells each word occupies.
 
-    Gold is the spine: its syllables fix the columns, and a syllable one of the other sources has
-    and gold does not gets a column of its own just before the syllable that follows it. A source
-    that counts the line as gold does therefore lines up throughout, and one that does not comes
-    back into line at the next syllable the two agree on.
+    Args:
+        cells: One source's cells, in order.
+
+    Returns:
+        One ``(first, last)`` pair of indices per word, both inclusive.
+    """
+    ranges = []
+    start = 0
+    for index, cell in enumerate(cells):
+        if cell.end or index == len(cells) - 1:
+            ranges.append((start, index))
+            start = index + 1
+    return ranges
+
+
+def _columns(
+    ours: tuple[Cell, ...], gold: tuple[Cell, ...]
+) -> list[tuple[int | None, int | None]]:
+    """Return the report's columns, each holding one syllable of ours and of gold or nothing.
+
+    Words are aligned first and syllables only within a word, because a word is the unit both
+    sources agree on even when they divide the syllables inside it differently. Gold is the spine,
+    so its words and syllables fix the columns; a word or syllable we have and gold does not gets a
+    column of its own immediately before the one that follows it. A source that counts a word
+    differently therefore comes back into line at the next word rather than staying a position out
+    for the rest of the line.
 
     Args:
         ours: The scanner's cells.
         gold: Gold's cells.
-        ped: Pedecerto's cells, when it has been read.
 
     Returns:
-        One ``(ours, gold, pedecerto)`` triple per column, each an index into that source's cells
-        or `None` where the source has no syllable there.
+        One ``(ours, gold)`` pair per column, each an index into that source's cells or `None`
+        where the source has no syllable there.
     """
-    keys = [_key(cell) for cell in gold]
-    ours_at, ours_before = _alignment(keys, [_key(cell) for cell in ours])
-    if ped is None:
-        ped_at, ped_before = {}, {}
-    else:
-        ped_at, ped_before = _alignment(keys, [_key(cell) for cell in ped])
-    mine = {index: step for step, index in ours_at.items()}
-    other = {index: step for step, index in ped_at.items()}
-    columns: list[tuple[int | None, int | None, int | None]] = []
-    for index in range(len(gold) + 1):
-        for step in ours_before.get(index, ()):
-            columns.append((step, None, None))
-        for step in ped_before.get(index, ()):
-            columns.append((None, None, step))
-        if index < len(gold):
-            columns.append((mine.get(index), index, other.get(index)))
+    gold_words = _split_words(gold)
+    ours_words = _split_words(ours)
+    gold_keys = [
+        ''.join(_key(gold[index]) for index in range(first, last + 1)) for first, last in gold_words
+    ]
+    ours_keys = [
+        ''.join(_key(ours[index]) for index in range(first, last + 1)) for first, last in ours_words
+    ]
+    word_at, word_before = _alignment(gold_keys, ours_keys)
+    mine = {index: step for step, index in word_at.items()}
+    columns: list[tuple[int | None, int | None]] = []
+    for index in range(len(gold_words) + 1):
+        for step in word_before.get(index, ()):
+            first, last = ours_words[step]
+            for cell in range(first, last + 1):
+                columns.append((cell, None))
+        if index == len(gold_words):
+            break
+        first, last = gold_words[index]
+        gold_cells = list(range(first, last + 1))
+        step = mine.get(index)
+        ours_cells = (
+            list(range(ours_words[step][0], ours_words[step][1] + 1)) if step is not None else []
+        )
+        at, before = _alignment(
+            [_key(gold[cell]) for cell in gold_cells], [_key(ours[cell]) for cell in ours_cells]
+        )
+        inner = {position: order for order, position in at.items()}
+        for position in range(len(gold_cells) + 1):
+            for order in before.get(position, ()):
+                columns.append((ours_cells[order], None))
+            if position == len(gold_cells):
+                break
+            found = inner.get(position)
+            columns.append(
+                (ours_cells[found] if found is not None else None, gold_cells[position])
+            )
     return columns
 
 
 def _row(
-    columns: list[tuple[int | None, int | None, int | None]],
+    columns: list[tuple[int | None, int | None]],
     cells: tuple[Cell, ...],
     slot: int,
     width: int,
@@ -318,7 +358,7 @@ def _row(
 
 
 def _diff(
-    columns: list[tuple[int | None, int | None, int | None]],
+    columns: list[tuple[int | None, int | None]],
     ours: tuple[Cell, ...],
     theirs: tuple[Cell, ...],
     slot: int,
@@ -449,13 +489,9 @@ def render(record: Record) -> list[str]:
     out.append(f'  line    {record.text}')
     if record.status == 'unscannable':
         out.append('  note    no parse exists; the cells below are each word\'s cheapest reading')
-    columns = _columns(record.ours, record.gold, record.ped)
-    for name, cells, slot in (
-        ('ours', record.ours, 0),
-        ('gold', record.gold, 1),
-        ('ped', record.ped, 2),
-    ):
-        if cells is None:
+    columns = _columns(record.ours, record.gold)
+    for name, cells, slot in (('ours', record.ours, 0), ('gold', record.gold, 1)):
+        if not cells:
             out.append(f'  {name:<7} (none)')
             continue
         marks, texts = _row(columns, cells, slot, width)
@@ -463,7 +499,11 @@ def render(record: Record) -> list[str]:
         out.append(f'  {"":<7} {texts}')
     out.append(f'  {"vs gold":<7} {_diff(columns, record.ours, record.gold, 1, width)}')
     if record.ped is not None:
-        out.append(f'  {"vs ped":<7} {_diff(columns, record.ours, record.ped, 2, width)}')
+        # Pedecerto gives a word's slot count and not its syllables, so its cells are cut evenly
+        # across the letters and say nothing about where one syllable ends; its pattern is worth
+        # reading, its columns are not, and it is kept out of the alignment.
+        pattern = ''.join(cell.mark for cell in record.ped if not cell.removed)
+        out.append(f'  {"ped":<7} {pattern}')
     if record.ped_removed:
         out.append('  figure  pedecerto ' + '  '.join(record.ped_removed))
     return out
@@ -527,9 +567,15 @@ def summary(counters: Counter[str], sources: list[str]) -> list[str]:
         out.append(f'    {label:<40} {found:6d}')
     out.append('')
     out.append(
-        "  Pedecerto gives a word's slot count and not its boundaries, so its syllable cells below"
+        '  Pedecerto gives a word\'s slot count and not its boundaries, so its cells are cut evenly'
     )
-    out.append('  are cut evenly across the letters for display; its marks are its own.')
+    out.append(
+        '  across the letters and say nothing about where a syllable ends. Its pattern is printed'
+    )
+    out.append(
+        '  under each line for the count and the weights, but only ours and gold are laid column by'
+    )
+    out.append('  column; the alignment is by word and then by syllable within it.')
     out.append('')
     return out
 
