@@ -129,12 +129,30 @@ def gold_cells(line: Line) -> tuple[Cell, ...]:
         suffix = '\u00b7' if end else ''
         if removed:
             opening = _onset_of(cleaned)
-            lost = cleaned[len(opening) :]
-            shown = f'{opening}({lost})'
+            shown = _elided_text(opening, cleaned[len(opening) :])
             out.append(Cell(text=shown + suffix, mark=' ', end=end, removed=True))
             continue
         out.append(Cell(text=cleaned + suffix, mark=mark, end=end))
     return tuple(out)
+
+
+def _elided_text(onset: str, residual: str) -> str:
+    """Return an elided syllable as the report prints it, with what survives outside the bracket.
+
+    The `u` of `qu` is half of a single consonant, and when the syllable elides that whole
+    consonant begins the next syllable, so the vowel it belonged to goes inside the bracket with
+    the rest of what is lost: `que` elided reads `q(ue)`, and nothing of it is left to weigh.
+
+    Args:
+        onset: The letters the elision leaves standing.
+        residual: The letters it loses.
+
+    Returns:
+        The syllable, with the part that survives outside the bracket.
+    """
+    if len(onset) > 1 and onset.endswith('u'):
+        return f'{onset[:-1]}({onset[-1]}{residual})'
+    return f'{onset}({residual})'
 
 
 def _onset_of(text: str) -> str:
@@ -425,7 +443,7 @@ def ours_cells(record: dict[str, object]) -> tuple[Cell, ...]:
             suffix = '\u00b7' if end else ''
             out.append(Cell(text=cleaned[index] + suffix, mark=mark, end=end))
         if elision is not None:
-            lost = f'{elision["onset"]}({elision["residual"]})\u00b7'
+            lost = _elided_text(str(elision['onset']), str(elision['residual'])) + '\u00b7'
             out.append(Cell(text=lost, mark=' ', end=True, removed=True))
     return tuple(out)
 
@@ -554,6 +572,12 @@ def _forgiven(record: dict[str, object]) -> bool:
     words = record['words']
     if not theirs or len(theirs) != len(words):
         return False
+    ours_all = ''.join(str(word['weights']) for word in words)
+    gold_all = ''.join(str(marks) for marks in theirs)
+    if len(gold_all) == len(ours_all) + 1 and gold_all.startswith(ours_all):
+        # A hypermetric line hands its last syllable to the next verse, so the oracle counts one
+        # more than we do and every position we claim matches: this is a notation, not a scansion.
+        return True
     variants = 0
     for index, (word, marks) in enumerate(zip(words, theirs, strict=False)):
         mine = str(word['weights'])
