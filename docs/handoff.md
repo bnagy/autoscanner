@@ -1,134 +1,78 @@
 # Handoff — state at the end of 2026-12-01
 
-Written for the next session, which starts without the conversation that produced this. Facts only;
-the reasoning lives in `docs/plan.md`, the design notes and the ADRs.
+Written for the next session, which starts without the conversation that produced this. The work is on
+the branch `scanning-experiments`, which exists so that scanning approaches can be explored without
+the design-note gate that `main` keeps.
 
 ## Where things stand
 
-- **M0 complete**, gate met: domain model, gold reader, artefact builder with manifest, label
-  inventory, CLI, CI.
-- **M1 complete and signed off 2026-11-30.** Orthography, syllabification, mining, coverage, Greek read
-  by transliteration (ADR 0002), the vowel/syllable ruling (ADR 0003).
-- **M2 complete in code, awaiting the project lead's sign-off of the gate.** All four design notes are
-  implemented: quantity, the syllable type, the clitic splitter and the morphology. The gate rows are
-  measured and recorded in [`design/m2-quantity.md`](design/m2-quantity.md) §10, and the rulings taken
-  along the way are ADRs 0006 to 0009. 202 tests.
-- **Not started:** M3 (meters and decoder).
+**M2 is signed off.** The gate figures are recorded in [`design/m2-quantity.md`](design/m2-quantity.md)
+§10 and the sign-off is in that note's status line. `main` is clean at `b23d7ef` with 202 tests and the
+four gates green.
 
-## Numbers the next session should not have to recompute
+**M3 has a draft note that is deliberately floating.** [`design/m3-meters.md`](design/m3-meters.md)
+proposes a single type — a named definition with patterns over positions (`S`, `w`, `x`) and references
+(`@name`) — so that feet, metra, colons, lines and stanzas are the same machinery at different scales,
+with the level derived from how many line ends a definition expands to. It also proposes the metronome
+rendering (`S`, `w`, `.` for a word break, `|` for a line end) paired with a per-syllable event list,
+because the string is portable and the Latin phenomena are not. The project lead has not signed it off
+and said it should float until the experiments produce evidence.
 
-**M1 coverage**, artefact `gold.jsonl` = `5b443da823ef4bb7`: classical 1,177,751 words at 99.9471%,
-held-out 120,667 at 99.9354%, Greek 132 words at 100% coverage and 87.8788% top-1.
+**The experiments so far** are in [`design/spike-report.md`](design/spike-report.md) and
+`spike/oracle_budget.py`. On 2,000 hexameter lines of Ovid's *Metamorphoses* and Vergil's *Aeneid*,
+gold's own answer is legal 100% of the time; gold's divisions with derived weights gives 6.57% of the
+1,522 lines without elision; the cheapest lattice division gives 6.24%. The cause is one word: `nova`
+is cheapest as `no|ua`, because M1 admits the `u` as a vowel and M2 then reads `ua` as a diphthong,
+whereas gold scans `no|wa`. Nothing at the word level prefers the right reading and only the line can,
+which is M2's claim that division and weight must be chosen together, now priced.
 
-**M2 quantity**, full-index lexicon `a5c0b109b19456521381bd37b5ad5b54101f23c97cbcf8eb50261ef943ab92f5`
-(1,095,088 keys, 2,089,944 readings, 499,927,377 bytes, about a minute to build):
+## What to build next
 
-| run | tokens hit | types hit | determinable | accuracy | divided |
-|---|---|---|---|---|---|
-| held-out works | 95.1371% | 85.4832% | 126,933 | 97.8468% | 16.1155% |
-| whole corpus, with the morphology | 95.1739% | 76.5852% | 1,248,682 | 98.0448% | 16.3584% |
+A tool that scans the Aeneid, assuming hexameter, accepting only legal divisions, with these decisions
+already taken by the project lead:
 
-Macron ablation changes no figure, and the ablated JSON is byte-identical to the plain run's.
+1. **Elision is inferred, not read from gold**, because we may disagree with gold. Three types, kept
+   apart per syllable: `standard` (a word-final vowel or `-m` merges with the next word's onset), the
+   `prodelision` of `est`/`es`, and the elision of the enclitic `-que`, which is separate because in
+   Vergil it is claimed not to remove the word break a caesura needs while a standard elision does.
+2. **Four statuses per line**: `ok`, `partial`, `hypermetric`, `unscannable`. A partial line matches a
+   prefix of the definition and reports the feet it filled; a fragment that is not dactylic at all is
+   `unscannable`, so the two are never conflated. A hypermetric line gets one syllable beyond the
+   definition's longest and is flagged, not run into the next line.
+3. **Output is one JSONL record per line**: the metronome string, the status, the elision events with
+   their type and the word break each stood at, and the parse by foot — plus the syllable-and-weight
+   scansion per line, compared with both oracles below.
+4. **Two oracles.** Hypotactic gold, per syllable, from the artefact. Pedecerto,
+   `datasets/allpedecertoscans/VERG-aene.xml`, as an independent second opinion: `sy="1A1b1c2A"` reads
+   as scansion slots (`A` arsis, a longum; `T` thesis, a single longum forming a spondee; `b`, `c` the
+   breves of a dactyl; `X` the line-final anceps), and `wb` names the caesura: `CF` weak, a break after
+   the first breve; `CM` strong, a break after the arsis; `DI` diaeresis, after a spondee's thesis or a
+   dactyl's second breve. Pedecerto is CC BY-NC-ND 4.0: an evaluation oracle only, nothing derived from
+   it published.
 
-**The clitic splitter**, against index `de1de414…`: 0 of 3,857 clitic-confusable lemma keys is split
-at rank 0, and 2,429 of the 4,130 silent held-out types are split at rank 0.
+## Traps this session found
 
-**The morphology**, artefact `7a6abb0a36392fbcefc17f9e78a338d14c87a4707ad6fdf39fc197539945c29a`
-(615 keys, 2,866 readings): 123 of the 4,253 silent held-out types gain a reading, and the derived
-readings are right on 14 of the 16 vowels they speak for.
+- **The cheapest division is not the scanning division.** A word-level analysis chosen without the line
+  scans a hexameter one time in fifteen (see the numbers above).
+- **M2 weights no word-final syllable**, because its weight depends on the next word's onset. The spike
+  stitches that by hand; the interface between lattice and decoder has to make it explicit.
+- **A division carries its resolution** (`Division.roles`), because a glide and a diphthong share the
+  same cuts and the lattice keeps only the cheaper reading.
+- **`nova` is `no|ua` at cost 0** and `no|wa` is what a hexameter needs. Keep the word as a fixture.
+- **`v` and `j` occupy normalised vowel slots with no evidence in them** (ADR 0008), so a reading always
+  aligns with its key.
+- **The `wb` letters are the gendered vocabulary** the project refuses: `F` is the break after the breve
+  and `M` the break after the longum, which is the opposite of what the names suggest.
 
-## How to reproduce
+## Working notes
 
-```
-autoscanner build-gold --source ~/code/syntax-danger-paper/hypotactic_data_6_17_2025 --out /tmp/autoscan-gold2
-autoscanner coverage --artefact /tmp/autoscan-gold2
-autoscanner coverage --artefact /tmp/autoscan-gold2 --medieval
-autoscanner mine-syllable-rules --artefact /tmp/autoscan-gold2 --out /tmp/rules-training.toml
-autoscanner coverage --artefact /tmp/autoscan-gold2 --split held-out --rules /tmp/rules-training.toml
-
-# the quantity lexicon: build once, then measure
-/Users/ben/venv/py314/bin/python /tmp/vocab.py /tmp/autoscan-gold2 /tmp/vocab.txt
-autoscanner build-lexicon --index ~/.local/share/wikt/index.sqlite \
-    --vocabulary /tmp/vocab.txt --lewis-short datasets/perseus-ls/lat.ls.perseus-eng1.xml \
-    --out /tmp/autoscan-lexicon-v2
-autoscanner quantity-coverage --artefact /tmp/autoscan-gold2 --lexicon /tmp/autoscan-lexicon-v2 --split held-out
-autoscanner quantity-coverage --artefact /tmp/autoscan-gold2 --lexicon /tmp/autoscan-lexicon-v2 --split held-out --macron-ablation
-```
-
-`/tmp/vocab.txt` is the corpus vocabulary, one key per line, produced by normalising every word of the
-artefact with `orthography.normalise` and the two committed profiles; 99,318 keys, sha256 `dc2461d6…`.
-The script that writes it was written this session and lives only in `/tmp`, so it needs rewriting
-before the next reproduction; a `corpus-vocabulary` command would close that gap. The coverage run
-takes about a minute, the lexicon build about half a minute, each measurement about a minute.
-
-## Next, in order
-
-1. **The M2 sign-off.** The gate is measured and waits only on the project lead.
-2. **Relax the morphology's ending rule** if the reach matters: the table keeps 379 endings because an
-   ending whose attestations disagree is dropped, which is what limits it to 123 of 4,253 silent types.
-3. **M3.** Build the lattice by joining each division to its weightings, and write the decoder, where a
-   division whose weight cannot serve a position becomes inadmissible (M2 note §7). The `Syllable`
-   type is what the lattice consumes. Reopen the L&S ranking there: the meter arbitrates per line.
-
-## Traps found the hard way, worth not rediscovering
-
-- **`_boundary_options` order matters**: `doubles`, then `singles`, then `clusters`.
-- **A division must carry its resolution.** Two readings that differ only in whether a `u` is a glide or
-  a nucleus share the same cuts, and the lattice keeps the cheaper one, so the cuts alone cannot say
-  which was taken; `Division.roles` records it, and the nucleus is derived from that rather than from a
-  list of diphthong pairs.
-- **A full lexicon build must union its sources.** Taking only the index's form keys drops 1,001 Lewis &
-  Short headwords and costs 0.3 points of held-out hit rate.
-- **A `v` or `j` occupies a normalised slot with no evidence in it.** Aligning lengths to the printed
-  letter instead scores every vowel of 8,530 keys silent.
-- **A printed `v` or `j` is a consonant for length alignment**, though both normalise to `u` and `i` for
-  division. Counting vowels in the normalised key cost 8 points of lexicon hit rate until fixed, and the
-  same mistake survived in `evaluate.count_vowels`, where it silenced 11,571 held-out vowels until the
-  attribution audit found it; the count is now taken from the word as printed.
-- **An artefact's inputs must be reproducible, not just its digest.** The lexicon recorded on 2026-11-30
-  could not be rebuilt, because the vocabulary file was never committed or scripted, and the build on
-  disk was a different one from the build the figures described. Record the vocabulary's digest with
-  the artefact's, as M2 note §10 now does.
-- **The corpus's macra are weight marks.** 694,079 of 716,518 are long, 99 short, and 47% of line-final
-  syllables carry one. They are evidence of a vowel's length only where the meter cannot have decided
-  the weight (Allen p. 64) — never at a line end, never in a closed syllable. In practice they decide
-  1.51% of vowels, and the ablation changes no figure.
-- **Diphthongs are excluded from the measurement**, because a diphthong is long by nature and no
-  lexicon needs to say so. Scoring them as lexicon misses was masking 5 points of accuracy.
-- **A ranked source settles a disagreement; it does not add to it.** Ranking at word level is too
-  coarse: an unmarked vowel in a higher-ranked entry must fall through to the next rank, never mask it.
-- **A lattice cut at the bound is measured, not skipped**: the 64 cheapest divisions are kept and the
-  word is counted against them, so gold outside the cut is a miss. Only a lattice with no divisions is
-  a stratum.
-- **Greek must be decomposed** before normalising: `ἄ` is one precomposed character, and a normalisation table keyed
-  on base letters never sees it. The script states η and ω long and ε and ο short; α, ι and υ are
-  dichronous.
-- **Gold's divisions are partly etymological** (`tam|en`, `sic|ut`, `ab|īre`); the measured cluster
-  table beats maximal onset by seven points because of it.
-- **The `gn`/`mn` and `x`/`z` decisions are deliberate and opposite** (C9, C10).
-- **The index's lemma table carries no marks.** 10 of 826,816 lemma keys have a macron or breve, so a
-  lemma's lengths have to come from the lexicon's readings for the lemma's key, never from the lemma
-  spelling itself.
-
-## Reference material
-
-- `books/vox-latina-allen-2004.pdf` — gitignored. Syllable division ch. 6, pp. 89–90; `gn` pp. 23ff.;
-  `x`/`z` p. 45; open and closed syllables p. 64; the lengthening classes pp. 65–74; `h` p. 43; `qu`
-  and `gu` pp. 16–17; final `m` p. 30; the aspirated digraphs p. 40; Greek υ as `u` p. 42.
-- `datasets/perseus-ls/lat.ls.perseus-eng1.xml` — gitignored, 77 MB, Lewis & Short with macra and
-  breves in the headwords (`būcĭna`). Its provenance and licence are in `docs/data.md`.
-- `~/.local/share/wikt/index.sqlite` — the Wiktionary index from `~/code/wiktionary-latin`, 2.77M
-  forms over 849,856 lemmas, built from the kaikki.org extract.
-- The Oxford Latin Dictionary PDF in `books/` **cannot be used**: it has no text layer, and every OCR
-  tried (Vision, CATMuS Print, both CLLG models, PP-OCRv6, and the archive.org ABBYY layer) returns
-  zero macra. Reading its marks would need a classifier trained on them, which is out of scope for now.
-- The old syllabifier in `~/code/mqdq-parser/mqdq/cltk_hax/` reads the printed `i`/`j` and `u`/`v`
-  distinction and scores 93.9% exact by doing what this project gave up on purpose; its `PREFIXES`
-  list and `_legal_onset` guard are worth reading before the morphology.
-
-## Working rules for the next session
-
-- Four gates before any commit: `ruff check .`, `mypy`, `pydoclint src`, `pytest`.
-- Commit and push at the end of every session, with the gates green. One-line messages, twenty-five
-  words at most.
-- Milestones begin only after the previous gate is signed off; a module begins with its design note.
+- Four gates before any commit, on either branch: `ruff check .`, `mypy`, `pydoclint src`, `pytest`.
+- The artefacts used by the spike live in `/tmp` and do not survive. Rebuild them with:
+  `autoscanner build-gold --source ~/code/syntax-danger-paper/hypotactic_data_6_17_2025 --out /tmp/autoscan-gold2`
+  and `autoscanner build-lexicon --index ~/.local/share/wikt/index.sqlite --lewis-short datasets/perseus-ls/lat.ls.perseus-eng1.xml --out /tmp/autoscan-lexicon-full`
+  (about a minute, 1,095,088 keys, sha256 `a5c0b109…`). The morphology artefact is only needed for the
+  M2 gate, not for scanning.
+- The M3 meters note lists five questions in §10 that are still unanswered: whether a stanza is matched
+  as a unit, whether definitions ever take parameters, whether the event list is complete, whether `.`
+  is emitted after every word, and whether a matcher may see anceps in its input. They can wait until
+  the experiments say which of them matter.
