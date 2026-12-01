@@ -33,13 +33,21 @@ types. Of those 4,253:
 |---|---|---|
 | an indexed lemma whose key is a proper prefix of the form | 3,645 | 85.70% |
 | … and that lemma already has a lexicon reading | 3,354 | 78.86% |
-| the form ends in `-que`, `-ue` or `-ne` and the remainder is in the lexicon | 2,308 | 54.27% |
+| the form ends in `-que`, `-ve` or `-ne` and the remainder is in the lexicon | 2,308 | 54.27% |
 | … the remainder is itself reachable by stem | 169 | 3.97% |
 
 **Two thirds of the silence is enclitic merging.** 2,438 of the 4,253 end in `-que`, 219 in `-st`, 101
-in `-ne` and 87 in `-ue`. The corpus writes the enclitic as part of the word and divides it as its own
-syllable, so `abitusque` is `a|bi|tus|que` and the form is a regular inflection plus one syllable. The
-first thing the morphology has to handle is therefore not a paradigm but an enclitic.
+in `-ne` and 87 in `-ue`, which is the `-ve` that folds to it. The corpus writes the enclitic as part
+of the word and divides it as its own syllable, so `abitusque` is `a|bi|tus|que` and the form is a
+regular inflection plus one syllable.
+
+That segmentation is not this module's decision. Whether a token is a host plus a clitic is a question
+about spelling and lemma identity, and it is answered by the splitter that
+[`m2-clitics.md`](m2-clitics.md) designs, which returns the host and the clitic separately and ranks its
+readings. The morphology consumes that answer: it derives a length for the host and appends the
+clitic's own length from the clitics table. The measurement above is the reason the splitter comes
+first, and the reason its false-positive risk matters: a splitter that took `disquisitione` apart would
+hand this module a host that is not the word.
 
 **The index does not carry the lemma's marks.** Of its 826,816 distinct lemma keys, 10 carry a
 combining macron or breve. A lemma's lengths therefore cannot be read from the index's lemma table;
@@ -53,8 +61,11 @@ module's job is to keep them countable rather than to invent something for them.
 
 ## 3. Scope, and the boundary with M3
 
-In scope: a form built from a stem plus an inflectional ending, and a form built from a form plus an
-enclitic.
+In scope: a form built from a stem plus an inflectional ending.
+
+Adjacent but not here: a form built from a form plus an enclitic. The splitter that
+[`m2-clitics.md`](m2-clitics.md) designs separates the two, and this module derives a length for the
+host it returns; nothing in this module recognises a clitic.
 
 Out of scope, and left to `phonology` at M3: the `-st` contraction (`abductast` is `abducta est`, where
 a vowel is lost rather than a syllable added), prodelision, synizesis, and any form whose identity
@@ -73,10 +84,10 @@ it into the immutable mapping `Morphology` already holds.
 ```python
 @dataclass(frozen=True, slots=True)
 class Ending:
-    """One inflectional or enclitic ending, with the lengths it carries."""
-    text: str                       # folded, e.g. 'arum', 'que'
+    """One inflectional ending, with the lengths it carries."""
+    text: str                       # folded, e.g. 'arum'
     lengths: tuple[Length, ...]     # one per vowel letter of the ending
-    slot: str                       # 'genitive plural', 'enclitic', ...
+    slot: str                       # 'genitive plural', 'present infinitive', ...
     pos: frozenset[str]             # the parts of speech that take it; empty means any
     count: int                      # attestations in the index; 0 for a curated entry
     source: str                     # 'index, mined 2026-12-01' or a citation
@@ -135,8 +146,8 @@ prefix of the two and the ending is what the form has beyond it. The ending's le
 the form states for the vowels inside the ending, read by `corpus.lexicon.form_lengths`. An ending is
 kept when it is attested at least twenty times and every attestation agrees on its lengths; an ending
 whose attestations disagree is dropped rather than averaged, because a disagreement is evidence that
-the ending is not one thing. The enclitics `-que`, `-ue` and `-ne` are added by hand with the count the
-index gives, since the index attaches them to forms of every part of speech.
+the ending is not one thing. No enclitic appears in this table: `-que`, `-ne` and `-ve` are the
+splitter's, and this module receives a host and a clitic already separated.
 
 **Projecting a reading.** For a key with no lexicon reading, each ending the key ends with is tried,
 longest first, and each leaves a stem. The lemma is the shortest key in the index's lemma table that
@@ -146,10 +157,11 @@ does not cover the stem's vowels is not used. Each combination of lemma and leng
 `Reading` with `source='morphology'`, `provisional=True`, and an evidence string naming the lemma, the
 ending and its count.
 
-**The enclitic case** is the same machinery with an ending that adds a syllable rather than replacing
-one: `abitusque` is `abitus` plus `que`, the remainder is looked up or derived as any other form, and
-the enclitic's short `e` is appended. The remainder is tried against the lexicon first and against the
-derivation second, so `rosaque` costs one derivation and `abitusque` costs one.
+**The enclitic case** belongs to the splitter. A token the splitter reads as a host plus a clitic is
+derived from the host and the clitic's own length appended, and no ending in this module's table states
+an enclitic. The splitter ranks `abitus` + `que` above nothing else for `abitusque` because the whole
+token is unattested, and ranks the whole token above the split for `usque` because it is attested, so
+the two cases never reach the derivation together.
 
 **Ordering and bounds.** Readings are ordered by the length of the lemma key, then by the lemma, then
 by the ending's text, and a key yields at most eight. A key that would yield more is counted as
@@ -180,8 +192,9 @@ Unit tests, one per rule, on a toy index and a toy lexicon so that each states i
   and counts; an ending attested with two different length patterns is absent from the table;
 - **projection**: `rosārum` yields short, long, short from `rosa` plus `ārum`, and `dominōrum` yields
   short, short, long, short from `dominus` plus `ōrum`;
-- **the enclitic**: `rosāque` yields short, long, short, and the enclitic's `e` is short; `-ne` and
-  `-ue` likewise; a form whose remainder is itself silent yields nothing;
+- **the enclitic**: `rosāque` yields short, long, short, with the clitic's `e` short and the host's
+  lengths unchanged; the host comes from the splitter, and a token the splitter leaves whole is derived
+  as one word;
 - **the irregular**: `tuli` yields nothing although `fero` is indexed, and the outcome is `no_lemma`;
 - **the short stem**: `amor` and `amo` share the stem `am`, and no derivation is attempted from it;
 - **the ranking**: where a dictionary reading exists, it wins at cost 0 against the derived reading's
@@ -225,8 +238,9 @@ first full run rather than before it, for the reason §10 of the quantity note g
    [`m2-quantity.md`](m2-quantity.md) §4 and is not settled here.
 2. **The ending table is mined and committed.** It states a rule about the language, so it belongs in
    `knowledge/`, with the count behind each row; an ending whose evidence disagrees is dropped.
-3. **Enclitics are morphology, contractions are not.** `-que`, `-ue` and `-ne` add a syllable and are
-   derived; `-st` removes a vowel and belongs to `phonology` at M3.
+3. **Enclitics are the splitter's, contractions are not.** `-que`, `-ne` and `-ve` are separated before
+   this module sees a token, by the module [`m2-clitics.md`](m2-clitics.md) designs; `-st` removes a
+   vowel and belongs to `phonology` at M3.
 4. **A derivation is provisional and never marked.** It licenses a weight at a cost; it never licenses
    a macron, because a macron is a claim about a vowel's length and a derivation is an inference from
    a paradigm.
