@@ -476,8 +476,8 @@ def _letters(text: str) -> str:
     return ''.join(char for char in folded.lower() if char.isalpha())
 
 
-def _pair_in_question(syllables: str, ours: int, theirs: int) -> str | None:
-    """Return the vowel pair a division difference turns on.
+def _pair_in_question(syllables: str, ours: int, theirs: int) -> tuple[str, str] | None:
+    """Return the vowel pair a division difference turns on, and the letter after it.
 
     Args:
         syllables: Our division of the word, its syllables joined by ``|``.
@@ -485,8 +485,8 @@ def _pair_in_question(syllables: str, ours: int, theirs: int) -> str | None:
         theirs: How many the oracle made.
 
     Returns:
-        The two letters whose division differs, or `None` when the difference is not one syllable
-        or does not fall on vowels.
+        The two letters whose division differs together with the letter that follows them, or
+        `None` when the difference is not one syllable or does not fall on vowels.
     """
     from autoscanner.text import VOWELS
 
@@ -502,12 +502,34 @@ def _pair_in_question(syllables: str, ours: int, theirs: int) -> str | None:
             cut += len(part)
             pair = letters[cut - 1 : cut + 1]
             if len(pair) == 2 and all(char in VOWELS for char in pair):
-                return pair
+                return pair, letters[cut + 1 : cut + 2]
         return None
     for part in parts:
         if len(part) >= 2 and all(char in VOWELS for char in part):
-            return part
+            end = letters.index(part) + len(part)
+            return part, letters[end : end + 1]
     return None
+
+
+def _fixed_diphthong(pair: str, following: str) -> bool:
+    """Return whether a pair is a diphthong the language does not divide.
+
+    `eu` and `ei` close with a letter that may instead be a consonant, and it is a consonant when
+    a vowel follows it: the `Eu` of `Eurōque` is one syllable, but the `u` of `Euander` heads one,
+    so a division that separates them there is a variant rather than an error.
+
+    Args:
+        pair: The two letters the division disagrees about.
+        following: The letter after them, empty at the end of the word.
+
+    Returns:
+        True when the pair must stand as one nucleus.
+    """
+    from autoscanner.text import VOWELS
+
+    if pair not in DIPHTHONGS:
+        return False
+    return not (pair[-1] in ('i', 'u') and following in VOWELS)
 
 
 def _forgiven(record: dict[str, object]) -> bool:
@@ -516,14 +538,16 @@ def _forgiven(record: dict[str, object]) -> bool:
     A word may carry a synizesis the oracle does not use, or lack one it does, and the ear does not
     hear the difference: `Trōia` with two syllables where gold has three, `cui` with two where gold
     has one. That is forgiven when it is the only disagreement in the line and the pair involved is
-    not a diphthong of the language, where the merge is not a choice at all.
+    not a diphthong the language insists on. The line's last position is anceps and is left out of
+    the comparison, as it is everywhere else in the report, so a line that differs only in a macron
+    the oracle prints and we do not still counts as agreeing.
 
     Args:
         record: One line's record from the scanner's JSONL.
 
     Returns:
         True when every word agrees but one, and that one differs by a single syllable on a pair
-        that is not a diphthong.
+        that may be divided either way.
     """
     gold = record.get('gold') or {}
     theirs = gold.get('words') or []
@@ -531,12 +555,15 @@ def _forgiven(record: dict[str, object]) -> bool:
     if not theirs or len(theirs) != len(words):
         return False
     variants = 0
-    for word, marks in zip(words, theirs, strict=False):
+    for index, (word, marks) in enumerate(zip(words, theirs, strict=False)):
         mine = str(word['weights'])
+        last = index == len(words) - 1
+        if last:
+            mine, marks = mine[:-1], marks[:-1]
         if mine == marks:
             continue
-        pair = _pair_in_question(str(word['syllables']), len(mine), len(marks))
-        if pair is None or pair in DIPHTHONGS:
+        found = _pair_in_question(str(word['syllables']), len(mine), len(marks))
+        if found is None or _fixed_diphthong(*found):
             return False
         variants += 1
     return variants == 1
@@ -730,11 +757,11 @@ def main(argv: list[str] | None = None) -> int:
             counters[f'status:{record["status"]}'] += 1
             gold_ok = sa.agree(ours, gold)
             ped_ok = bool(second) and sa.agree(ours, second)
-            counters['agree_gold'] += gold_ok
-            counters['agree_ped'] += ped_ok
-            counters['agree_both'] += gold_ok and ped_ok
             forgiven = (not gold_ok) and _forgiven(record)
             counters['forgiven'] += forgiven
+            counters['agree_gold'] += gold_ok or forgiven
+            counters['agree_ped'] += ped_ok
+            counters['agree_both'] += (gold_ok or forgiven) and ped_ok
             if not (gold_ok or ped_ok):
                 counters['error' if sa.agree(gold, second) else 'oracle_quarrel'] += 1
             if not (gold_ok and ped_ok):
