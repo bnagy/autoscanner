@@ -22,17 +22,18 @@ and said it should float until the experiments produce evidence.
 hexameter template, and `spike/scan_aeneid.py` runs it over the whole Aeneid and measures the result
 against gold and against pedecerto. On all 9,896 lines it reports 9,817 as scanned, 17 as
 hypermetric, 55 as fragments and 7 as unscannable, and it agrees with gold about the weight sequence
-on 9,755 lines, 98.58%, and with pedecerto on 9,684, 97.86%, counting the line-final anceps as free.
-A further 40 lines differ from gold only by a division the corpus reads either way, by a macron gold
+on 9,774 lines, 98.77%, and with pedecerto on 9,703, 98.05%, counting the line-final anceps as free.
+A further 33 lines differ from gold only by a division the corpus reads either way, by a macron gold
 prints and we do not, or by the syllable a hypermetric verse hands to the next, and forgiving those
-brings the gold figure to 9,795, 98.98%; the gap report prints both figures and keeps the forty as a
-row of their own. Of the 101 lines that disagree still, 9 are supported by pedecerto and 92 by
-neither oracle. The two oracles agree with each other on 98.87% of lines, so the ceiling is high and
+brings the gold figure to 9,807, 99.10%; the gap report prints both figures and keeps the forgiven
+rows visible. Of the 89 lines that disagree still, 9 are supported by pedecerto and 80 by neither
+oracle. The two oracles agree with each other on 98.87% of lines, so the ceiling is high and
 what remains is the scanner's. The numbers, the price experiments and the error taxonomy are in
 [`design/spike-report.md`](design/spike-report.md), which now also says which artefacts hold the word
 each line diverges at.
 
-**The counts artefact is the whole hard vocabulary, and its price matters.** [`design/m3-counts.md`](design/m3-counts.md)
+**The counts artefact is the whole hard vocabulary, and it now supplies two kinds of evidence.**
+[`design/m3-counts.md`](design/m3-counts.md)
 records the syllable count the corpus uses each hard form with, for forms whose letters leave the count
 open. Mined from everything except the Aeneid it keeps 34,527 forms over 259,735 of the corpus's
 268,761 hard tokens, and enters the decoder as a price rather than a filter. Raising that price from
@@ -40,6 +41,16 @@ ten to forty, where it saturates, is worth 71 lines on its own: ten agrees with 
 twenty on 9,745, forty on 9,746, and eighty fixes exactly what forty does. The counts are knowledge
 about a word rather than a preference about readings, so they belong beside the lexicon rather than
 among the decoder's costs.
+
+**The division the artefact records is now read, and it is the only phonotactic evidence learned from
+the whole corpus.** Each entry carries the division the corpus uses the form with, and until
+2026-12-02 only the count was consumed. A boundary that the corpus draws elsewhere now costs four,
+which is the smallest price that captures the whole gain: gold agreement is 9,767 lines with it off,
+9,774 at four, 9,773 at ten and twenty and 9,774 at forty. The number of Aeneid tokens divided where
+the artefact divides them elsewhere falls from 424 to 18. The case behind it is `puluis`, which the
+corpus divides `pul|vis` in thirty of thirty tokens outside the Aeneid and which the lattice was
+reading `pu|luis`, because a division that makes the `u` a consonant could not use the lexicon's entry
+while one that made it a vowel could.
 
 **Two findings from that run bear on M3.** The first is that the interface between lattice and decoder
 has to expose three things rather than one: a word's last weight is left open for the line to settle,
@@ -66,14 +77,14 @@ scheduled and nothing implements it.
    lemmas over 116,042 tokens, each with the corpus's division, and the scanner still consults forms
    only. A token the artefacts do not hold should reach its lemma through the recorded forms and
    inherit their scansion, which is the route to an inflection the corpus never shows. The gap report
-   now counts how many lines turn on just such a token: 32 of the 33 syllable-count differences, and
-   15 of the 20 word-final ones, diverge at a word neither artefact holds. It needs its own tests and
+   now counts how many lines turn on just such a token: 30 of the 31 syllable-count differences, and
+   14 of the 20 word-final ones, diverge at a word neither artefact holds. It needs its own tests and
    its own measurement, and it is the largest single piece left.
 2. **The cluster weights inside a word.** `Dardanidae` is `SSSS` where gold has `SwwS`, `sacra` and
    `quidve` and `magna` are heavy where gold makes them light: the rule that counts the coda with the
    next onset is too generous where the cluster is a stop and a liquid, or where a single coda
-   consonant meets a word boundary. Twenty-six of the remaining lines differ first inside a word, and
-   19 of those 26 diverge at a word the artefacts do hold, so this is a rule to correct rather than
+   consonant meets a word boundary. Twenty of the remaining lines differ first inside a word, and 13
+   of those 20 diverge at a word the artefacts do hold, so this is a rule to correct rather than
    evidence to acquire.
 3. **The nucleus closure.** The profile lists five two-letter nuclei, and the grouping code will chain
    joins into a three-letter one: `mōlīrīve` comes out `mo|lir|iue` at a cost of nineteen. A nucleus
@@ -127,6 +138,12 @@ scheduled and nothing implements it.
   difference is one vowel pair the corpus divides either way (and not a listed diphthong), or a macron
   the oracle prints and we do not, or the syllable a hypermetric line hands on. The count of forgiven
   lines is printed beside the count of agreements so that the headline can be read either way.
+- **A lexicon entry states one length per vowel letter, and a division may spend them differently.**
+  `puluis` arrives with three lengths because normalisation folds the printed `v` into a vowel letter,
+  so `quantity.weightings` rejects that entry for any division that makes the letter a consonant, and
+  only the divisions that keep it a vowel can use the evidence. Until the slots are aligned by
+  position rather than by count, the artefact's recorded division is what protects such a form, and
+  the price on that division is load-bearing rather than decorative.
 - **A summary that forgives a line must forgive it everywhere it asks.** The report counted a line into
   `error` on `gold_ok` alone while counting it into `agree_gold` on `gold_ok or forgiven`, so 35
   forgiven lines were reported twice and the headline claimed 127 lines that no oracle supported where
@@ -147,9 +164,9 @@ scheduled and nothing implements it.
   `/Users/ben/venv/py314/bin/python spike/scan_aeneid.py --counts artefacts/counts-aeneid --names artefacts/names-aeneid`,
   which writes one JSONL record per line to `artefacts/aeneid-scan.jsonl`, writes the run's price table
   and evidence directories to `artefacts/aeneid-scan.meta.json` beside it, and prints the line-level
-  summary. Both evidence directories are needed for the figures in this note; the counts alone give
-  9,746 lines with gold and the names artefact adds nine. `--book`, `--limit`, `--glide-i`, `--glide-u`, `--join` and `--count-penalty` set the
-  run and the prices.
+  summary. Both evidence directories are needed for the figures in this note; the counts artefact alone
+  gives 9,752 lines with gold and the names artefact adds twenty-two. `--book`, `--limit`, `--glide-i`,
+  `--glide-u`, `--join`, `--count-penalty` and `--division-penalty` set the run and the prices.
 - The gap report is `spike/mismatches.py`, which writes `artefacts/aeneid-gaps.txt`: the price table the
   run was charged at, a summary of the whole run, and then one aligned block per line showing the
   scanner, gold and pedecerto mark by mark. Each block names the kind of the first difference and the
@@ -192,8 +209,9 @@ scheduled and nothing implements it.
   is emitted after every word, and whether a matcher may see anceps in its input.
 
 - Observations with evidence behind them that are not scheduled live in `docs/ideas/`, one note per
-  idea, and `AGENTS.md` says what such a note carries. Three are open as of 2026-12-02: a false
-  enclitic split on an unknown token ending in `-ne`, the two attested nuclei `ui` and `ue` that the
-  classical profile does not list, and the glide prices, which have never been put through the ladder
-  that set the count price.
+  idea, and `AGENTS.md` says what such a note carries. Four are open as of 2026-12-02: a false
+  enclitic split on an unknown token ending in `-ne`, a lexicon entry whose lengths are counted per
+  vowel letter so a division cannot spend one as a consonant, the two attested nuclei `ui` and `ue`
+  that the classical profile does not list, and the glide prices, which have never been put through
+  the ladder that set the count price.
 

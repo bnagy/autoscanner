@@ -35,6 +35,7 @@ consonants that remain.
 from __future__ import annotations
 
 import tomllib
+import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
@@ -157,6 +158,26 @@ SILENT_WORD_COST = 8
 #: pass, after the ordinary readings have failed to fill the meter, and priced high enough that it
 #: cannot win a line the ordinary readings can scan at all.
 COMPRESSION_COST = 40
+
+#: What the decoder charges for drawing a syllable boundary where the corpus draws it elsewhere.
+#:
+#: Every form the counts artefact holds also carries the division the corpus uses it with, and that
+#: division is a statement about where the syllables fall rather than about how the letters are
+#: spelled. It is the only phonotactic evidence the project has that was learned from the whole
+#: corpus rather than from the work being scanned: `puluis` divides `pul|vis` in thirty of thirty
+#: tokens outside the Aeneid, so a reading that makes the ``u`` a vowel and joins it to the ``i`` is
+#: contradicted by every use of the form. The charge is per boundary that one side draws and the
+#: other does not, because a division that differs in one place is a smaller error than one that
+#: differs in two. It is a price and never a filter, for the reason the count price is one: a form
+#: the corpus uses one way may still divide another way in a line whose metre leaves no choice.
+#:
+#: The ladder is short because the evidence decides at any price above nothing: on the Aeneid, gold
+#: agreement is 9,767 lines with the price off, 9,774 at four, 9,773 at ten and twenty, and 9,774 at
+#: forty, and pedecerto agreement is 9,696, 9,703, 9,703 and 9,702 over the same runs. Four is
+#: therefore the price: it is the smallest charge that captures the whole gain, and it leaves the
+#: evidence a tie-breaker rather than a throttle. The number of Aeneid tokens whose boundaries
+#: disagree with the recorded division falls from 424 to 18 at that price, measured 2026-12-02.
+DIVISION_PENALTY = 4
 
 #: Words whose final ``-que`` belongs to the headword rather than to an enclitic.
 NOT_ENCLITIC = frozenset(
@@ -587,6 +608,9 @@ class Reader:
         view = _OneWord(evidence) if evidence else self.lexicon
         counted = self.counts.of(word.normalised)
         hosted = None if split is None else self.counts.of(split.host)
+        recorded = None
+        if counted is not None and counted.share >= 0.9:
+            recorded = _recorded_cuts(counted.division, word.normalised)
         owed = _silence_owed(word, lattice, view, self.position)
         for division in lattice.divisions:
             if any(division.roles[index] != 'consonant' for index in hard):
@@ -603,6 +627,10 @@ class Reader:
                     # evidence about the host and not about the token the enclitic made.
                     host_syllables = len(weighting.syllables) - split.syllables
                     penalty = COUNT_PENALTY * abs(host_syllables - hosted.syllables)
+                if recorded is not None:
+                    # The division the corpus uses the form with is evidence about the boundaries,
+                    # and a boundary one side draws and the other does not is what it costs.
+                    penalty += DIVISION_PENALTY * len(set(division.cuts) ^ set(recorded))
                 silence = _silence(weighting.syllables)
                 # Every weighting of a word whose evidence is silent owes the flat charge, and has
                 # its own per-syllable charges taken back, so that silence is paid once for the
@@ -981,6 +1009,39 @@ class _OneWord:
             The readings of the one word this view stands for.
         """
         return self.known
+
+
+def _recorded_cuts(division: str, letters: str) -> tuple[int, ...] | None:
+    """Return the syllable boundaries an artefact records, as offsets in the word's letters.
+
+    The artefact keeps the division as the corpus printed it, so `pul|vis` folds to `pul|uis` and
+    the boundary stays where it was. What is read here is where the cut falls and not how the
+    letters were spelled, because the corpus writes `v` and `u` both ways and neither spelling is
+    evidence about which of them is a vowel.
+
+    Args:
+        division: The division as the artefact records it, syllables joined by ``|``.
+        letters: The word's normalised letters, which the division must describe.
+
+    Returns:
+        The offsets at which every syllable after the first begins, or `None` when the division
+        describes a word these letters are not.
+    """
+    parts = []
+    for part in division.split('|'):
+        flat = unicodedata.normalize('NFD', part.lower())
+        flat = ''.join(char for char in flat if not unicodedata.combining(char))
+        clean = ''.join({'v': 'u', 'j': 'i'}.get(char, char) for char in flat if char.isalpha())
+        if clean:
+            parts.append(clean)
+    if not parts or ''.join(parts) != letters:
+        return None
+    out = []
+    offset = 0
+    for part in parts[:-1]:
+        offset += len(part)
+        out.append(offset)
+    return tuple(out)
 
 
 def _vowel_slots(letters: str) -> int:

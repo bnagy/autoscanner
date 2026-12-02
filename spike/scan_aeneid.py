@@ -66,6 +66,7 @@ PRICE_NAMES: tuple[str, ...] = (
     'GLIDE_I_COST',
     'JOIN_COST',
     'COUNT_PENALTY',
+    'DIVISION_PENALTY',
     'COMPRESSION_COST',
 )
 
@@ -580,6 +581,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--glide-i', type=int, default=None, help='what an i-glide costs')
     parser.add_argument('--glide-u', type=int, default=None, help='what a u-glide costs')
     parser.add_argument('--join', type=int, default=None, help='what joining two vowels costs')
+    parser.add_argument(
+        '--division-penalty',
+        type=int,
+        default=None,
+        help='what a boundary the corpus draws elsewhere costs',
+    )
     args = parser.parse_args(argv)
     if args.glide_i is not None:
         hexameter.GLIDE_I_COST = args.glide_i
@@ -589,6 +596,8 @@ def main(argv: list[str] | None = None) -> int:
         hexameter.JOIN_COST = args.join
     if args.count_penalty is not None:
         hexameter.COUNT_PENALTY = args.count_penalty
+    if args.division_penalty is not None:
+        hexameter.DIVISION_PENALTY = args.division_penalty
 
     profiles = OrthographyProfiles(
         latin=load_profile(KB_ROOT / 'orthography' / 'classical.toml'),

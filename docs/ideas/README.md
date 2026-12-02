@@ -19,5 +19,6 @@ this project's measurements exist to replace.
 | note | what it is about |
 |---|---|
 | [`clitic-splits.md`](clitic-splits.md) | an unknown token ending in `-ne` is split into a host and a clitic whether or not it is one |
+| [`evidence-slot-alignment.md`](evidence-slot-alignment.md) | a lexicon entry counts one length per vowel letter, so a division that makes one a consonant cannot use it |
 | [`nucleus-inventory.md`](nucleus-inventory.md) | the classical profile lists five nuclei, and at least two attested ones are missing |
 | [`glide-price-ladder.md`](glide-price-ladder.md) | the glide prices were never put through the ladder that set the count price |
