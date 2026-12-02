@@ -63,7 +63,8 @@ at is claimed to survive; that claim is testable against pedecerto's caesura cod
 yet.
 
 A line is reported as `ok`; as `hypermetric` when one syllable stands beyond the template's longest
-and the rest fills it; as `partial` when the whole line fills a prefix of the template; and as
+and the rest fills it, which is only allowed when that syllable ends in a vowel or `m` and so can run
+into the verse after it; as `partial` when the whole line fills a prefix of the template; and as
 `unscannable` when no reading keeps the template alive. A fragment of verse is therefore a `partial`
 and a failure is `unscannable`, so the two are never confused.
 
@@ -309,8 +310,8 @@ shrink a line. This is the same claim as §1 from the other side, and it is now 
 one book turn on how a single consonant price is set.
 
 The fourth is about elision. Its three types are implemented and recall 99.35% of gold's sites and
-97.62% of pedecerto's, from a rule inferred rather than read. Prodelision, though, is chosen on two
-lines only. Where it applies, the standard reading of the host's final vowel and the prodelided
+97.62% of pedecerto's, from a rule inferred rather than read. Prodelision, though, is chosen on no
+line in the current run. Where it applies, the standard reading of the host's final vowel and the prodelided
 reading give the same weights and the same syllable count, so nothing but the bookkeeping
 distinguishes them, and gold's own bookkeeping is a third convention again: it drops the host's
 syllable and keeps `est`, where this scanner keeps the host and drops `est`. The type exists and is
