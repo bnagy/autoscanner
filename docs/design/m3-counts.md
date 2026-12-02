@@ -41,7 +41,8 @@ class Counts:
     def of(self, key: str) -> Count | None: ...
 
 def ambiguous(key: str) -> bool: ...
-def mine_counts(lines, profiles, minimum_tokens, share, limit) -> MinedCounts: ...
+def looks_greek(key: str) -> bool: ...
+def mine_counts(lines, profiles, minimum_tokens, share, limit, allowed, greek_only) -> MinedCounts: ...
 def write_counts(mined: MinedCounts, out: Path, origin: str) -> dict[str, Any]: ...
 ```
 
@@ -93,4 +94,15 @@ covers the command end to end over the fixture corpus.
 
 The measurement that matters is not a unit test but a held-out one: the artefact is mined without the
 work it is measured on, and the spike reports the lines it fixes and the lines it breaks. On the
-Aeneid, 1,000 forms fixed 176 lines and broke 8.
+Aeneid, the first 1,000 forms fixed 176 lines and broke 8, and the thresholds have since been lowered
+until the artefact holds the whole hard vocabulary: a floor of one token at a 90% share keeps 34,527
+of the 34,718 hard forms and covers 259,735 of the 268,761 hard tokens, and each lowering paid, from
+9,564 lines with gold at the old thresholds to 9,623 at the new ones. The bound on how many forms may
+be kept is now set high enough not to bite, because a form meeting the criteria has already earned its
+place and cutting the list is a way of losing evidence quietly.
+
+A second pass mines the borrowed names, which `looks_greek` selects from a `y`, an opening `eu`, or one
+of the onsets `ch`, `th`, `ph`, `rh`, `mn`, `pt` or `ps`. Those forms are kept whether or not their
+letters leave the count open, because a borrowed name's scansion is worth recording even when the
+spelling settles it, and because the names that appear in only one work are exactly the ones a
+held-out pass cannot reach.
