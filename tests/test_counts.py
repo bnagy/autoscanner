@@ -15,6 +15,7 @@ from autoscanner.counts import (
     CountsError,
     ambiguous,
     capitalised_forms,
+    looks_greek,
     mine_counts,
     write_counts,
 )
@@ -120,6 +121,17 @@ def test_loading_a_malformed_record_raises(tmp_path: Path) -> None:
     path.write_text(json.dumps({'key': 'cui', 'syllables': 1}) + '\n', encoding='utf-8')
     with pytest.raises(CountsError):
         Counts.load(path)
+
+
+def test_looks_greek_reads_the_borrowed_letters() -> None:
+    """`y` and the onsets Latin does not use mark a name as Greek; plain Latin letters do not."""
+    assert looks_greek('phoebus')
+    assert looks_greek('cynthia')
+    assert looks_greek('thalamos')
+    assert looks_greek('euander')
+    assert not looks_greek('ipse')
+    assert not looks_greek('omnia')
+    assert not looks_greek('canis')
 
 
 def test_loading_a_duplicate_key_raises(tmp_path: Path) -> None:

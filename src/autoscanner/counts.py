@@ -217,6 +217,33 @@ def capitalised_forms(lines: Iterable[Line], profiles: OrthographyProfiles) -> f
     return frozenset(proposed)
 
 
+#: The onsets Latin spelling does not use, which mark a form as borrowed.
+GREEK_ONSETS = frozenset({'ch', 'th', 'ph', 'rh', 'mn', 'pt', 'ps', 'x', 'z'})
+
+
+def looks_greek(key: str) -> bool:
+    """Return whether a form's letters mark it as a Greek name.
+
+    Latin spelling has no `y`, begins no word with `eu`, and begins no word with `ch`, `th`, `ph`,
+    `rh`, `mn`, `pt` or `ps`, so any of them is evidence that the form was borrowed rather than
+    inherited. It is a hint for choosing what to mine and not a decision about how to scan:
+    `Euander` and `Eurōque` are both Greek, and the corpus divides the `Eu` of one and joins the
+    `Eu` of the other.
+
+    Args:
+        key: A form's normalised letters.
+
+    Returns:
+        True when the form carries a `y`, opens `eu`, or opens with a Greek onset.
+    """
+    onset = ''
+    for char in key:
+        if char in VOWELS:
+            break
+        onset += char
+    return 'y' in key or key.startswith('eu') or onset in GREEK_ONSETS
+
+
 def mine_counts(
     lines: Iterable[Line],
     profiles: OrthographyProfiles,
@@ -224,6 +251,7 @@ def mine_counts(
     share: float = 0.95,
     limit: int = 1000,
     allowed: frozenset[str] | None = None,
+    greek_only: bool = False,
 ) -> MinedCounts:
     """Return the syllable count of every hard form the corpus uses plainly.
 
@@ -242,6 +270,8 @@ def mine_counts(
         share: How much of a form's usage one count must account for.
         limit: How many forms to keep, the most frequent first.
         allowed: The forms worth recording, or None for every form the corpus has evidence for.
+        greek_only: Whether to mine the Greek names alone, which are kept whether or not their
+            letters leave the count open, because a borrowed name's scansion is worth having.
 
     Returns:
         The counts, with the totals that say how much of the corpus they came from.
@@ -253,7 +283,8 @@ def mine_counts(
         for word in line.words:
             profile = profiles.for_text(word.text)
             key = normalise(word.text, profile).normalised
-            if (allowed is not None and key not in allowed) or not ambiguous(key):
+            wanted = looks_greek(key) if greek_only else ambiguous(key)
+            if (allowed is not None and key not in allowed) or not wanted:
                 continue
 
             seen += 1

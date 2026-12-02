@@ -332,6 +332,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     counted.add_argument(
         '--lexicon', type=Path, default=None, help='lexicon artefact, which --names reads'
     )
+    counted.add_argument(
+        '--greek-names',
+        action='store_true',
+        help='mine the Greek names alone, whether or not their letters leave the count open',
+    )
 
     args = parser.parse_args(argv)
 
@@ -390,6 +395,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             share=args.share,
             limit=args.limit,
             allowed=allowed,
+            greek_only=args.greek_names,
         )
         origin = f'the {args.split} half of {args.artefact}, excluding {args.exclude or "nothing"}'
         count_manifest = write_counts(mined_counts, args.out, origin)

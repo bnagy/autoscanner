@@ -114,17 +114,17 @@ scheduled and nothing implements it.
   mark. `--limit` and `--kind {both,gold,ped,neither}` choose how many lines and which kind of
   disagreement. Everything under `artefacts/` is gitignored, because a report quotes pedecerto line
   by line and its licence forbids publishing anything derived from it.
-- The names artefact is the Latin pass and a Greek pass merged, and each form carries the scansion
-  the corpus uses it with, so a name is special-cased by what the corpus does rather than by a rule
-  about what Greek looks like. The Greek pass keeps a form when a capital falls anywhere but the
-  first letter of the line, or the word opens with a cluster Latin spelling does not use (`ch`,
-  `th`, `ph`, `rh`, `mn`, `pt`, `ps`, `x`, `z`), or it contains `y`; on the whole corpus that is
-  4,843 forms and 16,577 tokens, among them `phoebus` as `phoe|bus` and `thalamos` as `tha|la|mos`.
-  Merged with the Latin pass it is 8,759 forms, and scanning the Aeneid against it gives 9,753 lines
-  agreeing with gold and 9,680 with pedecerto, seven more than the Latin pass alone, measured
-  2026-12-01. A class rule about Greek diphthongs was tried first and lost a line, because the
-  corpus splits `Eu` in `Euander` and joins it in `Eurōque`; the per-form scansion is what settles
-  it and the split of the mining into a documented command is still outstanding.
+- The names artefact is two passes merged. The Latin pass mines the forms the lexicon calls names,
+  with `autoscanner mine-scan-counts --names --lexicon`; the Greek pass mines the forms that look
+  borrowed, with `--greek-names`, which keeps a form carrying a `y`, opening `eu`, or opening
+  `ch`, `th`, `ph`, `rh`, `mn`, `pt` or `ps`, whether or not its letters leave the count open.
+  On the whole corpus the Greek pass is 4,220 forms and 16,290 tokens, among them `phoebus` as
+  `phoe|bus` and `thalamos` as `tha|la|mos`. Merging the two by key, keeping the better-attested
+  entry, gives 8,248 forms, and scanning the Aeneid against the merge gives 9,756 lines agreeing
+  with gold and 9,683 with pedecerto, against 9,746 and 9,673 for the counts artefact alone,
+  measured 2026-12-01. A class rule about Greek diphthongs was tried first and lost a line, because
+  the corpus splits `Eu` in `Euander` and joins it in `Eurōque`: the per-form scansion the merge
+  carries is what settles it.
 
 - Readings the rules cannot produce are kept as knowledge in
   `knowledge/syllabify/compressions.toml`, each with the count that supports it: `dehinc` scanned as
