@@ -114,6 +114,18 @@ scheduled and nothing implements it.
   mark. `--limit` and `--kind {both,gold,ped,neither}` choose how many lines and which kind of
   disagreement. Everything under `artefacts/` is gitignored, because a report quotes pedecerto line
   by line and its licence forbids publishing anything derived from it.
+- The names artefact is the Latin pass and a Greek pass merged, and each form carries the scansion
+  the corpus uses it with, so a name is special-cased by what the corpus does rather than by a rule
+  about what Greek looks like. The Greek pass keeps a form when a capital falls anywhere but the
+  first letter of the line, or the word opens with a cluster Latin spelling does not use (`ch`,
+  `th`, `ph`, `rh`, `mn`, `pt`, `ps`, `x`, `z`), or it contains `y`; on the whole corpus that is
+  4,843 forms and 16,577 tokens, among them `phoebus` as `phoe|bus` and `thalamos` as `tha|la|mos`.
+  Merged with the Latin pass it is 8,759 forms, and scanning the Aeneid against it gives 9,753 lines
+  agreeing with gold and 9,680 with pedecerto, seven more than the Latin pass alone, measured
+  2026-12-01. A class rule about Greek diphthongs was tried first and lost a line, because the
+  corpus splits `Eu` in `Euander` and joins it in `Eurōque`; the per-form scansion is what settles
+  it and the split of the mining into a documented command is still outstanding.
+
 - Readings the rules cannot produce are kept as knowledge in
   `knowledge/syllabify/compressions.toml`, each with the count that supports it: `dehinc` scanned as
   one syllable is the first. A compression is offered only on a second pass, after every ordinary
