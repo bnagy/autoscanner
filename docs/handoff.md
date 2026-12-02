@@ -114,17 +114,17 @@ scheduled and nothing implements it.
   mark. `--limit` and `--kind {both,gold,ped,neither}` choose how many lines and which kind of
   disagreement. Everything under `artefacts/` is gitignored, because a report quotes pedecerto line
   by line and its licence forbids publishing anything derived from it.
-- The names artefact is two passes merged. The Latin pass mines the forms the lexicon calls names,
-  with `autoscanner mine-scan-counts --names --lexicon`; the Greek pass mines the forms that look
-  borrowed, with `--greek-names`, which keeps a form carrying a `y`, opening `eu`, or opening
-  `ch`, `th`, `ph`, `rh`, `mn`, `pt` or `ps`, whether or not its letters leave the count open.
-  On the whole corpus the Greek pass is 4,220 forms and 16,290 tokens, among them `phoebus` as
-  `phoe|bus` and `thalamos` as `tha|la|mos`. Merging the two by key, keeping the better-attested
-  entry, gives 8,248 forms, and scanning the Aeneid against the merge gives 9,756 lines agreeing
-  with gold and 9,683 with pedecerto, against 9,746 and 9,673 for the counts artefact alone,
-  measured 2026-12-01. A class rule about Greek diphthongs was tried first and lost a line, because
-  the corpus splits `Eu` in `Euander` and joins it in `Eurōque`: the per-form scansion the merge
-  carries is what settles it.
+- The names artefact is produced by `spike/mine_names.py`, which runs both passes and writes both
+  files in one command. The Latin pass takes the forms a mid-line capital proposes; the Greek pass
+  takes the forms that look borrowed, which `counts.looks_greek` decides from a `y`, an opening `eu`,
+  or one of the onsets `ch`, `th`, `ph`, `rh`, `mn`, `pt`, `ps`, whether or not their letters leave
+  the count open. Merging the two by key, keeping the better-attested entry, gives 7,846 forms, and
+  `lemmas.jsonl` beside them groups those forms under the lemma the lexicon gives, with the corpus's
+  division kept as printed so that `v` and `u` stay apart: `Euander` divides `E|van|der` and `Eurus`
+  divides `Eu|rus`, which is the whole of what a borrowed name's scansion has to say and the reason
+  a class rule about Greek diphthongs was wrong. That is 3,712 lemmas over 116,042 tokens, and
+  scanning the Aeneid against the artefact gives 9,755 lines agreeing with gold and 9,684 with
+  pedecerto, against 9,746 and 9,673 for the counts artefact alone, measured 2026-12-01.
 
 - Readings the rules cannot produce are kept as knowledge in
   `knowledge/syllabify/compressions.toml`, each with the count that supports it: `dehinc` scanned as
