@@ -384,6 +384,25 @@ def measure(
     return counts
 
 
+def _clitic(rules: Sequence[str]) -> dict[str, str] | None:
+    """Return the enclitic split a reading records, if it records one.
+
+    A token that carries an enclitic is read as two words, and the reading says which two so that
+    the record carries the split rather than only the lengths it produced.
+
+    Args:
+        rules: The tags the chosen reading carries.
+
+    Returns:
+        The host and the clitic it was read with, or None when the token was read whole.
+    """
+    for rule in rules:
+        if rule.startswith('clitic:'):
+            host, _, clitic = rule[len('clitic:') :].partition('+')
+            return {'host': host, 'clitic': clitic}
+    return None
+
+
 def _word(token: hexameter.Token, option: hexameter.Option | None, chosen: bool) -> dict[str, Any]:
     """Return one word of a line's record.
 
@@ -405,6 +424,7 @@ def _word(token: hexameter.Token, option: hexameter.Option | None, chosen: bool)
             'weights': '',
             'cost': 0,
             'elision': None,
+            'clitic': None,
         }
     elision = option.elision
     return {
@@ -413,6 +433,7 @@ def _word(token: hexameter.Token, option: hexameter.Option | None, chosen: bool)
         'syllables': '|'.join(option.syllables),
         'weights': marks_of(option.weights),
         'cost': option.cost,
+        'clitic': _clitic(option.rules),
         'elision': None
         if elision is None
         else {

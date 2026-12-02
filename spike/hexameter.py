@@ -233,6 +233,31 @@ class Reading:
 
 
 @dataclass(frozen=True, slots=True)
+class Split:
+    """A token read as a host plus an enclitic.
+
+    ``consonants`` holds the positions of the enclitic's letters that are consonants whatever
+    letter normalisation left there, and ``syllables`` is how many syllables the enclitic takes,
+    which is what separates the host's count from the token's.
+    """
+
+    evidence: tuple[Evidence, ...]
+    consonants: frozenset[int]
+    host: str
+    clitic: str
+    syllables: int
+
+    @property
+    def tag(self) -> str:
+        """Return the split as the one tag a reading carries.
+
+        Returns:
+            The host and the clitic, joined so a reader of a record can see both.
+        """
+        return f'{self.host}+{self.clitic}'
+
+
+@dataclass(frozen=True, slots=True)
 class Token:
     """A word of the line, read far enough to place its neighbours around it."""
 
@@ -554,22 +579,37 @@ class Reader:
         word: NormalisedWord = normalise(text, profile)
         lattice = divisions(word, profile, self.rules)
         out: list[Reading] = []
-        evidence = self.lexicon.readings(word.normalised) or self._split(word)
+        evidence = self.lexicon.readings(word.normalised)
+        split = None if evidence else self._split(word)
+        if split is not None:
+            evidence = split.evidence
+        hard: frozenset[int] = frozenset() if split is None else split.consonants
         view = _OneWord(evidence) if evidence else self.lexicon
         counted = self.counts.of(word.normalised)
+        hosted = None if split is None else self.counts.of(split.host)
         owed = _silence_owed(word, lattice, view, self.position)
         for division in lattice.divisions:
+            if any(division.roles[index] != 'consonant' for index in hard):
+                # The enclitic is a known string, so a division that makes a vowel of one of its
+                # consonants is not a reading of this token, however cheap it would be.
+                continue
             extra = self._licence(word, division, profile)
-            for weighting in weightings(word, division, view, self.position):
+            for weighting in weightings(word, division, view, self.position, consonants=hard):
                 penalty = 0
                 if counted is not None:
                     penalty = COUNT_PENALTY * abs(len(weighting.syllables) - counted.syllables)
+                elif hosted is not None and split is not None:
+                    # The host is a word in its own right, so the count the corpus uses it with is
+                    # evidence about the host and not about the token the enclitic made.
+                    host_syllables = len(weighting.syllables) - split.syllables
+                    penalty = COUNT_PENALTY * abs(host_syllables - hosted.syllables)
                 silence = _silence(weighting.syllables)
                 # Every weighting of a word whose evidence is silent owes the flat charge, and has
                 # its own per-syllable charges taken back, so that silence is paid once for the
                 # word and cannot decide how long it is. A weighting that fell back to silence of
                 # its own owes the same, since there the per-syllable charge is all there is.
                 charge = SILENT_WORD_COST if silence or owed else 0
+                rules = (*weighting.rules, f'clitic:{split.tag}') if split else weighting.rules
                 out.append(
                     Reading(
                         syllables=weighting.syllables,
@@ -580,7 +620,7 @@ class Reader:
                         - silence
                         + charge,
                         cuts=division.cuts,
-                        rules=weighting.rules,
+                        rules=rules,
                         elidable=_elidable(weighting.syllables[-1]),
                     )
                 )
@@ -588,7 +628,7 @@ class Reader:
         self._cache[text] = tuple(out)
         return self._cache[text]
 
-    def _split(self, word: NormalisedWord) -> tuple[Evidence, ...]:
+    def _split(self, word: NormalisedWord) -> Split | None:
         """Return the readings a token's host licenses, with its enclitic's lengths appended.
 
         Latin writes an enclitic into the word before it, so `studiisque` is one token that no
@@ -597,14 +637,20 @@ class Reader:
         the best-supported split into readings of the whole token, so that the evidence reaches the
         reader instead of the token being analysed as a word nobody has ever seen.
 
+        The enclitic is a known string, so its own spelling settles which of its letters is a
+        consonant. `-ve` prints a `v` that normalisation folds to a vowel letter, and a slot counted
+        for it would ask every reading of the token for a length that does not exist, which is why
+        that slot is reported back rather than left to the vowel count.
+
         Args:
             word: The token's normalised letters.
 
         Returns:
-            The readings of the token, or nothing when no split is licensed.
+            The split, with the readings of the token, the letters the enclitic makes consonantal
+            and how many syllables it takes; `None` when no split is licensed.
         """
         if not self.clitics:
-            return ()
+            return None
         slots = _vowel_slots(word.normalised)
         # The splitter works on letters, and a token arrives with whatever punctuation its line
         # carries: `tabulaeque,` is split by it at `tabulaeq` + `ue,` unless the comma goes first.
@@ -616,10 +662,17 @@ class Reader:
             if not found:
                 continue
             tail = tuple(Length(value) for value in analysis.clitic.lengths)
+            hard = frozenset(
+                analysis.host_end + offset
+                for offset, (normal, printed) in enumerate(
+                    zip(clitic, analysis.clitic.written, strict=False)
+                )
+                if normal in VOWELS and printed not in VOWELS
+            )
             out = []
             for reading in found:
                 lengths = (*reading.lengths, *tail)
-                if len(lengths) != slots:
+                if len(lengths) != slots - len(hard):
                     continue
                 out.append(
                     Evidence(
@@ -633,8 +686,14 @@ class Reader:
                     )
                 )
             if out:
-                return tuple(out)
-        return ()
+                return Split(
+                    evidence=tuple(out),
+                    consonants=hard,
+                    host=host,
+                    clitic=clitic,
+                    syllables=len(tail),
+                )
+        return None
 
     def _licence(
         self, word: NormalisedWord, division: Division, profile: OrthographyProfile

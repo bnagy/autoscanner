@@ -470,15 +470,18 @@ def _slices(division: Division, total: int) -> tuple[tuple[int, int], ...]:
     return tuple(pairwise((0, *division.cuts, total)))
 
 
-def _vowel_letters(letters: str) -> tuple[int, ...]:
+def _vowel_letters(letters: str, consonants: frozenset[int] = frozenset()) -> tuple[int, ...]:
     """Return the positions of the letters that can be nuclei, the `u` of `qu` excluded.
 
     A letter that was printed as a consonant still occupies a slot here, because a reading
     states one length per normalised vowel letter and the division decides which of them are
-    nuclei.
+    nuclei. *consonants* names the positions where something outside the spelling has settled
+    that question already: an enclitic split knows that the `u` of `-ve` is a consonant, and a
+    slot counted for it would ask every reading of the word for a length that does not exist.
 
     Args:
         letters: The word's normalised letters.
+        consonants: Positions known to be consonants whatever the letter is.
 
     Returns:
         The vowel letters' positions, ascending.
@@ -486,7 +489,9 @@ def _vowel_letters(letters: str) -> tuple[int, ...]:
     return tuple(
         index
         for index, char in enumerate(letters)
-        if char in VOWELS and not (char == 'u' and index and letters[index - 1] == 'q')
+        if char in VOWELS
+        and not (char == 'u' and index and letters[index - 1] == 'q')
+        and index not in consonants
     )
 
 
@@ -534,6 +539,7 @@ def structure(
     division: Division,
     lengths: Sequence[tuple[Length, str, int]],
     rules: PositionRules,
+    consonants: frozenset[int] = frozenset(),
 ) -> tuple[tuple[Syllable, ...], ...]:
     """Return every way of building *division* into syllables under one assignment of lengths.
 
@@ -548,6 +554,8 @@ def structure(
         division: One of the word's divisions.
         lengths: One ``(length, evidence, cost)`` triple per vowel letter of the word.
         rules: The position rules in force.
+        consonants: Positions known to be consonants whatever the letter is, which are not slots
+            a length is stated for.
 
     Returns:
         The syllable sequences, in the order the weight options were tried; empty when the
@@ -558,7 +566,7 @@ def structure(
     spans = _slices(division, len(word.letters))
     if len(roles) != len(letters):
         return ()
-    vowels = _vowel_letters(letters)
+    vowels = _vowel_letters(letters, consonants)
     if not vowels:
         return ()
     ordinals = {index: ordinal for ordinal, index in enumerate(vowels)}
@@ -761,6 +769,7 @@ def weightings(
     lexicon: Lexicon,
     rules: PositionRules,
     morphology: Morphology | None = None,
+    consonants: frozenset[int] = frozenset(),
 ) -> tuple[Weighting, ...]:
     """Return every way of weighting *division*, cheapest first.
 
@@ -775,12 +784,14 @@ def weightings(
         lexicon: The readings the lexicon holds for the word.
         rules: The position rules in force.
         morphology: The morphology, when one is in use.
+        consonants: Positions known to be consonants whatever the letter is, which are not slots
+            a length is stated for.
 
     Returns:
         The weightings, cheapest first; empty when a syllable has no vowel to weight.
     """
     letters = word.normalised
-    vowels = _vowel_letters(letters)
+    vowels = _vowel_letters(letters, consonants)
     if not vowels:
         return ()
     candidates: list[tuple[tuple[tuple[Length, str, int], ...], int, tuple[str, ...]]] = []
@@ -799,7 +810,7 @@ def weightings(
         tuple[int, tuple[str, ...], tuple[Syllable, ...]],
     ] = {}
     for lengths, extra, tags in candidates:
-        for syllables in structure(word, division, lengths, rules):
+        for syllables in structure(word, division, lengths, rules, consonants):
             key = (
                 tuple(syllable.nucleus.length for syllable in syllables),
                 tuple(syllable.weight for syllable in syllables),
