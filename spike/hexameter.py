@@ -133,9 +133,10 @@ JOIN_COST = 1
 #: open and exactly the question a line is broken by. The charge is per syllable of difference, so a
 #: reading one syllable away stays available and a reading two away is a last resort. It is a price
 #: and never a filter, because a form the corpus uses one way may still be used another in a line
-#: whose metre leaves no choice. Ten is where the gain stops growing: the same lines are fixed at
-#: a hundred, which is why this stays a price rather than becoming a filter.
-COUNT_PENALTY = 10
+#: whose metre leaves no choice. Forty is where the gain stops: on the Aeneid, seventy-one lines are
+#: fixed at twenty over ten, forty fixes one more than twenty, and eighty fixes exactly what forty
+#: does, measured 2026-12-01.
+COUNT_PENALTY = 40
 
 #: What the decoder refunds for a vowel the evidence never spoke about, and what it charges once
 #: for the silence.
