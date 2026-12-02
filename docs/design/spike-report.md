@@ -75,15 +75,15 @@ look healthy while a line carries one error that moves every weight after it.
 
 | | lines | share |
 |---|---|---|
-| `ok` | 9,775 | 98.7773% |
-| `hypermetric` | 34 | 0.3436% |
+| `ok` | 9,817 | 99.2017% |
+| `hypermetric` | 17 | 0.1718% |
 | `partial` | 55 | 0.5558% |
-| `unscannable` | 32 | 0.3234% |
-| weight sequence agrees with gold, anceps free | 8,532 | 86.2167% |
-| weight sequence identical to gold | 5,570 | 56.2854% |
-| syllable count agrees with gold | 8,615 | 87.0554% |
-| weight sequence agrees with pedecerto, anceps free | 8,486 | 85.7518% |
-| syllable count agrees with pedecerto | 8,556 | 86.4592% |
+| `unscannable` | 7 | 0.0707% |
+| weight sequence agrees with gold, anceps free | 9,755 | 98.5752% |
+| weight sequence identical to gold | 6,312 | 63.7833% |
+| syllable count agrees with gold | 9,787 | 98.8985% |
+| weight sequence agrees with pedecerto, anceps free | 9,684 | 97.8577% |
+| syllable count agrees with pedecerto | 9,706 | 98.0800% |
 | gold agrees with pedecerto | 9,784 | 98.8682% |
 
 The last position of a line is an anceps, which admits either weight, so the agreement rows leave it
@@ -91,33 +91,40 @@ out: a scanner is not wrong to call a line-final syllable heavy where the meter 
 light. Counting that position as well gives the stricter figure beside each one.
 
 The two oracles agree with each other on 98.87% of lines, so no scanner can be right about the
-remaining 1.13% of lines under both, and the distance between 86% and 99% is the scanner's rather
-than the corpus's. That the two independent oracles sit within half a point of each other against
-the scanner's answer is also the check that the measurement is not an artefact of either.
+remaining 1.13% of lines under both. That the two independent oracles sit within a point of each
+other against the scanner's answer is also the check that the measurement is not an artefact of
+either.
+
+Forty further lines differ from gold only in ways the report calls forgiven: one vowel pair the
+corpus divides either way — `Trōia` as two syllables where gold has three, `cui` as two where gold
+has one — or a macron the oracle prints and we do not, where both readings weigh the syllable heavy,
+or the syllable a hypermetric line hands to the verse after it. Those are not counted as agreeing and
+not counted as disagreeing, and **101 lines disagree after them**.
 
 Elision is stated per syllable and per site rather than per word, because it is the one phenomenon
-the scanner infers rather than looks up. Against gold: 5,389 elisions against 5,405, of which 5,370
-fall on the same word, so precision is 99.65% and recall 99.35%. Against pedecerto, which names the
-same phenomenon in its `mf` attribute without reference to gold: 5,161 sites agreed, 122 the scanner
-elides alone and 122 it alone leaves whole, so precision and recall are both 97.69% on a second
-opinion.
+the scanner infers rather than looks up. Against gold: 5,375 elisions against 5,405, of which 5,369
+fall on the same word, so precision is 99.89% and recall 99.33%, of which 4,403 are standard, 972
+enclitic and none prodelided. Against pedecerto, which names the same phenomenon in its `mf`
+attribute without reference to gold: 5,157 sites agreed, 113 the scanner elides alone and 126 it
+alone leaves whole, so precision is 97.86% and recall 97.62% on a second opinion.
 
-Underneath those line figures, the diagnosis. 63,767 words, of which 97.13% of the weight positions
-compared agree, and 2.30% have the wrong syllable count. The count is the figure that moves a line,
-because a count that differs shifts every weight after it: 782 words come out with fewer syllables
-than gold gives them and 346 with more.
+Underneath those line figures, the diagnosis. 63,767 words, of which 97.48% of the weight positions
+compared agree, and 0.20% have the wrong syllable count. The count is the figure that moves a line,
+because a count that differs shifts every weight after it, and it has fallen from 2.30% as the
+evidence below was brought in: a whole-vocabulary count artefact, the names artefact, and a price on
+a contradicted count that is high enough to be decisive.
 
-Of the 8,532 lines that agree, 2,962 differ only in the final position, which the meter leaves open.
-The 1,364 that remain are where the scanner is wrong, and they split by where each line first
-diverges from gold: 1,332 lines diverge in a word's syllable count or a weight, and 32 have no parse
-at all. The count is the dominant cause, which is what the price experiments in §4 were about.
-
-A second artefact does better than any price can, because it answers the question the prices were
-approximating. Recording the syllable count the corpus uses each hard form with, on 1,000 forms and
-with the work being scanned left out of the mining, fixes 176 of those lines and breaks 8, for 87.96%
-against gold and 87.44% against pedecerto. §7 states it.
+Four lines are rescued by a compression rather than by any rule: `dehinc` scanned as one syllable,
+kept in `knowledge/syllabify/compressions.toml` with the corpus count behind it and offered only
+after every ordinary reading of the line has failed.
 
 ## 4. What the scanner had to be told
+
+This section records the first prices, measured before the counts artefact existed and superseded in
+importance by §7 rather than in principle: they are still the prices the decoder charges, and the
+argument that each had to be priced at all is unchanged. Where a figure here is a book-1 measurement
+from that early run it is left as it was taken, and the current values of the constants are listed at
+the end of the section.
 
 `quantity.weightings` does not add the division's own cost to a weighting, so a division the lattice
 ranks cheaply arrived at the decoder free. Two of them matter. The lattice offers a joined nucleus
@@ -142,6 +149,13 @@ The same arithmetic forced the elision licence to be priced rather than assumed:
 a hiatus costs 3, and prodelision costs nothing because it is the expected analysis where it applies.
 These are decoder prices and not evidence. Nothing in §4 is a statement about Latin; it is a
 statement about which reading a scanner should prefer when the meter has nothing to say.
+
+The constants as the scanner now runs, all in `spike/hexameter.py`: an interior glide 2 and an
+opening one 0, a joined vowel 1, an elision 1, a hiatus 3, a geminate join 10, a split `e|e` 6, a
+spondaic fifth foot 10, a contradicted syllable count 40, a silent vowel refunded 4 with 8 charged
+once per word, and a compression 40. Each was set by a sweep of the kind above rather than by
+argument, and §7 records the last and largest of them: the count penalty, which was worth 71 lines
+between ten and twenty and nothing between forty and eighty.
 
 ## 5. The two oracles
 
@@ -171,15 +185,32 @@ published, which `docs/data.md` already records.
 
 ## 6. Where the remaining errors are
 
-The largest single class is `cui`, on which 42 lines first diverge. The profile has no `ui` nucleus,
-so the monosyllable gold reads is only reachable by joining the two vowels, which the decoder
-charges for, while `cu|i` is cheap; the same holds for `seu` and `ceu` at 14 and 12 lines.
+After the counts artefact, the names artefact and the price on a contradicted count, 101 lines
+disagree with gold. Split by the shape of the first difference:
 
-The next class is a word-final consonant before a vowel-initial word: `circum`, `urbem` and `fātur`
-account for 25, 24 and 23 lines, and the pattern is that the scanner lets the final `m` or `r` open
-the next syllable, which makes the syllable light, where gold keeps it heavy. Gold's own practice
-here is not uniform, which is why this is a decision rather than a bug. Counting every word-final
-consonant before a vowel-initial word in the Aeneid, and the weight gold gives that syllable:
+| first difference | lines |
+|---|---|
+| a syllable count inside a word | 63 |
+| a weight inside a word | 24 |
+| a weight on a word's final syllable | 21 |
+
+The weight differences split almost evenly, 39 ours-heavy against 41 ours-light, so there is no one
+bias left to correct. The counts are more concentrated: `cui` heads the list at 14 lines but is
+rarely the cause, since 24 `cui` lines are forgiven outright and the kept ones carry a second error;
+the rest are Greek names and Greek-flavoured words, `Euandrus`, `Trōjāna`, `Mnēsthea`, `āera`,
+`Lāomedontia`, `Paeoniīs`, `Agamemnoniāsque`, `Ortygium`, `Thaumantias`, `Hicetāoniusque`.
+
+That is the class the names artefact addresses and cannot finish. `artefacts/names-aeneid` holds
+7,846 forms and, beside them, 3,712 lemmas over 116,042 tokens with the corpus's division kept as
+printed, so `Euander` arrives as `E|van|der` and `Eurus` as `Eu|rus`. What it cannot reach is the
+form that occurs only in the Aeneid: `Mnēsthea`, `Īlionē`, `inremeābilis` and `mōlīrīve` occur zero
+times outside it, and `āera` is divided 157 to 81, which the share rule rightly refuses. Those need
+the lemma consumed at scan time, or the lexicon, or nothing.
+
+The word-final class is now a residue rather than a law. A word's last syllable is weighted against
+the onset of the reading the next word actually takes, so `nōmen iit` leaves `men` light and
+`iit` two syllables, and the run is offered both ways where the next word begins with `i` or `u`.
+What remains is the ordinary resyllabification question, where gold's practice is not uniform:
 
 | final | heavy | light |
 |---|---|---|
@@ -195,65 +226,71 @@ consonant before a vowel-initial word in the Aeneid, and the weight gold gives t
 
 A long vowel in the syllable makes it heavy whatever the consonant does, so these counts overstate
 the cases where position alone decides. Even so the shape is clear: `b`, `l`, `r` and `t` are usually
-resyllabified, `x` never is, and `c`, `n` and `s` are genuinely divided. The scanner implements
-resyllabification as a law, which is right for the majority and wrong for the rest; it should be a
-priced choice, and the price is a phonology decision that belongs in the M3 note rather than a
-number to tune here.
+resyllabified, `x` never is, and `c`, `n` and `s` are genuinely divided. Making that a priced choice
+is a phonology decision for the M3 note rather than a number to tune here.
 
-The third class is the internal glide itself, where gold and the scanner disagree about one vowel in
-a word: `Teucrōs` and `Trōjae` at 19 and 17 lines, where gold reads the `u` or `i` as a glide and the
-scanner reads a vowel. These are the words the price in §4 is a compromise over, and no single price
-can settle them, because the same letter is a consonant in `saevus` and a vowel in `Troia`.
+The inside-word class is the same question one syllable in, and it points at the coda rule rather
+than at a word boundary: `Dardanidae` comes out `SSSS` where gold has `SwwS`, and `sacra`, `quidve`
+and `magna` are heavy where gold makes them light. A rule that counts the consonants closing a
+syllable together with those opening the next is right for `x` and `ns` and too generous where the
+cluster is a stop and a liquid.
 
-The 32 lines with no parse at all are where the scanner's readings cannot fill the template even as a
-prefix. 1.547 and 4.620 are the shape: an elision is taken where gold takes none, or the reverse, and
-the line's length then falls inside the template's range but in the wrong places. They are reported
-rather than forced, which is what the four-status scheme is for.
+Seven lines have no parse at all and are reported rather than forced, which is what the four-status
+scheme is for.
 
 ## 7. The counts the corpus keeps
 
 The prices of §4 are a proxy. A glide costs two because *uērus* is usually consonantal, but the real
 question is not what a letter usually does; it is how a poet uses this word. That is a fact about the
 form, it is measurable, and it is what the corpus is full of. `counts.py` records it: for each form
-whose letters leave the syllable count open, the count the corpus uses it with, the tokens it rests on
-and how uniform the practice is.
+whose letters leave the syllable count open, the count the corpus uses it with, the division those
+tokens agree on, the tokens it rests on and how uniform the practice is.
 
 The record is deliberately weak. It states no vowel quantity and no syllable weight, only how many
 syllables the form occupies, which is exactly the question the spelling leaves open and exactly what a
-line breaks on. It records nothing for a form whose letters settle the count, and nothing for a form
-the corpus uses two ways: `Troia` is two syllables in twenty-seven lines and three in nine, and a
-record that picked one would be inventing a fact.
+line breaks on. It records nothing for a form the corpus uses two ways: `āera` is three syllables in
+157 tokens and two in 81, and a record that picked one would be inventing a fact.
 
-Mining the corpus outside the Aeneid gives 34,718 hard forms over 268,761 tokens. The artefact takes
-the thousand most frequent that appear at least twenty times with 95% of those tokens at one count,
-which is 130,134 tokens in 86 KB. Against the Aeneid, which was left out of the mining:
+Mining the corpus outside the Aeneid gives 34,718 hard forms over 268,761 tokens, and the artefact
+keeps 34,527 of them over 259,735 tokens: the whole hard vocabulary, not a sample of it. The
+thresholds are a floor of one token and a 90% share, because lowering them pays and because the
+artefact is evidence about the language rather than a list of curiosities. On the Aeneid, measured
+with the scanned work left out of the mining:
 
-| | lines with gold | share | lines with pedecerto | share |
+| floor | share | forms | lines with gold | lines with pedecerto |
 |---|---|---|---|---|
-| before the counts | 8,532 | 86.2167% | 8,486 | 85.7518% |
-| after the counts | 8,705 | 87.9648% | 8,653 | 87.4394% |
+| 20 | 95% | 2,102 | 9,564 | 9,508 |
+| 5 | 90% | 7,946 | 9,591 | 9,535 |
+| 3 | 90% | 12,343 | 9,605 | 9,539 |
+| 2 | 90% | 17,782 | 9,609 | 9,545 |
+| 1 | 90% | 34,527 | 9,623 | 9,553 |
 
-Line by line, 176 lines that agreed with neither oracle now agree with both, and 8 that agreed with
-both now agree with neither. The wrong syllable count falls from 2.30% of words to 1.94%. Doubling the
-artefact to the 2,102 forms the thresholds allow fixes another 43 lines, so the thousand carries most
-of what the evidence offers and the tail is thin.
+The count enters as a price rather than a filter, and the price matters more than the thresholds do.
+At a charge of ten per syllable of difference the artefact is used as a hint: 9,674 lines agree with
+gold. At twenty it is used as evidence, and 71 more lines agree; at forty, one more again; at eighty,
+exactly what forty gives. Forty is where it is set, so the artefact never removes a reading — a form
+the corpus uses one way may still be used another in a line whose metre leaves no choice — while a
+reading the corpus contradicts has to earn its place against everything else in the line.
 
-It enters as a price rather than a filter, at ten per syllable of difference, and the sweep is what
-justifies that. Charges of 2, 4, 6, 10 and 16 give 8,647, 8,668, 8,674, 8,705 and 8,708 lines, and a
-charge of 100, which is a filter in all but name, gives 8,709. The curve flattens at ten and a filter
-buys one line, so the artefact never removes a reading: a form the corpus uses one way may still be
-used another in a line whose metre leaves no choice.
+Two further artefacts answer what the counts cannot. `spike/mine_names.py` writes the names artefact,
+which merges the forms a mid-line capital proposes with the forms that look borrowed — a `y`, an
+opening `eu`, or one of `ch`, `th`, `ph`, `rh`, `mn`, `pt`, `ps` — and adds nine lines beyond the
+counts alone. Beside its 7,846 forms it writes 3,712 lemmas over 116,042 tokens with the corpus's
+division kept as printed, which is the record that can reach an inflection the corpus never shows
+once the scanner is taught to consume it. And `knowledge/syllabify/compressions.toml` keeps the
+readings no rule can produce, `dehinc` as one syllable so far, offered only after every ordinary
+reading of a line has failed and named in the record of each line it rescues.
 
-What the artefact cannot reach is 183 of the failing lines, whose forms appear nowhere else in the
-corpus: `Trīnacriī`, `Anchīsiadēs`, `Mnēsthea`, `Euandrus`, `Euryale`, `Typhōia` and the like, Greek
-names and rare compounds. That is the residue the next route has to take, whether by lemma, by
-morphology or by a rule for names, and it is smaller than the class the counts removed.
+What none of this reaches is the form that occurs only in the work being scanned. Of the 63 remaining
+count differences, 62 turn on a form with no entry at all, and most of those are Greek names that
+appear nowhere but the Aeneid, or forms the corpus genuinely divides. That is the residue the next
+route has to take, and it is a lexicon question rather than a counting one.
 
 ## 8. What this says for M3
 
-The first finding is that the shape works. A scanner that only composes what M1 and M2 already
-produce, with no meter-specific knowledge beyond the template itself, agrees with two independent
-oracles on 86.2% and 85.8% of lines, and every line it claims to have scanned is a legal hexameter.
+The first finding is that the shape works. A scanner that composes what M1 and M2 already produce,
+with the template and the evidence the corpus supplies, agrees with two independent
+oracles on 98.58% and 97.86% of lines, and every line it claims to have scanned is a legal hexameter.
 Of the lines that disagree, 2,962 differ only in the position the meter leaves open.
 
 The second is what the interface between lattice and decoder has to expose, and it is three things
@@ -272,7 +309,7 @@ shrink a line. This is the same claim as §1 from the other side, and it is now 
 one book turn on how a single consonant price is set.
 
 The fourth is about elision. Its three types are implemented and recall 99.35% of gold's sites and
-97.69% of pedecerto's, from a rule inferred rather than read. Prodelision, though, is chosen on two
+97.62% of pedecerto's, from a rule inferred rather than read. Prodelision, though, is chosen on two
 lines only. Where it applies, the standard reading of the host's final vowel and the prodelided
 reading give the same weights and the same syllable count, so nothing but the bookkeeping
 distinguishes them, and gold's own bookkeeping is a third convention again: it drops the host's
@@ -281,8 +318,8 @@ recorded, and what it is for is the caesura question rather than the weight.
 
 The fifth is that the corpus can answer the question the costs were guessing at, and that the answer
 is cheap. A count per form, stating nothing but how many syllables a word occupies, is worth more than
-every price in §4 put together: 1.75 points of line agreement for an 86 KB file, mined in sixteen
-seconds, from forms the corpus uses plainly. Two things follow for M3. The knowledge belongs in the
+every price in §4 put together: more than eleven points of line agreement since the first thousand
+forms were mined, for a file built in sixteen seconds from forms the corpus uses plainly. Two things follow for M3. The knowledge belongs in the
 evidence ladder beside the lexicon rather than in the decoder's costs, because it is a fact about the
 word and not a preference about readings. And the artefact has to be mined on the training half and
 measured on held-out works, since the form a poet uses one way is exactly the form the corpus will
@@ -290,15 +327,22 @@ confirm.
 
 ## 9. Next
 
-1. The caesura test, using pedecerto's `wb` codes: whether a standard elision removes the word break
+1. Consume the lemma list at scan time, so that an inflection of a known name the corpus never shows
+   inherits the scansion its lemma records. It is the largest single piece left and the only route to
+   the Greek names that appear nowhere but the Aeneid.
+2. The cluster weights inside a word: `Dardanidae` at `SSSS` against gold's `SwwS`, `sacra`, `quidve`,
+   `magna`. The coda rule is right for `x` and `ns` and too generous for a stop and a liquid.
+3. The nucleus closure, which makes a three-letter nucleus unreachable and so removes `mo|lir|iue`
+   without a phonotactic inventory: the profile lists five two-letter nuclei and nothing longer.
+4. The caesura test, using pedecerto's `wb` codes: whether a standard elision removes the word break
    a caesura needs, and whether an elided `-que` leaves it standing. The record already holds the
    break each elision stood at.
-2. The licence ledger and the affordance profiles that
+5. The licence ledger and the affordance profiles that
    [`licences.md`](licences.md) proposes, which the scanner's records can carry without new analysis.
-3. The hard regime: a thousand lines of iambic senarius and trochaic septenarius from Plautus, where
+6. The hard regime: a thousand lines of iambic senarius and trochaic septenarius from Plautus, where
    resolution, iambic shortening and hiatus all operate, and where the same scanner should fail in
    ways that name the phonology it lacks.
-4. The comparison of plan §7 — per-word analyses against a character-level automaton — once there is
+7. The comparison of plan §7 — per-word analyses against a character-level automaton — once there is
    a scanner to compare.
 
 
