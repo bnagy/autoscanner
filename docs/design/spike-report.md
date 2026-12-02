@@ -311,8 +311,8 @@ one book turn on how a single consonant price is set.
 
 The fourth is about elision. Its three types are implemented and recall 99.35% of gold's sites and
 97.62% of pedecerto's, from a rule inferred rather than read. Prodelision, though, is chosen on no
-line in the current run. Where it applies, the standard reading of the host's final vowel and the prodelided
-reading give the same weights and the same syllable count, so nothing but the bookkeeping
+line in the current run. Where it applies, the standard reading of the host's final vowel and the
+prodelided reading give the same weights and the same syllable count, so nothing but the bookkeeping
 distinguishes them, and gold's own bookkeeping is a third convention again: it drops the host's
 syllable and keeps `est`, where this scanner keeps the host and drops `est`. The type exists and is
 recorded, and what it is for is the caesura question rather than the weight.
