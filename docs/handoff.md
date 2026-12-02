@@ -191,3 +191,9 @@ scheduled and nothing implements it.
   as a unit, whether definitions ever take parameters, whether the event list is complete, whether `.`
   is emitted after every word, and whether a matcher may see anceps in its input.
 
+- Observations with evidence behind them that are not scheduled live in `docs/ideas/`, one note per
+  idea, and `AGENTS.md` says what such a note carries. Three are open as of 2026-12-02: a false
+  enclitic split on an unknown token ending in `-ne`, the two attested nuclei `ui` and `ue` that the
+  classical profile does not list, and the glide prices, which have never been put through the ladder
+  that set the count price.
+

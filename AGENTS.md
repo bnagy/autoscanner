@@ -50,6 +50,12 @@ Decisions that shape the project are recorded as ADRs under `docs/decisions/`, o
 decision, with the alternatives that were rejected and the reason. When a ruling changes, a new
 ADR supersedes the old one; the originals are not rewritten.
 
+Improvements that are worth doing but are not scheduled are recorded under `docs/ideas/`, one note
+per idea, once there is a measurement behind them. A note there states the problem, the evidence and
+its date, the options, what would settle the question and what done would look like. Taking one up
+means moving it to a design note and an ADR and deleting the idea, so that the directory stays a list
+of open observations rather than a second plan.
+
 Contact with the maintainers and data providers is the project lead's to raise. Do not propose
 reaching out to them, and do not draft correspondence to them.
 
