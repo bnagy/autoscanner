@@ -1,4 +1,4 @@
-# Handoff — state at the end of 2026-12-01
+# Handoff — state at the end of 2026-12-02
 
 Written for the next session, which starts without the conversation that produced this. The work is on
 the branch `scanning-experiments`, which exists so that scanning approaches can be explored without
@@ -20,19 +20,24 @@ and said it should float until the experiments produce evidence.
 
 **The scanning experiment now has a scanner.** `spike/hexameter.py` composes the lattice with the
 hexameter template, and `spike/scan_aeneid.py` runs it over the whole Aeneid and measures the result
-against gold and against pedecerto. On all 9,896 lines it agrees with gold about the weight sequence
-on 86.22% of lines and with pedecerto on 85.75%, counting the line-final anceps as free, and every
-line it claims to have scanned is a legal hexameter. The two oracles agree with each other on 98.87%
-of lines, so the ceiling is high and the remaining gap is the scanner's. The numbers, the price
-experiments and the error taxonomy are in [`design/spike-report.md`](design/spike-report.md).
+against gold and against pedecerto. On all 9,896 lines it reports 9,817 as scanned, 17 as
+hypermetric, 55 as fragments and 7 as unscannable, and it agrees with gold about the weight sequence
+on 9,755 lines, 98.58%, and with pedecerto on 9,684, 97.86%, counting the line-final anceps as free.
+A further 40 lines differ from gold only by a division the corpus reads either way, by a macron gold
+prints and we do not, or by the syllable a hypermetric verse hands to the next, and the gap report
+counts those separately as forgiven; 101 lines disagree still. The two oracles agree with each other
+on 98.87% of lines, so the ceiling is high and what remains is the scanner's. The numbers, the price
+experiments and the error taxonomy are in [`design/spike-report.md`](design/spike-report.md), which
+still quotes the figures from before this work and needs a pass of its own.
 
-**A thousand mined counts are worth more than every price.** [`design/m3-counts.md`](design/m3-counts.md)
+**The counts artefact is the whole hard vocabulary, and its price matters.** [`design/m3-counts.md`](design/m3-counts.md)
 records the syllable count the corpus uses each hard form with, for forms whose letters leave the count
-open. A thousand of them, mined from everything except the Aeneid and entering the decoder as a price
-rather than a filter, raise agreement to 87.96% with gold and 87.44% with pedecerto, fixing 176 lines
-and breaking 8. The artefact is 86 KB, built in sixteen seconds by `autoscanner mine-scan-counts`, and
-the counts are knowledge about a word rather than a preference about readings, so they belong beside
-the lexicon rather than among the decoder's costs.
+open. Mined from everything except the Aeneid it keeps 34,527 forms over 259,735 of the corpus's
+268,761 hard tokens, and enters the decoder as a price rather than a filter. Raising that price from
+ten to forty, where it saturates, is worth 71 lines on its own: ten agrees with gold on 9,674 lines,
+twenty on 9,745, forty on 9,746, and eighty fixes exactly what forty does. The counts are knowledge
+about a word rather than a preference about readings, so they belong beside the lexicon rather than
+among the decoder's costs.
 
 **Two findings from that run bear on M3.** The first is that the interface between lattice and decoder
 has to expose three things rather than one: a word's last weight is left open for the line to settle,
@@ -55,18 +60,27 @@ scheduled and nothing implements it.
 
 ## What to build next
 
-1. **The caesura test.** Pedecerto's `wb` codes make the elided `-que` claim testable: whether a
+1. **Consume the lemma list at scan time.** `artefacts/names-aeneid/lemmas.jsonl` now carries 3,712
+   lemmas over 116,042 tokens, each with the corpus's division, and the scanner still consults forms
+   only. A token the artefacts do not hold should reach its lemma through the recorded forms and
+   inherit their scansion, which is the route to an inflection the corpus never shows. It needs its
+   own tests and its own measurement, and it is the largest single piece left.
+2. **The cluster weights inside a word.** `Dardanidae` is `SSSS` where gold has `SwwS`, `sacra` and
+   `quidve` and `magna` are heavy where gold makes them light: the rule that counts the coda with the
+   next onset is too generous where the cluster is a stop and a liquid, or where a single coda
+   consonant meets a word boundary. Twenty-four of the remaining lines differ first inside a word.
+3. **The nucleus closure.** The profile lists five two-letter nuclei, and the grouping code will chain
+   joins into a three-letter one: `mōlīrīve` comes out `mo|lir|iue` at a cost of nineteen. A nucleus
+   is a listed nucleus or a single vowel, and nothing longer — one condition where the groupings are
+   built, and no phonotactic inventory needed.
+4. **The caesura test.** Pedecerto's `wb` codes make the elided `-que` claim testable: whether a
    standard elision removes the word break a caesura needs, and whether an elided `-que` leaves it
    standing. The scanner's records already carry the break each elision stood at, so this is an
    analysis of the JSONL rather than new scanning.
-2. **The residue the counts cannot reach**: 183 failing lines whose forms appear nowhere else in the
-   corpus are Greek names and rare compounds (`Trīnacriī`, `Anchīsiadēs`, `Mnēsthea`, `Euandrus`,
-   `Euryale`, `Typhōia`). The routes are a lemma-level record, the morphology fallback, or a stated
-   rule about names, and each needs a design note before it is built.
-3. **The hard regime**, on iambic senarius and trochaic septenarius, where resolution, iambic shortening
+5. **The hard regime**, on iambic senarius and trochaic septenarius, where resolution, iambic shortening
    and hiatus all operate: the same scanner should fail in ways that name the phonology it lacks, which
    is the evidence M5 and the licences proposal both need.
-4. **The licence ledger**, if the project lead wants it, since the data is already in memory at the
+6. **The licence ledger**, if the project lead wants it, since the data is already in memory at the
    moment a line is scanned.
 
 ## Traps this session found
@@ -93,6 +107,20 @@ scheduled and nothing implements it.
 - **`nova` is `no|ua` at cost 0** and `no|wa` is what a hexameter needs. Keep the word as a fixture.
 - **`v` and `j` occupy normalised vowel slots with no evidence in them** (ADR 0008), so a reading always
   aligns with its key.
+- **The printed `j` is never evidence.** The orthography folds it to `i` with the `v`, and getting a
+  consonantal `i` right must come from the division, the counts or the lexicon. A reading that leans
+  on how a text spells `j` is wrong even when it scans, and the corpus writes both.
+- **A price saturates, and a filter is not needed to find where.** The count penalty was worth 71
+  lines between ten and twenty and nothing between forty and eighty, which is how the constant is now
+  set: the ladder is the argument, not the intuition that a contradiction should be expensive.
+- **A hypermetric line is only hypermetric if its last syllable can run on.** `fātur:` cannot shed
+  `tur`, because `r` closes it, so the pass that boxes a syllable out of the template must check that
+  the syllable ends in a vowel or `m`. The report also cannot credit a hypermetric line position by
+  position, since it carries one syllable fewer than the oracle; those lines are forgiven instead.
+- **Forgiving is not agreeing, and the report keeps them apart.** A line is forgiven when its only
+  difference is one vowel pair the corpus divides either way (and not a listed diphthong), or a macron
+  the oracle prints and we do not, or the syllable a hypermetric line hands on. The count of forgiven
+  lines is printed beside the count of agreements so that the headline can be read either way.
 - **The `wb` letters are the gendered vocabulary** the project refuses: `F` is the break after the breve
   and `M` the break after the longum, which is the opposite of what the names suggest.
 
@@ -105,9 +133,10 @@ scheduled and nothing implements it.
   (about a minute, 1,095,088 keys, sha256 `a5c0b109…`). The morphology artefact is only needed for the
   M2 gate, not for scanning.
 - The scanner runs in about 35 seconds over the Aeneid:
-  `/Users/ben/venv/py314/bin/python spike/scan_aeneid.py --counts artefacts/counts-aeneid`, which
-  writes one JSONL record per line to `artefacts/aeneid-scan.jsonl` and prints the line-level
-  summary. `--book`, `--limit`, `--glide-i`, `--glide-u`, `--join` and `--count-penalty` set the
+  `/Users/ben/venv/py314/bin/python spike/scan_aeneid.py --counts artefacts/counts-aeneid --names artefacts/names-aeneid`,
+  which writes one JSONL record per line to `artefacts/aeneid-scan.jsonl` and prints the line-level
+  summary. Both evidence directories are needed for the figures in this note; the counts alone give
+  9,746 lines with gold and the names artefact adds nine. `--book`, `--limit`, `--glide-i`, `--glide-u`, `--join` and `--count-penalty` set the
   run and the prices.
 - The gap report is `spike/mismatches.py`, which writes `artefacts/aeneid-gaps.txt`: a summary of
   the whole run and then one aligned block per line showing the scanner, gold and pedecerto mark by
@@ -124,7 +153,7 @@ scheduled and nothing implements it.
   divides `Eu|rus`, which is the whole of what a borrowed name's scansion has to say and the reason
   a class rule about Greek diphthongs was wrong. That is 3,712 lemmas over 116,042 tokens, and
   scanning the Aeneid against the artefact gives 9,755 lines agreeing with gold and 9,684 with
-  pedecerto, against 9,746 and 9,673 for the counts artefact alone, measured 2026-12-01.
+  pedecerto, against 9,746 and 9,673 for the counts artefact alone, measured 2026-12-02.
 
 - Readings the rules cannot produce are kept as knowledge in
   `knowledge/syllabify/compressions.toml`, each with the count that supports it: `dehinc` scanned as
@@ -139,7 +168,7 @@ scheduled and nothing implements it.
   than a restatement. The floor is one token and the share is 90% because the artefact is evidence
   about the whole vocabulary rather than a list of curiosities, and because lowering it pays: on the
   Aeneid, a twenty-token floor at 95% agrees with gold on 96.65% of lines, five tokens at 90% on
-  96.92, three on 97.06, two on 97.10 and one on 97.24, measured 2026-12-01. The limit is set high
+  96.92, three on 97.06, two on 97.10 and one on 97.24, measured 2026-12-02. The limit is set high
   because the criteria already choose the forms, and the default of a thousand silently truncated the
   list.
 
