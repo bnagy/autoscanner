@@ -17,6 +17,7 @@ The artefacts it reads are rebuilt with `autoscanner build-gold` and `autoscanne
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import sys
 from collections import Counter
@@ -47,6 +48,63 @@ OUT = Path('artefacts/aeneid-scan.jsonl')
 
 #: What a pedecerto slot code says about the syllable's weight. ``X`` is the line-final anceps.
 SLOTS: dict[str, str] = {'A': 'S', 'T': 'S', 'b': 'w', 'c': 'w', 'X': 'x'}
+
+#: The prices the decoder charged, under the names the module holds them. A price is neither
+#: evidence nor code: it says how much a reading the meter would rather not see costs, so two runs
+#: at different prices are two experiments, and the records have to say which one they belong to.
+#: `--glide-i`, `--glide-u`, `--join` and `--count-penalty` set four of these from the command line,
+#: which is exactly why the artefact records all of them rather than the ones that were passed.
+PRICE_NAMES: tuple[str, ...] = (
+    'GEMINATE_COST',
+    'EE_SPLIT_COST',
+    'SPONDAIC_COST',
+    'ELISION_COST',
+    'PRODELISION_COST',
+    'HIATUS_COST',
+    'GLIDE_ONSET_COST',
+    'GLIDE_U_COST',
+    'GLIDE_I_COST',
+    'JOIN_COST',
+    'COUNT_PENALTY',
+    'COMPRESSION_COST',
+)
+
+
+def prices() -> dict[str, int]:
+    """Return the price table a run is charged at.
+
+    Returns:
+        Every price the scanner applies to a reading, keyed by the constant that holds it.
+    """
+    return {name: int(getattr(hexameter, name)) for name in PRICE_NAMES}
+
+
+def run_meta(args: argparse.Namespace) -> dict[str, Any]:
+    """Return what a run needs recorded beside the records it writes.
+
+    The records say what the scanner decided and never what it was charged for deciding, so the
+    price table is written once beside them. The evidence directories go with it, because a report
+    built on different artefacts is a different report.
+
+    Args:
+        args: The parsed command line.
+
+    Returns:
+        The run's metadata, ready to serialise.
+    """
+    return {
+        'generator': 'spike/scan_aeneid.py',
+        'schema': 1,
+        'written': datetime.datetime.now(tz=datetime.UTC).isoformat(timespec='seconds'),
+        'prices': prices(),
+        'sources': {
+            'artefact': str(args.artefact),
+            'lexicon': str(args.lexicon),
+            'pedecerto': str(args.pedecerto),
+            'counts': None if args.counts is None else str(args.counts),
+            'names': None if args.names is None else str(args.names),
+        },
+    }
 
 
 def marks_of(weights: Sequence[Weight]) -> str:
@@ -236,6 +294,7 @@ def measure(
     reader: hexameter.Reader,
     pedecerto: dict[tuple[str, str], tuple[PedecertoWord, ...]],
     out: Path,
+    meta: dict[str, Any] | None = None,
 ) -> Counter[str]:
     """Scan each line, compare it with both oracles, write the records and count the results.
 
@@ -244,6 +303,7 @@ def measure(
         reader: The reader that turns a word into readings.
         pedecerto: The second oracle, keyed by book and line number.
         out: The JSONL file to write one record per line to.
+        meta: What the run should record beside its records, such as the prices it was charged at.
 
     Returns:
         The counters the report is printed from.
@@ -315,6 +375,12 @@ def measure(
             handle.write(json.dumps(record, ensure_ascii=False) + '\n')
     for letters, count in wrong.most_common(20):
         counts[f'wrong:{letters}'] = count
+    if meta is not None:
+        written = dict(meta)
+        written['lines'] = counts['lines']
+        sidecar = out.with_suffix('.meta.json')
+        text = json.dumps(written, indent=2, ensure_ascii=False)
+        sidecar.write_text(text + '\n', encoding='utf-8')
     return counts
 
 
@@ -526,9 +592,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     lines = read_lines(args.artefact, args.limit, args.book)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    counts = measure(lines, reader, pedecerto, args.out)
+    counts = measure(lines, reader, pedecerto, args.out, run_meta(args))
     report(counts, sys.stdout)
-    print(f'records: {args.out}')
+    print(f'records: {args.out}  meta: {args.out.with_suffix(".meta.json")}')
     return 0
 
 

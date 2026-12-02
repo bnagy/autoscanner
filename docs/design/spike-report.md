@@ -1,14 +1,20 @@
 # Spike — scanning a hexameter line
 
-**Status:** in progress, figures measured 2026-12-01. Two harnesses carry it: `spike/oracle_budget.py`
+**Status:** in progress, figures measured 2026-12-02. Two harnesses carry it: `spike/oracle_budget.py`
 measures where a word-level analysis loses its lines, and `spike/hexameter.py` with
 `spike/scan_aeneid.py` is the scanner and its measurement. Nothing here is approved for `main`.
 
-Every figure below was taken on 2026-12-01 from the gold artefact at `/tmp/autoscan-gold2`, the
+Every figure below was taken on 2026-12-02 from the gold artefact at `/tmp/autoscan-gold2`, the
 lexicon at `/tmp/autoscan-lexicon-full` and the pedecerto Aeneid at
 `datasets/allpedecertoscans/VERG-aene.xml`. `docs/handoff.md` records how to rebuild the first two,
 and `docs/data.md` records what the third may be used for: it is an evaluation oracle only, and
 nothing derived from it is published.
+
+A run writes its price table beside its records, in `artefacts/aeneid-scan.meta.json`, together with
+the evidence directories it read. The prices are not evidence and not code: they say how much a
+reading the meter would rather not see costs, so two runs at different prices are two experiments.
+`spike/mismatches.py` prints that table in the header of every gap report, and prints the absence of
+one rather than assuming a default.
 
 The corpus's own scansions are called *gold* throughout. Gold is a human scansion and is treated as
 an opinion, not as truth, which is why the experiment carries a second opinion beside it.
@@ -81,6 +87,8 @@ look healthy while a line carries one error that moves every weight after it.
 | `partial` | 55 | 0.5558% |
 | `unscannable` | 7 | 0.0707% |
 | weight sequence agrees with gold, anceps free | 9,755 | 98.5752% |
+| of those, forgiven as one vowel pair either way | 40 | 0.4042% |
+| weight sequence agrees with gold, anceps free, forgiven | 9,795 | 98.9794% |
 | weight sequence identical to gold | 6,312 | 63.7833% |
 | syllable count agrees with gold | 9,787 | 98.8985% |
 | weight sequence agrees with pedecerto, anceps free | 9,684 | 97.8577% |
@@ -99,8 +107,16 @@ either.
 Forty further lines differ from gold only in ways the report calls forgiven: one vowel pair the
 corpus divides either way — `Trōia` as two syllables where gold has three, `cui` as two where gold
 has one — or a macron the oracle prints and we do not, where both readings weigh the syllable heavy,
-or the syllable a hypermetric line hands to the verse after it. Those are not counted as agreeing and
-not counted as disagreeing, and **101 lines disagree after them**.
+or the syllable a hypermetric line hands to the verse after it. Gold is therefore agreed with exactly
+on 9,755 lines and once those are forgiven on 9,795, and the gap report prints both figures with the
+forty visible as a row of its own rather than folded silently into either side. **101 lines disagree
+with gold after them**, of which 9 are supported by pedecerto and 92 by neither oracle.
+
+The gap report counts every line exactly once, into both oracles agreeing, gold alone, pedecerto
+alone, neither agreeing where the two oracles agree with each other, and neither agreeing where they
+disagree. Those five cells come to 9,896 and the report prints the total under them: 9,675, 120, 9,
+79 and 13. A total that missed the line count would be a fault in the counting rather than a fact
+about the scan, and it is printed so that it cannot pass unremarked.
 
 Elision is stated per syllable and per site rather than per word, because it is the one phenomenon
 the scanner infers rather than looks up. Against gold: 5,375 elisions against 5,405, of which 5,369
@@ -187,19 +203,47 @@ published, which `docs/data.md` already records.
 ## 6. Where the remaining errors are
 
 After the counts artefact, the names artefact and the price on a contradicted count, 101 lines
-disagree with gold. Split by the shape of the first difference:
+disagree with gold. The gap report names the kind of the first difference rather than the first word
+alone, and the kinds come out of the record's own fields: an elision is a difference an elision
+explains, a syllable count is a difference in how many syllables a word occupies, a weight is a
+difference before the word's last syllable, and a word-final weight is the one weight the line rather
+than the word decides.
 
 | first difference | lines |
 |---|---|
-| a syllable count inside a word | 63 |
-| a weight inside a word | 24 |
-| a weight on a word's final syllable | 21 |
+| an elision on one side and not the other | 22 |
+| a syllable count | 33 |
+| a weight inside the word | 26 |
+| a word-final weight, settled by the next word | 20 |
 
-The weight differences split almost evenly, 39 ours-heavy against 41 ours-light, so there is no one
-bias left to correct. The counts are more concentrated: `cui` heads the list at 14 lines but is
-rarely the cause, since 24 `cui` lines are forgiven outright and the kept ones carry a second error;
-the rest are Greek names and Greek-flavoured words, `Euandrus`, `Trōjāna`, `Mnēsthea`, `āera`,
-`Lāomedontia`, `Paeoniīs`, `Agamemnoniāsque`, `Ortygium`, `Thaumantias`, `Hicetāoniusque`.
+Where the first difference is a weight, 34 lines have the scanner heavy where gold makes the syllable
+light and 12 the other way, counting only the first weight that differs on each line. The scanner is
+therefore nearly three times as likely to over-weigh that syllable as to under-weigh it, which points
+at the coda rule rather than at a missing vowel length.
+
+The report also asks which artefacts hold an entry for the word a line diverges at, because a word no
+artefact holds is a gap to fill and a word one holds is a disagreement to settle.
+
+| the diverging word is held | lines |
+|---|---|
+| by both artefacts | 16 |
+| by the counts, not by the names | 17 |
+| by the names, not by the counts | 2 |
+| by neither | 66 |
+
+The look-up is the token as printed, so `mōlīrīve` counts as unheld even though the scanner reaches
+its scansion through the host `mōlīrī`; the figures are a lower bound on the evidence actually
+available, not an upper one. Read by kind they are sharp. Thirty-two of the 33 syllable-count
+differences turn on a form no artefact holds, and 15 of the 20 word-final ones do, which is where the
+lexicon work has to go. The inside-word class runs the other way: 19 of its 26 lines are held, so
+that class is a rule to correct rather than evidence to acquire.
+
+The count differences are concentrated rather than scattered: 33 lines over 30 distinct words, with
+`inremeābilis`, `āera` and `Lāomedontiadēn` taking two lines each. Most are Greek names and
+Greek-flavoured words — `Īlionē`, `lychnī`, `Androgeī`, `Pēneleī`, `Grȳnēus`, `Dēmoleō`, `Amāzoniam`,
+`Agamemnoniāsque`, `Lāomedontia`, `Paeoniīs`, `Ēmathiōna`, `Hicetāoniusque` — and the Latin residue is
+`mōlīrīve`, `rēligiōsa`, `obruimur`, `āeris`, `Pōmetiōs`, `sulpureā`, `interluit`, `pervolitat` and
+`sēmihominis`.
 
 That is the class the names artefact addresses and cannot finish. `artefacts/names-aeneid` holds
 7,846 forms and, beside them, 3,712 lemmas over 116,042 tokens with the corpus's division kept as
@@ -282,10 +326,10 @@ once the scanner is taught to consume it. And `knowledge/syllabify/compressions.
 readings no rule can produce, `dehinc` as one syllable so far, offered only after every ordinary
 reading of a line has failed and named in the record of each line it rescues.
 
-What none of this reaches is the form that occurs only in the work being scanned. Of the 63 remaining
-count differences, 62 turn on a form with no entry at all, and most of those are Greek names that
-appear nowhere but the Aeneid, or forms the corpus genuinely divides. That is the residue the next
-route has to take, and it is a lexicon question rather than a counting one.
+What none of this reaches is the form that occurs only in the work being scanned. Of the 33 remaining
+count differences, 32 turn on a form with no entry in either artefact, and most of those are Greek
+names that appear nowhere but the Aeneid, or forms the corpus genuinely divides. That is the residue
+the next route has to take, and it is a lexicon question rather than a counting one.
 
 ## 8. What this says for M3
 

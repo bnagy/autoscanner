@@ -27,8 +27,9 @@ from pathlib import Path
 
 import scan_aeneid as sa
 
+from autoscanner.counts import COUNTS_NAME, Count, Counts
 from autoscanner.model import Line, Weight
-from autoscanner.orthography import KB_ROOT, OrthographyProfiles, load_profile
+from autoscanner.orthography import KB_ROOT, OrthographyProfiles, load_profile, normalise
 
 #: Where the report goes by default. It sits in the tree so a run can be looked at later, but it
 #: quotes pedecerto line by line, and pedecerto's licence forbids publishing anything derived from
@@ -70,6 +71,7 @@ class Record:
     ped: tuple[Cell, ...] | None = None
     ped_removed: tuple[str, ...] = ()
     licences: tuple[str, ...] = ()
+    evidence: tuple[str, ...] = ()
 
 
 def _strip(text: str) -> str:
@@ -483,6 +485,215 @@ def _classify(word: str) -> str:
     return 'settled'
 
 
+#: What opens a line's disagreement with gold, in the order the report looks for it. The order is
+#: not arbitrary: an elision changes a word's syllable count, so it has to be named before the count
+#: is, and a word's last weight is the one weight the line rather than the word decides.
+DIVERGENCES: tuple[tuple[str, str], ...] = (
+    ('unparsed', 'no parse, so no reading to blame'),
+    ('elision', 'an elision on one side and not the other'),
+    ('count', 'a syllable count'),
+    ('weight', 'a weight inside the word'),
+    ('final', 'a word-final weight, which the next word settles'),
+)
+
+#: What a word's own letters propose, as a hint beside the artefacts' silence.
+HINTS: dict[str, str] = {
+    'glide': 'a u or i before a vowel, which the reading may take as a consonant',
+    'pair': 'two vowels side by side, which the reading may take as one nucleus',
+}
+
+
+def _label(kind: str) -> str:
+    """Return the report's wording for a kind of divergence.
+
+    Args:
+        kind: One of the keys of :data:`DIVERGENCES`.
+
+    Returns:
+        The wording the report prints.
+    """
+    return dict(DIVERGENCES).get(kind, kind)
+
+
+def _elidable_end(word: object) -> bool:
+    """Return whether a word's last syllable could be elided, which is how a missing elision looks.
+
+    The record says what the scanner elided and never what the oracle elided, so an elision the
+    oracle made and the scanner did not is invisible as an elision and visible only as a word the
+    two sides count differently. A syllable that ends in a vowel or in `m` is one the oracle may
+    have dropped, which is enough to name the class; whether it should have dropped it is the
+    question the line is being read to answer.
+
+    Args:
+        word: One word of a line's record.
+
+    Returns:
+        True when the word's last syllable ends in a vowel or in `m`.
+    """
+    from autoscanner.text import VOWELS
+
+    assert isinstance(word, dict)
+    syllables = str(word['syllables']).split('|') if word['syllables'] else []
+    if not syllables:
+        return False
+    letters = ''.join(char for char in syllables[-1].lower() if char.isalpha())
+    return bool(letters) and (letters[-1] in VOWELS or letters[-1] == 'm')
+
+
+def divergence(record: dict[str, object]) -> tuple[str, int | None]:
+    """Return what opens a line's disagreement with gold, and the word it opens at.
+
+    The first word whose marks differ is asked in turn whether an elision explains the difference,
+    then whether the two sides count the word differently, then whether they disagree before its
+    last syllable. A difference confined to that last syllable is left for the line to settle,
+    because a word-final weight depends on the onset of the word after it.
+
+    Args:
+        record: One line's record from the scanner's JSONL.
+
+    Returns:
+        One of the keys of :data:`DIVERGENCES` with the index of the word the two sides first
+        differ at, or ``settled`` and `None` when no word differs.
+    """
+    words = record['words']
+    assert isinstance(words, list)
+    gold = record.get('gold') or {}
+    assert isinstance(gold, dict)
+    theirs = gold.get('words') or []
+    assert isinstance(theirs, list)
+    if not words or len(theirs) != len(words):
+        return 'unparsed', None
+    for index, (word, marks) in enumerate(zip(words, theirs, strict=True)):
+        mine = str(word['weights'])
+        if not mine:
+            return 'unparsed', index
+        if mine == str(marks):
+            continue
+        if word['elision'] is not None and len(mine) != len(marks):
+            return 'elision', index
+        if len(mine) == len(marks) + 1 and _elidable_end(word):
+            return 'elision', index
+        if len(mine) != len(marks):
+            return 'count', index
+        if mine[:-1] != str(marks)[:-1]:
+            return 'weight', index
+        return 'final', index
+    return 'settled', None
+
+
+def held(
+    word: str, profiles: OrthographyProfiles, counts: Counts | None, names: Counts | None
+) -> str:
+    """Return which artefacts hold an entry for a word.
+
+    The distinction the report needs is between a word the evidence never saw and a word the
+    evidence saw and reads another way, because the first is a gap to fill and the second is a
+    disagreement to settle.
+
+    Args:
+        word: The word as printed.
+        profiles: The orthographies words are read in.
+        counts: The counts artefact the run read, or None.
+        names: The names artefact the run read, or None.
+
+    Returns:
+        ``both``, ``counts``, ``names`` or ``neither``.
+    """
+    key = normalise(word, profiles.for_text(word)).normalised
+    here = counts is not None and counts.of(key) is not None
+    there = names is not None and names.of(key) is not None
+    if here and there:
+        return 'both'
+    if here:
+        return 'counts'
+    if there:
+        return 'names'
+    return 'neither'
+
+
+def _marks(sequence: str) -> str:
+    """Return a weight sequence spaced out so it can be read a syllable at a time.
+
+    Args:
+        sequence: The marks, as ``S`` and ``w``.
+
+    Returns:
+        The marks with a space between them, or ``(none)`` when there are none.
+    """
+    return ' '.join(sequence) if sequence else '(none)'
+
+
+def _entry(entry: Count | None) -> str:
+    """Return what one artefact says about a form.
+
+    Args:
+        entry: The count the artefact holds, or None when it holds none.
+
+    Returns:
+        The count as a reader needs it, or the fact that the form is absent.
+    """
+    if entry is None:
+        return 'no entry, so the letters are the whole of the evidence'
+    return (
+        f'{entry.syllables} syllables over {entry.tokens} tokens '
+        f'({entry.share:.0%}), {entry.division}'
+    )
+
+
+def evidence_of(
+    record: dict[str, object],
+    profiles: OrthographyProfiles,
+    counts: Counts | None,
+    names: Counts | None,
+) -> tuple[str, ...]:
+    """Return what the record and the artefacts say about the word a line diverges at.
+
+    The marks alone do not say whether a difference is a word the evidence never saw or a word it
+    reads another way, and the report is read to decide exactly that. This names the kind of
+    divergence, the word it opens at, the two readings of that word, and the count each artefact
+    holds for it.
+
+    Args:
+        record: One line's record from the scanner's JSONL.
+        profiles: The orthographies words are read in.
+        counts: The counts artefact the run read, or None.
+        names: The names artefact the run read, or None.
+
+    Returns:
+        The lines, already labelled, or nothing when every word agrees.
+    """
+    kind, index = divergence(record)
+    if index is None:
+        if kind == 'settled':
+            return ('  diverge nothing: every word agrees with gold',)
+        return (f'  diverge {_label(kind)}',)
+    words = record['words']
+    assert isinstance(words, list)
+    gold = record.get('gold') or {}
+    assert isinstance(gold, dict)
+    theirs = gold.get('words') or []
+    assert isinstance(theirs, list)
+    word = words[index]
+    other = str(theirs[index]) if index < len(theirs) else ''
+    text = str(word['text'])
+    out = [
+        f'  diverge {_label(kind)}, at word {index + 1} of {len(words)}',
+        f'  word    {text}   ours {_marks(str(word["weights"]))}, gold {_marks(other)}',
+    ]
+    key = normalise(text, profiles.for_text(text)).normalised
+    for name, source in (('counts', counts), ('names', names)):
+        if source is None:
+            out.append(f'  {name:<7} (not read, so no evidence is quoted)')
+            continue
+        out.append(f'  {name:<7} {_entry(source.of(key))}')
+    hint = HINTS.get(_classify(text))
+    if hint is not None:
+        out.append(f'  hint    {hint}')
+    return tuple(out)
+
+
+
+
 #: The vowel pairs the language joins into one nucleus, from the profile's own table. A division
 #: that disagrees about one of these is an error rather than a variant, because the merge is not
 #: optional: the `Eu` of `Eurōque` is one syllable in Greek whatever a Latin ear might prefer.
@@ -633,6 +844,7 @@ def render(record: Record) -> list[str]:
         out.append(f'  {name:<7} {marks}')
         out.append(f'  {"":<7} {texts}')
     out.append(f'  {"vs gold":<7} {_diff(columns, record.ours, record.gold, 1, width)}')
+    out.extend(record.evidence)
     if record.ped is not None:
         # Pedecerto gives a word's slot count and not its syllables, so its cells are cut evenly
         # across the letters and say nothing about where one syllable ends; its pattern is worth
@@ -684,28 +896,50 @@ def summary(counters: Counter[str], sources: list[str]) -> list[str]:
         out.append(f'    {status:<12} {found:6d}  {found / lines:8.4%}')
     out.append('')
     out.append('  agreement, counting the line-final anceps as free')
-    for label, key in (
-        ('agrees with gold', 'agree_gold'),
-        ('agrees with pedecerto', 'agree_ped'),
-        ('agrees with both', 'agree_both'),
-        ('agrees with neither, oracles agree', 'error'),
-        ('agrees with neither, oracles differ', 'oracle_quarrel'),
-    ):
-        found = counters[key]
-        out.append(f'    {label:<36} {found:6d}  {found / lines:8.4%}')
+    exact = counters['agree_gold_exact']
     forgiven = counters['forgiven']
+    for label, found in (
+        ('agrees with gold, exactly', exact),
+        ('agrees with gold, forgiving the line', exact + forgiven),
+        ('agrees with pedecerto', counters['agree_ped']),
+    ):
+        out.append(f'    {label:<40} {found:6d}  {found / lines:8.4%}')
     out.append(
-        f'    {"forgiven, one vowel pair either way":<36} {forgiven:6d}  {forgiven / lines:8.4%}'
+        f'    {"of those, one vowel pair either way":<40} {forgiven:6d}  {forgiven / lines:8.4%}'
     )
     out.append('')
-    out.append('  the first word at which the scanner diverges from gold')
+    out.append('  every line once, by which oracle supports it')
+    cells = (
+        ('both oracles', counters['line:both']),
+        ('gold only', counters['line:gold']),
+        ('pedecerto only', counters['line:ped']),
+        ('neither, the oracles agree', counters['error']),
+        ('neither, the oracles differ', counters['oracle_quarrel']),
+    )
+    total = sum(found for _, found in cells)
+    for label, found in (*cells, ('total', total)):
+        out.append(f'    {label:<40} {found:6d}  {found / lines:8.4%}')
+    if total != counters['lines']:
+        # The five cells partition the lines, so a total that misses is a bug in the counting
+        # rather than a fact about the scan, and the report says so instead of printing quietly.
+        out.append(f'    DOES NOT ADD UP: {counters["lines"]} lines were counted')
+    out.append('')
+    out.append('  the first difference from gold, by the kind that explains it')
+    for kind, label in DIVERGENCES:
+        out.append(f'    {label:<48} {counters[f"first:{kind}"]:6d}')
+    out.append(f'    {"one vowel pair the corpus divides either way":<48} {forgiven:6d}')
+    out.append('')
+    out.append('  what the artefacts hold about the word the first difference falls on')
     for kind, label in (
-        ('glide', 'a u or i before a vowel'),
-        ('pair', 'two vowels side by side'),
-        ('settled', 'neither: a boundary, an elision or a weight'),
+        ('both', 'by both artefacts'),
+        ('counts', 'by the counts, not by the names'),
+        ('names', 'by the names, not by the counts'),
+        ('neither', 'by neither, so the letters are all there is'),
     ):
-        found = counters[f'first:{kind}']
-        out.append(f'    {label:<40} {found:6d}')
+        out.append(f'    {label:<48} {counters[f"held:{kind}"]:6d}')
+    out.append('')
+    out.append('  A form is looked up as the token is printed, so a compound such as `mōlīrīve`')
+    out.append('  is unheld even where the scanner reaches it through the host it is built on.')
     out.append('')
     out.append(
         '  Pedecerto gives a word\'s slot count and not its boundaries, so its cells are cut evenly'
@@ -749,7 +983,23 @@ def main(argv: list[str] | None = None) -> int:
         default='neither',
         help='which disagreements to show',
     )
+    parser.add_argument(
+        '--meta', type=Path, default=None, help='the run metadata beside the scan, if any'
+    )
+    parser.add_argument('--counts', type=Path, default=None, help='counts artefact directory')
+    parser.add_argument('--names', type=Path, default=None, help='names artefact directory')
     args = parser.parse_args(argv)
+
+    meta_path = args.meta if args.meta is not None else args.scan.with_suffix('.meta.json')
+    meta: dict[str, object] = (
+        json.loads(meta_path.read_text(encoding='utf-8')) if meta_path.exists() else {}
+    )
+    run_sources = meta.get('sources') or {}
+    assert isinstance(run_sources, dict)
+    counts_dir = args.counts or _as_path(run_sources.get('counts'))
+    names_dir = args.names or _as_path(run_sources.get('names'))
+    counts = _load_counts(counts_dir)
+    names = _load_counts(names_dir)
 
     profiles = OrthographyProfiles(
         latin=load_profile(KB_ROOT / 'orthography' / 'classical.toml'),
@@ -779,14 +1029,32 @@ def main(argv: list[str] | None = None) -> int:
             gold_ok = sa.agree(ours, gold)
             ped_ok = bool(second) and sa.agree(ours, second)
             forgiven = (not gold_ok) and _forgiven(record)
-            counters['forgiven'] += forgiven
-            counters['agree_gold'] += gold_ok or forgiven
+            golded = gold_ok or forgiven
+            counters['agree_gold_exact'] += gold_ok
+            counters['agree_gold'] += golded
             counters['agree_ped'] += ped_ok
-            counters['agree_both'] += (gold_ok or forgiven) and ped_ok
-            if not (gold_ok or ped_ok):
-                counters['error' if sa.agree(gold, second) else 'oracle_quarrel'] += 1
-            if not (gold_ok and ped_ok):
-                counters['first:' + _first_kind(record)] += 1
+            counters['forgiven'] += forgiven
+            if golded and ped_ok:
+                counters['line:both'] += 1
+            elif golded:
+                counters['line:gold'] += 1
+            elif ped_ok:
+                counters['line:ped'] += 1
+            elif sa.agree(gold, second):
+                counters['error'] += 1
+            else:
+                counters['oracle_quarrel'] += 1
+            if not gold_ok:
+                kind, index = divergence(record)
+                if forgiven:
+                    counters['first:forgiven'] += 1
+                else:
+                    counters['first:' + kind] += 1
+                    if index is not None:
+                        words = record['words']
+                        assert isinstance(words, list)
+                        blame = str(words[index]['text'])
+                        counters['held:' + held(blame, profiles, counts, names)] += 1
             wanted = key in named if named else {
                 'both': not (gold_ok and ped_ok),
                 'gold': not gold_ok,
@@ -808,15 +1076,16 @@ def main(argv: list[str] | None = None) -> int:
             if key in wanted_keys:
                 gold_lines[key] = Line.from_dict(record['line'])
 
-    blocks = summary(
-        counters,
-        [
-            f'  scan      {args.scan}  (written {_when(args.scan)})',
-            f'  artefact  {args.artefact / "gold.jsonl"}',
-            f'  pedecerto {args.pedecerto}',
-            f'  kind      {args.kind}, showing {len(chosen)} of the lines that qualify',
-        ],
-    )
+    header = [
+        f'  scan      {args.scan}  (written {_when(args.scan)})',
+        f'  artefact  {args.artefact / "gold.jsonl"}',
+        f'  pedecerto {args.pedecerto}',
+        f'  counts    {counts_dir if counts is not None else "not read"}',
+        f'  names     {names_dir if names is not None else "not read"}',
+        f'  kind      {args.kind}, showing {len(chosen)} of the lines that qualify',
+    ]
+    header.extend(_price_lines(meta, meta_path))
+    blocks = summary(counters, header)
     for record in chosen:
         key = (str(record['book']), str(record['line']))
         cells = gold_cells(gold_lines[key])
@@ -834,6 +1103,7 @@ def main(argv: list[str] | None = None) -> int:
                     ped=ped_here if key in ped else None,
                     ped_removed=ped_removed,
                     licences=tuple(record.get('licences') or ()),
+                    evidence=evidence_of(record, profiles, counts, names),
                 )
             )
         )
@@ -844,23 +1114,61 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def _first_kind(record: dict[str, object]) -> str:
-    """Return what opens the count of the first word at which a line diverges from gold.
+def _as_path(value: object) -> Path | None:
+    """Return a path a run recorded as its evidence, if it recorded one.
 
     Args:
-        record: One line's record from the scanner's JSONL.
+        value: What the metadata holds, which is a string or nothing at all.
 
     Returns:
-        ``glide``, ``pair`` or ``settled``.
+        The path, or `None` when the run named none.
     """
-    words = record['words']
-    gold = record['gold']['words']
-    assert isinstance(words, list)
-    assert isinstance(gold, list)
-    for word, other in zip(words, gold, strict=True):
-        if str(word['weights']) != str(other):
-            return _classify(str(word['text']))
-    return 'settled'
+    if isinstance(value, str) and value:
+        return Path(value)
+    return None
+
+
+def _load_counts(where: Path | None) -> Counts | None:
+    """Return the counts an artefact directory holds, if it holds any.
+
+    Args:
+        where: The artefact directory, or `None` when the run named none.
+
+    Returns:
+        The counts, or `None` when there is no artefact to read.
+    """
+    if where is None:
+        return None
+    path = where / COUNTS_NAME
+    if not path.exists():
+        return None
+    return Counts.load(path)
+
+
+def _price_lines(meta: dict[str, object], meta_path: Path) -> list[str]:
+    """Return the price table a run was charged at, as report header lines.
+
+    A report whose prices are unknown cannot be compared with another report, and a report whose
+    prices are wrong is worse than one that says nothing, so the table is printed whenever the run
+    recorded it and its absence is printed rather than assumed.
+
+    Args:
+        meta: The run's metadata, or an empty mapping when there was none.
+        meta_path: Where the metadata was looked for, for the reader who has to find it.
+
+    Returns:
+        The header lines, three prices to a line.
+    """
+    prices = meta.get('prices') or {}
+    if not isinstance(prices, dict) or not prices:
+        return [f'  prices    not recorded; no metadata at {meta_path}']
+    items = [f'{name} {value}' for name, value in prices.items()]
+    out = []
+    for start in range(0, len(items), 3):
+        label = '  prices    ' if start == 0 else ' ' * 12
+        out.append(label + '  '.join(items[start : start + 3]))
+    out.append(f'  meta      {meta_path}  (written {meta.get("written", "unknown")})')
+    return out
 
 
 if __name__ == '__main__':

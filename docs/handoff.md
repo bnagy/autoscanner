@@ -24,11 +24,13 @@ against gold and against pedecerto. On all 9,896 lines it reports 9,817 as scann
 hypermetric, 55 as fragments and 7 as unscannable, and it agrees with gold about the weight sequence
 on 9,755 lines, 98.58%, and with pedecerto on 9,684, 97.86%, counting the line-final anceps as free.
 A further 40 lines differ from gold only by a division the corpus reads either way, by a macron gold
-prints and we do not, or by the syllable a hypermetric verse hands to the next, and the gap report
-counts those separately as forgiven; 101 lines disagree still. The two oracles agree with each other
-on 98.87% of lines, so the ceiling is high and what remains is the scanner's. The numbers, the price
-experiments and the error taxonomy are in [`design/spike-report.md`](design/spike-report.md), which
-still quotes the figures from before this work and needs a pass of its own.
+prints and we do not, or by the syllable a hypermetric verse hands to the next, and forgiving those
+brings the gold figure to 9,795, 98.98%; the gap report prints both figures and keeps the forty as a
+row of their own. Of the 101 lines that disagree still, 9 are supported by pedecerto and 92 by
+neither oracle. The two oracles agree with each other on 98.87% of lines, so the ceiling is high and
+what remains is the scanner's. The numbers, the price experiments and the error taxonomy are in
+[`design/spike-report.md`](design/spike-report.md), which now also says which artefacts hold the word
+each line diverges at.
 
 **The counts artefact is the whole hard vocabulary, and its price matters.** [`design/m3-counts.md`](design/m3-counts.md)
 records the syllable count the corpus uses each hard form with, for forms whose letters leave the count
@@ -63,12 +65,16 @@ scheduled and nothing implements it.
 1. **Consume the lemma list at scan time.** `artefacts/names-aeneid/lemmas.jsonl` now carries 3,712
    lemmas over 116,042 tokens, each with the corpus's division, and the scanner still consults forms
    only. A token the artefacts do not hold should reach its lemma through the recorded forms and
-   inherit their scansion, which is the route to an inflection the corpus never shows. It needs its
-   own tests and its own measurement, and it is the largest single piece left.
+   inherit their scansion, which is the route to an inflection the corpus never shows. The gap report
+   now counts how many lines turn on just such a token: 32 of the 33 syllable-count differences, and
+   15 of the 20 word-final ones, diverge at a word neither artefact holds. It needs its own tests and
+   its own measurement, and it is the largest single piece left.
 2. **The cluster weights inside a word.** `Dardanidae` is `SSSS` where gold has `SwwS`, `sacra` and
    `quidve` and `magna` are heavy where gold makes them light: the rule that counts the coda with the
    next onset is too generous where the cluster is a stop and a liquid, or where a single coda
-   consonant meets a word boundary. Twenty-four of the remaining lines differ first inside a word.
+   consonant meets a word boundary. Twenty-six of the remaining lines differ first inside a word, and
+   19 of those 26 diverge at a word the artefacts do hold, so this is a rule to correct rather than
+   evidence to acquire.
 3. **The nucleus closure.** The profile lists five two-letter nuclei, and the grouping code will chain
    joins into a three-letter one: `mōlīrīve` comes out `mo|lir|iue` at a cost of nineteen. A nucleus
    is a listed nucleus or a single vowel, and nothing longer — one condition where the groupings are
@@ -121,6 +127,11 @@ scheduled and nothing implements it.
   difference is one vowel pair the corpus divides either way (and not a listed diphthong), or a macron
   the oracle prints and we do not, or the syllable a hypermetric line hands on. The count of forgiven
   lines is printed beside the count of agreements so that the headline can be read either way.
+- **A summary that forgives a line must forgive it everywhere it asks.** The report counted a line into
+  `error` on `gold_ok` alone while counting it into `agree_gold` on `gold_ok or forgiven`, so 35
+  forgiven lines were reported twice and the headline claimed 127 lines that no oracle supported where
+  the true number is 92. The five cells now partition the lines and the total is printed under them,
+  because an arithmetic slip in a summary reads exactly like a fact about the scan.
 - **The `wb` letters are the gendered vocabulary** the project refuses: `F` is the break after the breve
   and `M` the break after the longum, which is the opposite of what the names suggest.
 
@@ -134,15 +145,19 @@ scheduled and nothing implements it.
   M2 gate, not for scanning.
 - The scanner runs in about 35 seconds over the Aeneid:
   `/Users/ben/venv/py314/bin/python spike/scan_aeneid.py --counts artefacts/counts-aeneid --names artefacts/names-aeneid`,
-  which writes one JSONL record per line to `artefacts/aeneid-scan.jsonl` and prints the line-level
+  which writes one JSONL record per line to `artefacts/aeneid-scan.jsonl`, writes the run's price table
+  and evidence directories to `artefacts/aeneid-scan.meta.json` beside it, and prints the line-level
   summary. Both evidence directories are needed for the figures in this note; the counts alone give
   9,746 lines with gold and the names artefact adds nine. `--book`, `--limit`, `--glide-i`, `--glide-u`, `--join` and `--count-penalty` set the
   run and the prices.
-- The gap report is `spike/mismatches.py`, which writes `artefacts/aeneid-gaps.txt`: a summary of
-  the whole run and then one aligned block per line showing the scanner, gold and pedecerto mark by
-  mark. `--limit` and `--kind {both,gold,ped,neither}` choose how many lines and which kind of
-  disagreement. Everything under `artefacts/` is gitignored, because a report quotes pedecerto line
-  by line and its licence forbids publishing anything derived from it.
+- The gap report is `spike/mismatches.py`, which writes `artefacts/aeneid-gaps.txt`: the price table the
+  run was charged at, a summary of the whole run, and then one aligned block per line showing the
+  scanner, gold and pedecerto mark by mark. Each block names the kind of the first difference and the
+  word it falls on, prints the two readings of that word, and prints the count the counts artefact and
+  the names artefact hold for it. `--limit`, `--kind {both,gold,ped,neither}` and `--lines book.line,…`
+  choose how many lines and which; `--meta`, `--counts` and `--names` override the artefacts the run
+  recorded. Everything under `artefacts/` is gitignored, because a report quotes pedecerto line by
+  line and its licence forbids publishing anything derived from it.
 - The names artefact is produced by `spike/mine_names.py`, which runs both passes and writes both
   files in one command. The Latin pass takes the forms a mid-line capital proposes; the Greek pass
   takes the forms that look borrowed, which `counts.looks_greek` decides from a `y`, an opening `eu`,
