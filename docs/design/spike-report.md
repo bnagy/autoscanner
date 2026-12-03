@@ -86,13 +86,13 @@ look healthy while a line carries one error that moves every weight after it.
 | `hypermetric` | 15 | 0.1516% |
 | `partial` | 56 | 0.5659% |
 | `unscannable` | 2 | 0.0202% |
-| weight sequence agrees with gold, anceps free | 9,824 | 99.2724% |
+| weight sequence agrees with gold, anceps free | 9,825 | 99.2825% |
 | of those, forgiven as one vowel pair either way | 32 | 0.3234% |
-| weight sequence agrees with gold, anceps free, forgiven | 9,856 | 99.5958% |
-| weight sequence identical to gold | 9,430 | 95.2910% |
-| syllable count agrees with gold | 9,834 | 99.3735% |
-| weight sequence agrees with pedecerto, anceps free | 9,739 | 98.4135% |
-| syllable count agrees with pedecerto | 9,749 | 98.5231% |
+| weight sequence agrees with gold, anceps free, forgiven | 9,857 | 99.6059% |
+| weight sequence identical to gold | 9,431 | 95.3011% |
+| syllable count agrees with gold | 9,835 | 99.3836% |
+| weight sequence agrees with pedecerto, anceps free | 9,740 | 98.4236% |
+| syllable count agrees with pedecerto | 9,750 | 98.5247% |
 | gold agrees with pedecerto | 9,784 | 98.8682% |
 
 The last position of a line is an anceps, which admits either weight, so the agreement rows leave it
@@ -108,14 +108,14 @@ Thirty-two further lines differ from gold only in ways the report calls forgiven
 corpus divides either way — `Trōia` as two syllables where gold has three, `cui` as two where gold
 has one — or a macron the oracle prints and we do not, where both readings weigh the syllable heavy,
 or the syllable a hypermetric line hands to the verse after it. Gold is therefore agreed with exactly
-on 9,824 lines and once those are forgiven on 9,856, and the gap report prints both figures with the
-forgiven rows visible rather than folded silently into either side. **40 lines disagree with gold
-after them**, of which 7 are supported by pedecerto and 33 by neither oracle.
+on 9,825 lines and once those are forgiven on 9,857, and the gap report prints both figures with the
+forgiven rows visible rather than folded silently into either side. **39 lines disagree with gold
+after them**, of which 7 are supported by pedecerto and 32 by neither oracle.
 
 The gap report counts every line exactly once, into both oracles agreeing, gold alone, pedecerto
 alone, neither agreeing where the two oracles agree with each other, and neither agreeing where they
-disagree. Those five cells come to 9,896 and the report prints the total under them: 9,732, 124, 7,
-30 and 3. A total that missed the line count would be a fault in the counting rather than a fact
+disagree. Those five cells come to 9,896 and the report prints the total under them: 9,733, 124, 7,
+29 and 3. A total that missed the line count would be a fault in the counting rather than a fact
 about the scan, and it is printed so that it cannot pass unremarked.
 
 Elision is stated per syllable and per site rather than per word, because it is the one phenomenon
@@ -170,10 +170,13 @@ statement about which reading a scanner should prefer when the meter has nothing
 The constants as the scanner now runs, all in `spike/hexameter.py`: an interior glide 2 and an
 opening one 0, a joined vowel 1, an elision 1, a hiatus 3, a geminate join 10, a split `e|e` 6, a
 spondaic fifth foot 10, a contradicted syllable count 40, a silent vowel refunded 4 with 8 charged
-once per word, a boundary the corpus draws elsewhere 4, and a compression 40. Every one of these was
-set by a sweep of the kind above rather than by argument, and §7 records the last three and largest
-of them. The division price is the exception to the rule this section states, because it is not a
-decoder preference at all: it prices evidence, and §7 says what evidence.
+once per word, a boundary the corpus draws elsewhere 4, and a compression 40. `CLUSTER_MAX_COST` sits
+beside them in `spike/syllabify.py` at 20, and it is the ceiling a coda of two or more consonants is
+charged against rather than a flat price, because the charge is the share of the run the corpus does
+not give that cut. Every one of these was set by a sweep of the kind above rather than by argument,
+and §7 records the last four and largest of them. The division price is the exception to the rule this
+section states, because it is not a decoder preference at all: it prices evidence, and §7 says what
+evidence.
 
 ## 5. The two oracles
 
@@ -205,17 +208,17 @@ published, which `docs/data.md` already records.
 
 After the counts artefact, the names artefact, the price on a contradicted count, the price on a
 division the corpus draws elsewhere, the price on a vowel made long on no evidence, the price a
-fragment pays for breaking at a foot end and the price of joining a pair of vowels, 40 lines
-disagree with gold. The gap report names the kind of the first difference rather than the first word
-alone, and the kinds come out of the record's own fields: an elision is a difference an elision
-explains, a syllable count is a difference in how many syllables a word occupies, a weight is a
-difference before the word's last syllable, and a word-final weight is the one weight the line rather
-than the word decides.
+fragment pays for breaking at a foot end, the price of joining a pair of vowels and the price of a
+coda the corpus does not close, 39 lines disagree with gold. The gap report names the kind of the
+first difference rather than the first word alone, and the kinds come out of the record's own fields:
+an elision is a difference an elision explains, a syllable count is a difference in how many
+syllables a word occupies, a weight is a difference before the word's last syllable, and a word-final
+weight is the one weight the line rather than the word decides.
 
 | first difference | lines |
 |---|---|
 | an elision on one side and not the other | 15 |
-| a syllable count | 7 |
+| a syllable count | 6 |
 | a weight inside the word | 10 |
 | a word-final weight, settled by the next word | 8 |
 
@@ -236,15 +239,15 @@ artefact holds is a gap to fill and a word one holds is a disagreement to settle
 
 The look-up is the token as printed, so `mōlīrīve` counts as unheld even though the scanner reaches
 its scansion through the host `mōlīrī`; the figures are a lower bound on the evidence actually
-available, not an upper one. Read by kind they are sharp. Six of the 7 syllable-count differences
+available, not an upper one. Read by kind they are sharp. Five of the 6 syllable-count differences
 turn on a form no artefact holds, and six of the 8 word-final ones do, which is where the lexicon
 work has to go. The inside-word class runs the other way: 6 of its 10 lines are held, so that class is
 a rule to correct rather than evidence to acquire.
 
-The count differences are concentrated rather than scattered: 7 lines over 6 distinct words, with
-`āera` taking two lines and the rest one each — `lychnī`, `Grȳnēus`, `āeris`, `sēmihominis`,
-`obruimur` and `interluit`. Most are Greek names and Greek-flavoured words, and the Latin residue is
-`obruimur` and `interluit`.
+The count differences are concentrated rather than scattered: 6 lines over 5 distinct words, with
+`āera` taking two lines and the rest one each — `lychnī`, `Grȳnēus`, `āeris` and `sēmihominis`. Most
+are Greek names and Greek-flavoured words, and the Latin residue is `sēmihominis`, a compound of two
+words the corpus holds separately.
 
 A fragment is reported by what its words are, not by what would fill a foot. `audierit!` is four
 syllables, `Swww`, and the cheapest reading the word offers at cost 1; a reading that made `di` and
@@ -309,7 +312,21 @@ gold and two with pedecerto, and it is what fixes `subiciō`: `su|bic|io` merges
 where the corpus does so in two tokens of a hundred, so `sub|i|ci|o` now wins on price and the
 weights come out `Sww` as gold has them.
 
-Four lines have no parse at all and are reported rather than forced, which is what the four-status
+A coda the corpus does not close is now priced the same way. `artefacts/clusters-corpus` records, for
+each run of consonants standing between two nuclei and for each cut of it, how many tokens the corpus
+puts that many letters in the coda: `br` closes a syllable with both letters in 411 of 2,633 tokens,
+`tr` in 1 of 7,632, `ns` in 359 of 7,670 and `gn` in 87 of 11,066. The boundary rule already
+preferred the corpus's own cut of a run it knew, but a run it did not know fell back to the longest
+attested onset and charged nothing for what it left behind. `obruimur` read `obr|ui|mur` closes the
+first syllable with `br`, a cut the corpus makes in sixteen tokens of a hundred, and the run that
+reading leaves is `bru`, which the corpus never has, so the fallback found `u` alone as an onset and
+made the reading free. A coda of two or more consonants is now charged in proportion to the share of
+the run the corpus gives that cut, nothing for the cut it uses and the whole of `CLUSTER_MAX_COST` for
+one it never uses. That is worth one line with gold and one with pedecerto: 2.411 scans
+`o|bru|i|mur`, which weighs `SwwS` as gold does, where before the line preferred the free
+`obr|ui|mur` and disagreed.
+
+Two lines have no parse at all and are reported rather than forced, which is what the four-status
 scheme is for.
 
 ## 7. The counts the corpus keeps
@@ -373,17 +390,18 @@ entry for the form while one that made it a vowel could. The printed letter is n
 artefact's division is reduced to the offsets at which its syllables begin, so `pul|vis` states a
 boundary and says nothing about whether the corpus spelled the consonant `u` or `v`.
 
-What none of this reaches is the form that occurs only in the work being scanned. Of the 32 remaining
-count differences, 30 turn on a form with no entry in either artefact, and most of those are Greek
-names that appear nowhere but the Aeneid, or forms the corpus genuinely divides. That is the residue
-the next route has to take, and it is a lexicon question rather than a counting one.
+What none of this reaches is the form that occurs only in the work being scanned. Of the 6 remaining
+count differences, 5 turn on a form with no entry in either artefact, and most of those are Greek names
+that appear nowhere but the Aeneid, or forms the corpus genuinely divides. That is the residue the next
+route has to take, and it is a lexicon question rather than a counting one.
 
 ## 8. What this says for M3
 
 The first finding is that the shape works. A scanner that composes what M1 and M2 already produce,
 with the template and the evidence the corpus supplies, agrees with two independent
-oracles on 99.16% and 98.32% of lines, and every line it claims to have scanned is a legal hexameter.
-Of the lines that disagree, 2,962 differ only in the position the meter leaves open.
+oracles on 99.28% and 98.42% of lines, and every line it claims to have scanned is a legal hexameter.
+Of the 465 lines whose weights are not identical to gold's, 394 differ only in the position the meter
+leaves open.
 
 The second is what the interface between lattice and decoder has to expose, and it is three things
 rather than one. A word's last syllable has no weight until the line gives it one, so a reading must

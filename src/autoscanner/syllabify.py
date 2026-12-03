@@ -21,6 +21,7 @@ that does not distinguish a pair divides the same way as one that does.
 
 from __future__ import annotations
 
+import json
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -37,6 +38,17 @@ MAX_DIVISIONS = 64
 #: Consonants that a liquid may follow into one onset, for the mute-cum-liquid licence.
 STOPS = frozenset('bcdfgpt')
 LIQUIDS = frozenset('lr')
+
+#: What the decoder charges for closing a syllable with a run of consonants the corpus does not.
+#:
+#: The boundary rule prefers the corpus's own split of a run it knows and falls back to the longest
+#: attested onset for one it does not, but nothing priced the fallback: `obruimur` read `obr|ui|mur`
+#: closes the first syllable with `br`, a run the corpus puts in the onset 84% of the time, and the
+#: fallback charged nothing because `bru` is not a run the corpus has. The table in
+#: `artefacts/clusters-corpus` records every run at every cut, and a cut is charged in proportion to
+#: the share of the run the corpus gives it: nothing for the cut the corpus uses, the whole of
+#: `CLUSTER_MAX_COST` for one it never uses.
+CLUSTER_MAX_COST = 20
 
 
 class RulesError(Exception):
@@ -289,7 +301,107 @@ def _groupings(
     return out
 
 
-def _boundary_options(span: str, rules: SyllableRules) -> list[tuple[int, int, str]]:
+@dataclass(frozen=True, slots=True)
+class ClusterCut:
+    """One cut of a run of consonants, as the corpus divides it."""
+
+    letters: str
+    coda: int
+    tokens: int
+    uses: int
+    source: str = ''
+
+    @property
+    def share(self) -> float:
+        """Return the share of the run's tokens that put this many letters in the coda.
+
+        Returns:
+            The share, or nothing when the corpus has no tokens for the run.
+        """
+        return self.uses / self.tokens if self.tokens else 0.0
+
+
+class ClustersError(Exception):
+    """A clusters artefact omits something the loader refuses to guess."""
+
+
+class Clusters:
+    """What the corpus does with each run of consonants, and what a cut of it costs."""
+
+    def __init__(self, entries: Mapping[tuple[str, int], ClusterCut]) -> None:
+        """Store the table.
+
+        Args:
+            entries: One entry per run and cut.
+        """
+        self.entries = dict(entries)
+
+    def of(self, letters: str, coda: int) -> ClusterCut | None:
+        """Return the corpus's record of one cut.
+
+        Args:
+            letters: The run of consonants.
+            coda: How many of its letters the coda takes.
+
+        Returns:
+            The entry, or None when the corpus has no tokens for the cut.
+        """
+        return self.entries.get((letters, coda))
+
+    def cost(self, letters: str, coda: int) -> int:
+        """Return what leaving *coda* consonants of *letters* in the coda costs.
+
+        Args:
+            letters: The run of consonants.
+            coda: How many of its letters the coda takes.
+
+        Returns:
+            The price, in proportion to the share of the run the corpus gives that cut; the whole
+            of `CLUSTER_MAX_COST` for a run or a cut the corpus never uses.
+        """
+        entry = self.of(letters, coda)
+        if entry is None:
+            return CLUSTER_MAX_COST
+        return round(CLUSTER_MAX_COST * (1 - entry.share))
+
+    @classmethod
+    def load(cls, path: Path) -> Clusters:
+        """Return the table an artefact directory holds.
+
+        Args:
+            path: The directory holding ``clusters.jsonl``.
+
+        Returns:
+            The table.
+
+        Raises:
+            ClustersError: If a record is malformed or a cut repeats.
+        """
+        entries: dict[tuple[str, int], ClusterCut] = {}
+        source = path / 'clusters.jsonl'
+        if not source.exists():
+            return cls(entries={})
+        with source.open(encoding='utf-8') as handle:
+            for number, raw in enumerate(handle, start=1):
+                record = json.loads(raw)
+                try:
+                    cut = ClusterCut(
+                        letters=str(record['letters']),
+                        coda=int(record['coda']),
+                        tokens=int(record['tokens']),
+                        uses=int(record['uses']),
+                        source=str(record.get('source') or ''),
+                    )
+                except (KeyError, TypeError, ValueError) as error:
+                    raise ClustersError(f'{source}:{number} is malformed: {raw!r}') from error
+                key = (cut.letters, cut.coda)
+                if key in entries:
+                    raise ClustersError(f'{source}:{number} repeats {cut.letters!r}')
+                entries[key] = cut
+        return cls(entries=entries)
+
+
+def _boundary_choices(span: str, rules: SyllableRules) -> list[tuple[int, int, str]]:
     """Return the ways of sharing a run of consonants between two syllables.
 
     Allen's first rule (*Vox Latina*, 2nd edn, 2004, p. 89) is that at least the first
@@ -341,6 +453,39 @@ def _boundary_options(span: str, rules: SyllableRules) -> list[tuple[int, int, s
     return options
 
 
+def _boundary_options(
+    span: str, rules: SyllableRules, clusters: Clusters | None = None
+) -> list[tuple[int, int, str]]:
+    """Return the ways of sharing a run of consonants, with what each cut costs the corpus.
+
+    The choices themselves come from :func:`_boundary_choices`, which says where a consonant may
+    stand. What *clusters* adds is the price of a coda the corpus does not close a syllable with: a
+    run of two or more consonants left in the coda is charged in proportion to how rarely the corpus
+    shares the run that way, and the reading that leaves the whole run in the onset is the one the
+    corpus uses and is not charged. `obruimur` read `obr|ui|mur` leaves `br` in the coda, which the
+    corpus does in sixteen tokens of a hundred, while the reading it prefers, `ob|ru|i|mur`, leaves
+    one consonant in the coda and is not charged.
+
+    Args:
+        span: The consonants between two nuclei.
+        rules: The rules in force.
+        clusters: The corpus's record of each run's cuts, or None to price nothing.
+
+    Returns:
+        Each option as onset length, cost and a tag.
+    """
+    options = _boundary_choices(span, rules)
+    if clusters is None or not span:
+        return options
+    out = []
+    for onset, cost, tag in options:
+        coda = len(span) - onset
+        if coda >= 2:
+            cost += clusters.cost(span, coda)
+        out.append((onset, cost, tag))
+    return out
+
+
 
 def _keep(
     found: dict[tuple[int, ...], tuple[int, tuple[str, ...], tuple[str, ...]]],
@@ -364,7 +509,10 @@ def _keep(
 
 
 def divisions(
-    word: NormalisedWord, profile: OrthographyProfile, rules: SyllableRules
+    word: NormalisedWord,
+    profile: OrthographyProfile,
+    rules: SyllableRules,
+    clusters: Clusters | None = None,
 ) -> WordLattice:
     """Return every division of *word* the rules allow, cheapest first.
 
@@ -377,6 +525,7 @@ def divisions(
         word: The normalised word.
         profile: The profile whose nucleus costs apply.
         rules: The rules in force.
+        clusters: The corpus's record of each run of consonants, which prices a coda.
 
     Returns:
         The lattice, with a note when it is empty or truncated.
@@ -404,7 +553,7 @@ def divisions(
                 _keep(found, (), base_cost, tags, resolved)
                 continue
             options = [
-                _boundary_options(chars[left[-1] + 1 : right[0]], rules)
+                _boundary_options(chars[left[-1] + 1 : right[0]], rules, clusters)
                 for left, right in pairwise(nuclei)
             ]
             for combination in product(*options):

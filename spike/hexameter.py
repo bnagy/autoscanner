@@ -64,7 +64,14 @@ from autoscanner.quantity import (
 from autoscanner.quantity import (
     Reading as Evidence,
 )
-from autoscanner.syllabify import Division, SyllableRules, WordLattice, divisions, roles
+from autoscanner.syllabify import (
+    Clusters,
+    Division,
+    SyllableRules,
+    WordLattice,
+    divisions,
+    roles,
+)
 from autoscanner.text import VOWELS
 
 #: What the decoder charges for a reading the meter would rather not see.
@@ -688,6 +695,7 @@ class Reader:
         clitics: tuple[enclitics.Clitic, ...] = (),
         compressions: Mapping[str, tuple[tuple[str, ...], tuple[Weight, ...]]] | None = None,
         nuclei: Nuclei | None = None,
+        clusters: Clusters | None = None,
     ) -> None:
         """Store the knowledge a reading is built from.
 
@@ -701,6 +709,7 @@ class Reader:
                 dictionaries miss reaches the form its host owns.
             compressions: The readings kept in the knowledge base for lines nothing else will scan.
             nuclei: The corpus's record of each pair of adjacent vowels, which prices a join.
+            clusters: The corpus's record of each run of consonants, which prices a coda.
         """
         self.profiles = profiles
         self.rules = rules
@@ -710,6 +719,7 @@ class Reader:
         self.clitics = clitics
         self.compressions = dict(compressions or {})
         self.nuclei = nuclei
+        self.clusters = clusters
         self._index = enclitics.SetIndex(lexicon.entries)
         self._cache: dict[str, tuple[Reading, ...]] = {}
 
@@ -731,7 +741,7 @@ class Reader:
             return known
         profile = self.profiles.for_text(text)
         word: NormalisedWord = normalise(text, profile)
-        lattice = divisions(word, profile, self.rules)
+        lattice = divisions(word, profile, self.rules, clusters=self.clusters)
         out: list[Reading] = []
         evidence = self.lexicon.readings(word.normalised)
         split = None if evidence else self._split(word)

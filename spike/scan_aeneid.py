@@ -110,6 +110,7 @@ def run_meta(args: argparse.Namespace) -> dict[str, Any]:
             'pedecerto': str(args.pedecerto),
             'counts': None if args.counts is None else str(args.counts),
             'names': None if args.names is None else str(args.names),
+            'clusters': None if args.clusters is None else str(args.clusters),
         },
     }
 
@@ -608,6 +609,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         '--nuclei', type=Path, default=None, help='the nuclei artefact, which prices a joined pair'
     )
+    parser.add_argument(
+        '--clusters',
+        type=Path,
+        default=None,
+        help='the clusters artefact, which prices a coda the corpus does not close',
+    )
     args = parser.parse_args(argv)
     if args.glide_i is not None:
         hexameter.GLIDE_I_COST = args.glide_i
@@ -642,6 +649,7 @@ def main(argv: list[str] | None = None) -> int:
         load_clitics(KB_ROOT / 'clitics' / 'latin.toml'),
         hexameter.load_compressions(KB_ROOT / 'syllabify' / 'compressions.toml'),
         nuclei=hexameter.Nuclei.load(args.nuclei) if args.nuclei is not None else None,
+        clusters=hexameter.Clusters.load(args.clusters) if args.clusters is not None else None,
     )
     pedecerto = (
         load_pedecerto(args.pedecerto, profiles) if args.pedecerto.exists() else {}
