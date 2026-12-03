@@ -190,6 +190,13 @@ scheduled and nothing implements it.
   command, and the scanner reads it with `--clusters`. A coda of two or more consonants is then charged
   in proportion to the share of the run the corpus gives that cut, which is what prices `obr|` in
   `obruimur` and turns 2.411 into the line gold has.
+- The doubled letters are measured with `spike/mine_doubles.py`, which counts, for `x` and `z`, how
+  often the corpus puts the letter in the coda of the syllable before it and how often at the head of
+  the one after, and then counts every word break by the onset that follows it and by the length the
+  lexicon gives the final vowel. It writes `artefacts/doubles-corpus/doubles.jsonl`, which no part of
+  the scanner reads yet; the measurement is in `docs/ideas/double-onset-at-word-break.md`, and what it
+  says is that `z` closes a syllable inside a word in none of 123 tokens and leaves a short final vowel
+  heavy before it in only 8 of 18, so the `[[double]]` entry it rests on is not what the corpus does.
 - The gap report is `spike/mismatches.py`, which writes `artefacts/aeneid-gaps.txt`: the price table the
   run was charged at, a summary of the whole run, and then one aligned block per line showing the
   scanner, gold and pedecerto mark by mark. Each block names the kind of the first difference and the

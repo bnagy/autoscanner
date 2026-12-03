@@ -341,6 +341,21 @@ one it never uses. That is worth one line with gold and one with pedecerto: 2.41
 `o|bru|i|mur`, which weighs `SwwS` as gold does, where before the line preferred the free
 `obr|ui|mur` and disagreed.
 
+One word-final difference is a rule rather than a residue. `nemorōsa Zacynthos` (3.270) weighs the
+`a` of `nemorōsa` heavy because `knowledge/syllabify/latin.toml` lists `z` among the `[[double]]`
+letters, on Allen's statement that it stands for `dz`, and `closing` therefore counts it twice where
+it opens the next word. Both oracles leave that syllable light, and with the `a` heavy the line has no
+legal placement at all: the most the template can hold of those fifteen weights is fourteen, in six
+feet of which the fifth is spondaic, so the fragment path discards the last syllable of `Zacynthos` to
+make the count. `spike/mine_doubles.py` measures the
+question over the whole corpus, and it says the entry is wrong in both of the places it acts. Inside a
+word the corpus never makes a `z` close the syllable before it, none of 123 tokens against 123 heads,
+where `x` closes 10,473 of 19,324; at a break, a `z` that opens the next word leaves a short final
+vowel heavy on only 8 of 18 tokens, where `st` leaves it heavy on 137 of 149, so the letter behaves
+like an ordinary single consonant and not like the two Allen says it is. The evidence and the options
+it leaves open are in [`../ideas/double-onset-at-word-break.md`](../ideas/double-onset-at-word-break.md);
+nothing reads the table yet, and 3.270 stays among the 37.
+
 Two lines have no parse at all and are reported rather than forced, which is what the four-status
 scheme is for.
 
