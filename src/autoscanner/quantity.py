@@ -774,7 +774,12 @@ def _rule_lengths(
 
 
 def weight_options(
-    nucleus: Nucleus, coda: str, next_onset: str, final: bool, rules: PositionRules
+    nucleus: Nucleus,
+    coda: str,
+    next_onset: str,
+    final: bool,
+    rules: PositionRules,
+    break_after: bool = False,
 ) -> tuple[tuple[Weight, int, str], ...]:
     """Return the weights a syllable may carry, with the cost of each reading.
 
@@ -789,23 +794,34 @@ def weight_options(
     back no further than that. `ax|is` is heavy from the coda `x`, and `a|xis` light, and so is
     `nemorōsa` on its `a` before the `Z` of `Zacynthos`.
 
+    *break_after* says that the run which follows begins the next word, and then it is one consonant
+    at most however many stand there: no combination at a word-initial position lengthens the
+    syllable before it any further than a single consonant would, so `pōnite spēs` is light on `te`
+    before the two of `sp`, and a word-final short vowel is never made heavy by a word-initial
+    cluster. The one consonant still counts, because a coda consonant needs one after it to stay in
+    the coda, and without it the consonant moves and the syllable is open.
+
     Args:
         nucleus: The syllable's nucleus, with its length.
         coda: The consonants that close the syllable.
         next_onset: The consonants that open the next syllable, in this word or the next.
         final: Whether this is the word's last syllable, whose weight is deferred.
         rules: The position rules in force.
+        break_after: Whether *next_onset* begins the next word.
 
     Returns:
         Each weight with its cost and a tag naming what decided it.
     """
     if final:
         return ((Weight.UNKNOWN, 0, 'final-syllable'),)
+    following = rules.opening(next_onset)
+    if break_after:
+        following = min(following, 1)
     closed = rules.closing(coda)
-    if closed >= 1 and closed + rules.opening(next_onset) >= 2:
+    if closed >= 1 and closed + following >= 2:
         return ((Weight.LONG, 0, 'closed'),)
     tag = 'diphthong' if nucleus.kind is NucleusKind.DIPHTHONG else 'long-vowel'
-    if rules.opening(next_onset) >= 2:
+    if following >= 2:
         if _stop_plus_liquid(next_onset):
             if nucleus.length is Length.LONG:
                 return ((Weight.LONG, 0, tag),)

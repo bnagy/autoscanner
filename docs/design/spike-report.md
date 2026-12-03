@@ -82,17 +82,17 @@ look healthy while a line carries one error that moves every weight after it.
 
 | | lines | share |
 |---|---|---|
-| `ok` | 9,822 | 99.2522% |
+| `ok` | 9,823 | 99.2623% |
 | `hypermetric` | 15 | 0.1516% |
 | `partial` | 57 | 0.5760% |
-| `unscannable` | 2 | 0.0202% |
+| `unscannable` | 1 | 0.0101% |
 | weight sequence agrees with gold, anceps free | 9,826 | 99.2926% |
 | of those, forgiven as one vowel pair either way | 32 | 0.3234% |
 | weight sequence agrees with gold, anceps free, forgiven | 9,859 | 99.6261% |
 | weight sequence identical to gold | 9,430 | 95.2910% |
-| syllable count agrees with gold | 9,836 | 99.3937% |
-| weight sequence agrees with pedecerto, anceps free | 9,739 | 98.4135% |
-| syllable count agrees with pedecerto | 9,749 | 98.5146% |
+| syllable count agrees with gold | 9,835 | 99.3836% |
+| weight sequence agrees with pedecerto, anceps free | 9,741 | 98.4337% |
+| syllable count agrees with pedecerto | 9,750 | 98.5247% |
 | gold agrees with pedecerto | 9,784 | 98.8682% |
 
 The last position of a line is an anceps, which admits either weight, so the agreement rows leave it
@@ -110,12 +110,12 @@ has one — or a macron the oracle prints and we do not, where both readings wei
 or the syllable a hypermetric line hands to the verse after it. Gold is therefore agreed with exactly
 on 9,826 lines and once those are forgiven on 9,859, and the gap report prints both figures with the
 forgiven rows visible rather than folded silently into either side. **37 lines disagree with gold
-after them**, of which 7 are supported by pedecerto and 30 by neither oracle.
+after them**, of which 8 are supported by pedecerto and 29 by neither oracle.
 
 The gap report counts every line exactly once, into both oracles agreeing, gold alone, pedecerto
 alone, neither agreeing where the two oracles agree with each other, and neither agreeing where they
-disagree. Those five cells come to 9,896 and the report prints the total under them: 9,732, 127, 7,
-29 and 1. A total that missed the line count would be a fault in the counting rather than a fact
+disagree. Those five cells come to 9,896 and the report prints the total under them: 9,733, 126, 8,
+28 and 1. A total that missed the line count would be a fault in the counting rather than a fact
 about the scan, and it is printed so that it cannot pass unremarked.
 
 Elision is stated per syllable and per site rather than per word, because it is the one phenomenon
@@ -354,14 +354,20 @@ letter sits in and the one it heads, and no further: a coda `x` still closes its
 tokens of 8,851 weighing the syllable before an internal `x` heavy, but an onset is one consonant
 however many sounds it stands for, and `a|xis` is light. The division follows the same shares, at
 0+1 for `x` in 8,940 tokens of 12,271 and 0+1 for `z` in 149 of 149, so a single letter between
-vowels heads the syllable after it unless something pays for the coda. `spike/mine_doubles.py`
-measures both places over the whole corpus. 3.270 now scans whole at fifteen syllables with gold's
-marks and 8.14 gains with it, and three lines are lost: `gāza` (2.763), whose `a` the lexicon states
-short and gold weighs long, `omnīs exit` (5.492), where gold's `nīs` is long and its `ex|it` closed
-and the old rule had been closing the first and dividing the second for us, and `āvēxēre` (2.179),
-which the cheaper division now splits `u|e` and counts a syllable too many. Each loss is a place where
-the doubled letter had been standing in for a length we state wrongly or a division we price wrongly,
-which is the argument for the change rather than against it.
+vowels heads the syllable after it unless something pays for the coda.
+
+A break is then the same argument one step further: no combination of consonants at a word-initial
+position lengthens the syllable before it any further than a single consonant would, so the run that
+opens the next word counts one at most. A single consonant still counts, because a coda consonant
+needs one after it to stay in the coda, and without it the consonant moves and the syllable is open,
+which is `nōmen iit`. `pōnite spēs` (11.309) was the line that asked for this: it had no parse at all
+while `sp` counted two, and it now scans with gold's marks and pedecerto's. One line is lost with it,
+`Leucaspim` (6.334), where the lighter `ca` before `sp` leaves the scanner taking `eu` apart to fill
+the line, and the count of agreement is unchanged: 3.270 and 8.14 fix, 11.309 fixes, and `gāza`
+(2.763), `omnīs exit` (5.492), `āvēxēre` (2.179) and `Leucaspim` (6.334) are lost, each a place where
+the doubled letter or the cluster had been standing in for a length the lexicon states wrongly or a
+division we price wrongly. `spike/mine_doubles.py` measures both letters and breaks over the whole
+corpus.
 
 Two lines have no parse at all and are reported rather than forced, which is what the four-status
 scheme is for.

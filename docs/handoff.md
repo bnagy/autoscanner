@@ -20,14 +20,14 @@ and said it should float until the experiments produce evidence.
 
 **The scanning experiment now has a scanner.** `spike/hexameter.py` composes the lattice with the
 hexameter template, and `spike/scan_aeneid.py` runs it over the whole Aeneid and measures the result
-against gold and against pedecerto. On all 9,896 lines it reports 9,822 as scanned, 15 as
-hypermetric, 57 as fragments and 2 as unscannable, and it agrees with gold about the weight sequence
-on 9,826 lines, 99.29%, and with pedecerto on 9,739, 98.41%, counting the line-final anceps as free.
+against gold and against pedecerto. On all 9,896 lines it reports 9,823 as scanned, 15 as
+hypermetric, 57 as fragments and 1 as unscannable, and it agrees with gold about the weight sequence
+on 9,826 lines, 99.29%, and with pedecerto on 9,741, 98.43%, counting the line-final anceps as free.
 A further 32 lines differ from gold only by a division the corpus reads either way, by a macron gold
 prints and we do not, or by the syllable a hypermetric verse hands to the next, and forgiving those
 brings the gold figure to 9,859, 99.63%; the gap report prints both figures with the forgiven rows
-visible rather than folded silently into either side. Of the 37 lines that disagree still, 7 are
-supported by pedecerto and 30 by neither oracle. The two oracles agree with each other on 98.87% of
+visible rather than folded silently into either side. Of the 37 lines that disagree still, 8 are
+supported by pedecerto and 29 by neither oracle. The two oracles agree with each other on 98.87% of
 lines, so the ceiling is high and what remains is the scanner's. The numbers, the price experiments
 and the error taxonomy are in [`design/spike-report.md`](design/spike-report.md), which now also says
 which artefacts hold the word each line diverges at.
@@ -196,13 +196,20 @@ scheduled and nothing implements it.
   there, so `a|xis` is light and `nemorōsa Zacynthos` is light on `sa`, 0 tokens of 12 weighing it
   heavy before a word-initial `z`. The division follows the mined shares (`x` at 0+1 in 8,940 of
   12,271, `z` at 0+1 in 149 of 149), so a single letter between vowels heads the syllable after it
-  unless something pays for the coda. `spike/mine_doubles.py` measures both places and writes
-  `artefacts/doubles-corpus/doubles.jsonl`, which nothing reads; the figures are in
-  [`design/spike-report.md`](design/spike-report.md) §6. The rule fixed 3.270 and 8.14 and cost three
-  lines, `gāza` (2.763), `omnīs exit` (5.492) and `āvēxēre` (2.179), each a place where the doubled
-  letter had been standing in for a length the lexicon states wrongly or a division we price wrongly.
-  The question §6 leaves open, a word-initial `st`, `sp` or `sc` being heavy in only about two fifths
-  of the tokens that could show it, is [`ideas/break-position-licence.md`](ideas/break-position-licence.md).
+  unless something pays for the coda.
+- A word break goes the same way one step further: no combination of consonants at a word-initial
+  position lengthens the syllable before it any further than a single stop would, so the run that
+  opens the next word counts one at most (`weight_options(..., break_after=True)`). A single one still
+  counts, because a coda consonant needs a consonant after it to stay in the coda and without it the
+  consonant moves: `nōmen iit` is light on `men`, `-n b-` heavy. `pōnite spēs` (11.309) had no parse
+  at all while `sp` counted two and now scans with gold's marks and pedecerto's; `Leucaspim` (6.334)
+  is lost with it, where the lighter `ca` before `sp` leaves the scanner taking `eu` apart.
+- `spike/mine_doubles.py` measures both the letters and the breaks and writes
+  `artefacts/doubles-corpus/doubles.jsonl`, which nothing reads; its figures are in
+  [`design/spike-report.md`](design/spike-report.md) §6. By the count of agreement the two rules are
+  a wash: the letters fix 2.411, 3.270 and 8.14 and lose `gāza` (2.763), `omnīs exit` (5.492) and
+  `āvēxēre` (2.179); the break cap fixes 11.309 and loses `Leucaspim` (6.334), and the pedecerto
+  figure goes from 9,739 to 9,741.
 - The gap report is `spike/mismatches.py`, which writes `artefacts/aeneid-gaps.txt`: the price table the
   run was charged at, a summary of the whole run, and then one aligned block per line showing the
   scanner, gold and pedecerto mark by mark. Each block names the kind of the first difference and the

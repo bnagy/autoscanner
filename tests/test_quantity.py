@@ -202,6 +202,17 @@ def test_a_doubled_letter_reaches_no_further_back_than_a_single_one(
     assert [weight for weight, _, _ in weight_options(short, 'x', '', False, position)] == [
         Weight.LONG
     ]
+    for onset in ('z', 'x', 'st', 'sp', 'sc', 'str', 'pr'):
+        assert [
+            weight
+            for weight, _, _ in weight_options(short, '', onset, False, position, True)
+        ] == [Weight.SHORT], onset
+    assert [
+        weight for weight, _, _ in weight_options(short, 'n', 'str', False, position, True)
+    ] == [Weight.LONG]
+    assert [weight for weight, _, _ in weight_options(short, 'n', '', False, position, True)] == [
+        Weight.SHORT
+    ]
 
 
 def test_a_closed_syllable_is_heavy_on_any_vowel(

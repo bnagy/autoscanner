@@ -16,6 +16,13 @@ h_makes_position = false
 # it begins one: a coda `x` weighs the syllable it closes heavy, 8,822 tokens of 8,851 before an
 # internal `x`, while an onset `x` reaches back no further than a single consonant would, so
 # `a|xis` is light and `nemorōsa Zacynthos` is light on `sa`, 0 tokens of 12.
+#
+# A word break counts one consonant at most, however many stand at the head of the next word: no
+# combination at a word-initial position lengthens the syllable before it any further than a single
+# stop would, so `pōnite spēs` is light on `te`, and the Aeneid weighs a word-final short vowel heavy
+# before a word-initial cluster in none of the 303 tokens it has. The single consonant still counts,
+# because a coda consonant needs a consonant after it to stay in the coda, and without it the
+# consonant moves and the syllable is open: `nōmen iit` is light on `men`.
 x_counts_as = 2
 z_counts_as = 2
 
