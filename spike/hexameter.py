@@ -831,7 +831,7 @@ class Reader:
                 ),
             )
         for reading in self.readings(token.text):
-            self._plain(found, reading, following, soft, after_silent)
+            self._plain(found, reading, following, soft, after_silent, next_token is None)
             if soft and reading.elidable:
                 self._elided(found, reading, following, token, after_silent)
             if tail and reading.elidable:
@@ -869,6 +869,7 @@ class Reader:
         following: str,
         soft: bool,
         after_silent: bool,
+        line_end: bool = False,
     ) -> None:
         """Record the readings that keep every syllable of the word.
 
@@ -881,6 +882,7 @@ class Reader:
             following: The consonants that follow the word.
             soft: Whether the next word begins with a vowel or ``h``.
             after_silent: Whether the next word is expected to leave no syllable.
+            line_end: Whether the word is the last of its line, so that nothing follows it.
         """
         last = reading.syllables[-1]
         licence = HIATUS_COST if soft and reading.elidable else 0
@@ -900,9 +902,10 @@ class Reader:
                     ),
                 )
             return
-        for weight, extra, tag in weight_options(
-            last.nucleus, '', last.coda + following, False, self.position
-        ):
+        weights = weight_options(last.nucleus, '', last.coda + following, False, self.position)
+        if line_end:
+            weights = _line_end(last, reading.syllables[:-1], weights, self.position)
+        for weight, extra, tag in weights:
             self._keep(
                 found,
                 Option(
@@ -1459,6 +1462,38 @@ def _fragment(options: Sequence[Sequence[Option]]) -> tuple[int, tuple[Option, .
         if option == path[-1]:
             return cost, (*path[:-1], originals[index])
     return cost, path
+
+
+def _line_end(
+    last: Syllable,
+    before: Sequence[Syllable],
+    options: tuple[tuple[Weight, int, str], ...],
+    rules: PositionRules,
+) -> tuple[tuple[Weight, int, str], ...]:
+    """Return the weights a line's last syllable may carry.
+
+    Nothing follows the line, so a coda consonant cannot open the next syllable: the syllable is
+    closed and heavy whatever the letters after it would have done, and `rit` in `audierit!` is
+    heavy although its `i` is short and every reading of the word states it short. Where the coda is
+    empty the metre still decides, because three light syllables cannot stand in a row — a foot
+    after a dactyl begins with an arsis — so a last syllable with two light syllables before it is
+    heavy as well. Otherwise the weight is left where the reading had it, undecided, because the
+    last position of a verse is an anceps and admits either.
+
+    Args:
+        last: The line's last syllable.
+        before: The syllables of its word that stand before it, in order.
+        options: The weights the reading offered for it.
+        rules: The position rules in force.
+
+    Returns:
+        The weights it may carry, and what each costs.
+    """
+    if rules.closing(last.coda) >= 1:
+        return ((Weight.LONG, 0, 'closed'),)
+    if len(before) >= 2 and all(syllable.weight is Weight.SHORT for syllable in before[-2:]):
+        return ((Weight.LONG, 0, 'three-lights'),)
+    return options
 
 
 def _prune(option: Option) -> Option | None:
