@@ -22,3 +22,4 @@ this project's measurements exist to replace.
 | [`evidence-slot-alignment.md`](evidence-slot-alignment.md) | a lexicon entry counts one length per vowel letter, so a division that makes one a consonant cannot use it |
 | [`nucleus-inventory.md`](nucleus-inventory.md) | the classical profile lists five nuclei, and at least two attested ones are missing |
 | [`glide-price-ladder.md`](glide-price-ladder.md) | the glide prices were never put through the ladder that set the count price |
+| [`profile-fits.md`](profile-fits.md) | a price vector should be a named profile fitted on one work, so that two profiles can be compared as evidence about style |

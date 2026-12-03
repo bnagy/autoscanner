@@ -100,6 +100,12 @@ scheduled and nothing implements it.
    is the evidence M5 and the licences proposal both need.
 6. **The licence ledger**, if the project lead wants it, since the data is already in memory at the
    moment a line is scanned.
+7. **A fitted profile per work**, knowingly over-fitted on the work it describes and recorded with the
+   procedure that found it, so that a Vergil profile and an Ovid profile can be compared and the
+   difference read as evidence about style. It is a branch project rather than a milestone, because
+   the profile is not a claim about Latin; [`ideas/profile-fits.md`](ideas/profile-fits.md) states the
+   method, the pairs that interact and what an unattended night's run needs. It is scheduled after the
+   gap-report cycle, not before it.
 
 ## Traps this session found
 
@@ -217,9 +223,10 @@ scheduled and nothing implements it.
   so a fragment the template admits whole is scanned exactly as it was. Of the 58 fragments under that
   rule, 48 agree with gold; before it, 45 of 55 did.
 - Observations with evidence behind them that are not scheduled live in `docs/ideas/`, one note per
-  idea, and `AGENTS.md` says what such a note carries. Four are open as of 2026-12-02: a false
+  idea, and `AGENTS.md` says what such a note carries. Five are open as of 2026-12-02: a false
   enclitic split on an unknown token ending in `-ne`, a lexicon entry whose lengths are counted per
   vowel letter so a division cannot spend one as a consonant, the two attested nuclei `ui` and `ue`
-  that the classical profile does not list, and the glide prices, which have never been put through
-  the ladder that set the count price.
+  that the classical profile does not list, the glide prices, which have never been put through the
+  ladder that set the count price, and the fitted profile per work, which is the branch project to pick
+  up once the gap reports have been read through.
 
