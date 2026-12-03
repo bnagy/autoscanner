@@ -325,16 +325,11 @@ class ClustersError(Exception):
     """A clusters artefact omits something the loader refuses to guess."""
 
 
+@dataclass(frozen=True, slots=True)
 class Clusters:
     """What the corpus does with each run of consonants, and what a cut of it costs."""
 
-    def __init__(self, entries: Mapping[tuple[str, int], ClusterCut]) -> None:
-        """Store the table.
-
-        Args:
-            entries: One entry per run and cut.
-        """
-        self.entries = dict(entries)
+    entries: Mapping[tuple[str, int], ClusterCut]
 
     def of(self, letters: str, coda: int) -> ClusterCut | None:
         """Return the corpus's record of one cut.

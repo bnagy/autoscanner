@@ -763,13 +763,20 @@ class Reader:
             extra = self._licence(word, division, profile)
             for weighting in weightings(word, division, view, self.position, consonants=hard):
                 penalty = 0
+                charged: tuple[str, ...] = ()
                 if counted is not None:
                     penalty = COUNT_PENALTY * abs(len(weighting.syllables) - counted.syllables)
+                    if penalty:
+                        # The count the corpus uses the form with is named wherever it was spent,
+                        # so that a line which contradicts one says so in its record.
+                        charged = (f'count:{counted.syllables}',)
                 elif hosted is not None and split is not None:
                     # The host is a word in its own right, so the count the corpus uses it with is
                     # evidence about the host and not about the token the enclitic made.
                     host_syllables = len(weighting.syllables) - split.syllables
                     penalty = COUNT_PENALTY * abs(host_syllables - hosted.syllables)
+                    if penalty:
+                        charged = (f'count:{hosted.syllables}',)
                 if recorded is not None:
                     # The division the corpus uses the form with is evidence about the boundaries,
                     # and a boundary one side draws and the other does not is what it costs.
@@ -780,7 +787,11 @@ class Reader:
                 # word and cannot decide how long it is. A weighting that fell back to silence of
                 # its own owes the same, since there the per-syllable charge is all there is.
                 charge = SILENT_WORD_COST if silence or owed else 0
-                rules = (*weighting.rules, f'clitic:{split.tag}') if split else weighting.rules
+                rules = (
+                    (*weighting.rules, *charged, f'clitic:{split.tag}')
+                    if split
+                    else (*weighting.rules, *charged)
+                )
                 out.append(
                     Reading(
                         syllables=weighting.syllables,
@@ -1793,6 +1804,31 @@ def _licences(tokens: Sequence[Token], path: Sequence[Option]) -> tuple[str, ...
     )
 
 
+def _stretched(path: Sequence[Option]) -> bool:
+    """Return whether a whole-verse parse bought its shape rather than found it.
+
+    Two things can be paid for that a hexameter would rather not do: a spondaic fifth foot, and a
+    syllable count the corpus contradicts. Either alone is a price the meter may pay, but a verse
+    that pays both has spent its evidence to fill the template, and a fragment that stops short —
+    leaving its last syllable outside the template, where nothing follows to settle it — is the
+    better account of what the words are: `Dardanis et dīvae Veneris nurus` is a hemistich, and
+    reading it as twelve syllables needs a spondaic fifth foot and four syllables in `Veneris`
+    against the three the corpus uses it with.
+
+    Args:
+        path: The option chosen for each word.
+
+    Returns:
+        True when the parse is spondaic and contradicts a count.
+    """
+    state = _state_of(path)
+    return (
+        state is not None
+        and _spondaic(state)
+        and any(rule.startswith('count:') for option in path for rule in option.rules)
+    )
+
+
 def scan_line(tokens: Sequence[Token], reader: Reader) -> Scan:
     """Scan one line, assuming it is a hexameter.
 
@@ -1816,6 +1852,15 @@ def scan_line(tokens: Sequence[Token], reader: Reader) -> Scan:
         return Scan(status=UNSCANNABLE, cost=0, options=(), note='a word with no reading')
     found = _solve(options, completion_cost)
     if found is not None:
+        if _stretched(found[1]):
+            # A verse that needed both licences is compared with the fragment it might be: the
+            # fragment is a narrower claim about the words, so it is taken only when it is cheaper.
+            fragment = _fragment(options)
+            if fragment is not None and fragment[0] < found[0]:
+                return replace(
+                    _result(fragment, PARTIAL),
+                    note='a fragment cheaper than a verse that needs a licence',
+                )
         return _result(found, OK)
     pruned = (*options[:-1], tuple(item for item in map(_prune, options[-1]) if item is not None))
     if pruned[-1]:

@@ -82,15 +82,15 @@ look healthy while a line carries one error that moves every weight after it.
 
 | | lines | share |
 |---|---|---|
-| `ok` | 9,823 | 99.2623% |
+| `ok` | 9,821 | 99.2421% |
 | `hypermetric` | 15 | 0.1516% |
-| `partial` | 56 | 0.5659% |
+| `partial` | 58 | 0.5861% |
 | `unscannable` | 2 | 0.0202% |
-| weight sequence agrees with gold, anceps free | 9,825 | 99.2825% |
+| weight sequence agrees with gold, anceps free | 9,827 | 99.3027% |
 | of those, forgiven as one vowel pair either way | 32 | 0.3234% |
-| weight sequence agrees with gold, anceps free, forgiven | 9,857 | 99.6059% |
+| weight sequence agrees with gold, anceps free, forgiven | 9,859 | 99.6261% |
 | weight sequence identical to gold | 9,431 | 95.3011% |
-| syllable count agrees with gold | 9,835 | 99.3836% |
+| syllable count agrees with gold | 9,837 | 99.4038% |
 | weight sequence agrees with pedecerto, anceps free | 9,740 | 98.4236% |
 | syllable count agrees with pedecerto | 9,750 | 98.5247% |
 | gold agrees with pedecerto | 9,784 | 98.8682% |
@@ -108,14 +108,14 @@ Thirty-two further lines differ from gold only in ways the report calls forgiven
 corpus divides either way — `Trōia` as two syllables where gold has three, `cui` as two where gold
 has one — or a macron the oracle prints and we do not, where both readings weigh the syllable heavy,
 or the syllable a hypermetric line hands to the verse after it. Gold is therefore agreed with exactly
-on 9,825 lines and once those are forgiven on 9,857, and the gap report prints both figures with the
-forgiven rows visible rather than folded silently into either side. **39 lines disagree with gold
-after them**, of which 7 are supported by pedecerto and 32 by neither oracle.
+on 9,827 lines and once those are forgiven on 9,859, and the gap report prints both figures with the
+forgiven rows visible rather than folded silently into either side. **37 lines disagree with gold
+after them**, of which 7 are supported by pedecerto and 30 by neither oracle.
 
 The gap report counts every line exactly once, into both oracles agreeing, gold alone, pedecerto
 alone, neither agreeing where the two oracles agree with each other, and neither agreeing where they
-disagree. Those five cells come to 9,896 and the report prints the total under them: 9,733, 124, 7,
-29 and 3. A total that missed the line count would be a fault in the counting rather than a fact
+disagree. Those five cells come to 9,896 and the report prints the total under them: 9,733, 126, 7,
+29 and 1. A total that missed the line count would be a fault in the counting rather than a fact
 about the scan, and it is printed so that it cannot pass unremarked.
 
 Elision is stated per syllable and per site rather than per word, because it is the one phenomenon
@@ -208,9 +208,10 @@ published, which `docs/data.md` already records.
 
 After the counts artefact, the names artefact, the price on a contradicted count, the price on a
 division the corpus draws elsewhere, the price on a vowel made long on no evidence, the price a
-fragment pays for breaking at a foot end, the price of joining a pair of vowels and the price of a
-coda the corpus does not close, 39 lines disagree with gold. The gap report names the kind of the
-first difference rather than the first word alone, and the kinds come out of the record's own fields:
+fragment pays for breaking at a foot end, the price of joining a pair of vowels, the price of a
+coda the corpus does not close and the licence that lets a fragment undercut a verse that needed
+two of these at once, 37 lines disagree with gold. The gap report names the kind of the first
+difference rather than the first word alone, and the kinds come out of the record's own fields:
 an elision is a difference an elision explains, a syllable count is a difference in how many
 syllables a word occupies, a weight is a difference before the word's last syllable, and a word-final
 weight is the one weight the line rather than the word decides.
@@ -219,13 +220,13 @@ weight is the one weight the line rather than the word decides.
 |---|---|
 | an elision on one side and not the other | 15 |
 | a syllable count | 6 |
-| a weight inside the word | 10 |
+| a weight inside the word | 8 |
 | a word-final weight, settled by the next word | 8 |
 
-Where the first difference is a weight, 12 lines have the scanner heavy where gold makes the syllable
+Where the first difference is a weight, 10 lines have the scanner heavy where gold makes the syllable
 light and 6 the other way, counting only the first weight that differs on each line. The scanner is
-therefore twice as likely to over-weigh that syllable as to under-weigh it, which points at the coda
-rule rather than at a missing vowel length.
+therefore half again as likely to over-weigh that syllable as to under-weigh it, which points at the
+coda rule rather than at a missing vowel length.
 
 The report also asks which artefacts hold an entry for the word a line diverges at, because a word no
 artefact holds is a gap to fill and a word one holds is a disagreement to settle.
@@ -233,15 +234,15 @@ artefact holds is a gap to fill and a word one holds is a disagreement to settle
 | the diverging word is held | lines |
 |---|---|
 | by both artefacts | 5 |
-| by the counts, not by the names | 12 |
+| by the counts, not by the names | 11 |
 | by the names, not by the counts | 0 |
-| by neither | 23 |
+| by neither | 21 |
 
 The look-up is the token as printed, so `mōlīrīve` counts as unheld even though the scanner reaches
 its scansion through the host `mōlīrī`; the figures are a lower bound on the evidence actually
 available, not an upper one. Read by kind they are sharp. Five of the 6 syllable-count differences
 turn on a form no artefact holds, and six of the 8 word-final ones do, which is where the lexicon
-work has to go. The inside-word class runs the other way: 6 of its 10 lines are held, so that class is
+work has to go. The inside-word class runs the other way: 5 of its 8 lines are held, so that class is
 a rule to correct rather than evidence to acquire.
 
 The count differences are concentrated rather than scattered: 6 lines over 5 distinct words, with
@@ -258,7 +259,21 @@ the template, and the last syllable stands where the verse stops, unweighted, be
 to settle it. The rule costs nothing against either oracle, since the position it frees is the one the
 measurement already drops, and among the fragment parses themselves it prefers a break after an arsis
 to a break at a foot end, which is where gold's own fragments stop forty-eight times of fifty-eight:
-55 of the 56 fragments agree with gold, where the 55 that were fragments before agreed on 45.
+57 of the 58 fragments agree with gold, where the 55 that were fragments before agreed on 45.
+
+A fragment also competes with a verse that bought its shape. The whole verse used to be tried first
+and the fragment only when no whole verse existed at all, so a verse that filled the template by
+paying for a spondaic fifth foot *and* a syllable count the corpus contradicts suppressed a fragment
+that cost a fraction of it: `Dardanis et dīvae Veneris nurus` is a hemistich of eleven syllables, and
+reading it as twelve needed `SSS` on `Dardanis` at 22 and four syllables in `Veneris` against the
+three the corpus uses it with, for 104 in all, where the fragment came out at 24 with gold's marks
+exactly. The verse is now compared with the fragment whenever it is spondaic and has spent a count,
+and the fragment is taken only when it is cheaper; a line rescued this way says so in its note. Two
+lines move — 2.787 and 6.835, `prōice tēla manū, sanguis meus!` — and both move from disagreeing with
+gold to agreeing, with no line lost to either oracle. Neither licence is enough on its own: the
+comparison taken at a spondaic foot **or** a spent count moves 38 lines, gains two and loses nine; at a
+spondaic foot alone it moves 33, gains two and loses four; at a spent count alone it moves 7, gains
+two and loses five.
 
 That is the class the names artefact addresses and cannot finish. `artefacts/names-aeneid` holds
 7,846 forms and, beside them, 3,712 lemmas over 116,042 tokens with the corpus's division kept as

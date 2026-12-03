@@ -20,14 +20,14 @@ and said it should float until the experiments produce evidence.
 
 **The scanning experiment now has a scanner.** `spike/hexameter.py` composes the lattice with the
 hexameter template, and `spike/scan_aeneid.py` runs it over the whole Aeneid and measures the result
-against gold and against pedecerto. On all 9,896 lines it reports 9,823 as scanned, 15 as
-hypermetric, 56 as fragments and 2 as unscannable, and it agrees with gold about the weight sequence
-on 9,825 lines, 99.28%, and with pedecerto on 9,740, 98.41%, counting the line-final anceps as free.
+against gold and against pedecerto. On all 9,896 lines it reports 9,821 as scanned, 15 as
+hypermetric, 58 as fragments and 2 as unscannable, and it agrees with gold about the weight sequence
+on 9,827 lines, 99.30%, and with pedecerto on 9,740, 98.42%, counting the line-final anceps as free.
 A further 32 lines differ from gold only by a division the corpus reads either way, by a macron gold
 prints and we do not, or by the syllable a hypermetric verse hands to the next, and forgiving those
-brings the gold figure to 9,857, 99.60%; the gap report prints both figures with the forgiven rows
-visible rather than folded silently into either side. Of the 39 lines that disagree still, 7 are
-supported by pedecerto and 32 by neither oracle. The two oracles agree with each other on 98.87% of
+brings the gold figure to 9,859, 99.63%; the gap report prints both figures with the forgiven rows
+visible rather than folded silently into either side. Of the 37 lines that disagree still, 7 are
+supported by pedecerto and 30 by neither oracle. The two oracles agree with each other on 98.87% of
 lines, so the ceiling is high and what remains is the scanner's. The numbers, the price experiments
 and the error taxonomy are in [`design/spike-report.md`](design/spike-report.md), which now also says
 which artefacts hold the word each line diverges at.
@@ -85,8 +85,8 @@ scheduled and nothing implements it.
 2. **The cluster weights inside a word.** `Dardanidae` is `SSSS` where gold has `SwwS`, `sacra` and
    `quidve` and `magna` are heavy where gold makes them light: the rule that counts the coda with the
    next onset is too generous where the cluster is a stop and a liquid, or where a single coda
-   consonant meets a word boundary. Ten of the remaining lines differ first inside a word, and 6 of
-   those 10 diverge at a word the artefacts do hold, so this is a rule to correct rather than
+   consonant meets a word boundary. Eight of the remaining lines differ first inside a word, and 5 of
+   those 8 diverge at a word the artefacts do hold, so this is a rule to correct rather than
    evidence to acquire.
 3. **The nucleus closure.** The profile lists five two-letter nuclei, and the grouping code will chain
    joins into a three-letter one: `mōlīrīve` comes out `mo|lir|iue` at a cost of nineteen. A nucleus
@@ -238,7 +238,14 @@ scheduled and nothing implements it.
   that made `di` and `e` long would fill two spondees. Both placements are tried and the cheaper kept.
   Among the fragment parses themselves a break after an arsis is preferred to a break at a foot end,
   which is where gold's own fragments stop forty-eight times of fifty-eight. Of the 58 fragments under
-  the rule, 55 agree with gold; before it, 45 of 55 did.
+  the rule, 57 agree with gold; before it, 45 of 55 did.
+- A fragment is also compared with a whole verse that needed both of the licences saying it is a
+  stretch: a spondaic fifth foot and a syllable count the corpus contradicts. Taking the cheaper of
+  the two moves two lines, 2.787 and 6.835, and both move from disagreeing with gold to agreeing, with
+  nothing lost to either oracle; a line taken this way carries the note that says so. The wider licence
+  is worse: at a spondaic foot or a spent count it moves 38 lines and loses 9, at a spondaic foot alone
+  it moves 33 and loses 4, and at a spent count alone it moves 7 and loses 5, so only the two together
+  gain without loss.
 - A vowel whose length no source states is short, and making it long is a decision that has to be paid
   for. Without the charge the choice costs nothing and the metre decides, which in a fragment means
   declaring every unknown vowel long to fill a foot: `Dardanidae` has four syllables and only `Dar` is
