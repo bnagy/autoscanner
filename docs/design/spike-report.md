@@ -82,17 +82,17 @@ look healthy while a line carries one error that moves every weight after it.
 
 | | lines | share |
 |---|---|---|
-| `ok` | 9,821 | 99.2421% |
+| `ok` | 9,822 | 99.2522% |
 | `hypermetric` | 15 | 0.1516% |
-| `partial` | 58 | 0.5861% |
+| `partial` | 57 | 0.5760% |
 | `unscannable` | 2 | 0.0202% |
-| weight sequence agrees with gold, anceps free | 9,827 | 99.3027% |
+| weight sequence agrees with gold, anceps free | 9,829 | 99.3230% |
 | of those, forgiven as one vowel pair either way | 32 | 0.3234% |
-| weight sequence agrees with gold, anceps free, forgiven | 9,859 | 99.6261% |
-| weight sequence identical to gold | 9,431 | 95.3011% |
-| syllable count agrees with gold | 9,837 | 99.4038% |
-| weight sequence agrees with pedecerto, anceps free | 9,740 | 98.4236% |
-| syllable count agrees with pedecerto | 9,750 | 98.5247% |
+| weight sequence agrees with gold, anceps free, forgiven | 9,861 | 99.6463% |
+| weight sequence identical to gold | 9,433 | 95.3213% |
+| syllable count agrees with gold | 9,838 | 99.4139% |
+| weight sequence agrees with pedecerto, anceps free | 9,742 | 98.4438% |
+| syllable count agrees with pedecerto | 9,751 | 98.5348% |
 | gold agrees with pedecerto | 9,784 | 98.8682% |
 
 The last position of a line is an anceps, which admits either weight, so the agreement rows leave it
@@ -108,14 +108,14 @@ Thirty-two further lines differ from gold only in ways the report calls forgiven
 corpus divides either way — `Trōia` as two syllables where gold has three, `cui` as two where gold
 has one — or a macron the oracle prints and we do not, where both readings weigh the syllable heavy,
 or the syllable a hypermetric line hands to the verse after it. Gold is therefore agreed with exactly
-on 9,827 lines and once those are forgiven on 9,859, and the gap report prints both figures with the
-forgiven rows visible rather than folded silently into either side. **37 lines disagree with gold
-after them**, of which 7 are supported by pedecerto and 30 by neither oracle.
+on 9,829 lines and once those are forgiven on 9,861, and the gap report prints both figures with the
+forgiven rows visible rather than folded silently into either side. **35 lines disagree with gold
+after them**, of which 7 are supported by pedecerto and 28 by neither oracle.
 
 The gap report counts every line exactly once, into both oracles agreeing, gold alone, pedecerto
 alone, neither agreeing where the two oracles agree with each other, and neither agreeing where they
-disagree. Those five cells come to 9,896 and the report prints the total under them: 9,733, 126, 7,
-29 and 1. A total that missed the line count would be a fault in the counting rather than a fact
+disagree. Those five cells come to 9,896 and the report prints the total under them: 9,735, 126, 7,
+27 and 1. A total that missed the line count would be a fault in the counting rather than a fact
 about the scan, and it is printed so that it cannot pass unremarked.
 
 Elision is stated per syllable and per site rather than per word, because it is the one phenomenon
@@ -210,7 +210,7 @@ After the counts artefact, the names artefact, the price on a contradicted count
 division the corpus draws elsewhere, the price on a vowel made long on no evidence, the price a
 fragment pays for breaking at a foot end, the price of joining a pair of vowels, the price of a
 coda the corpus does not close and the licence that lets a fragment undercut a verse that needed
-two of these at once, 37 lines disagree with gold. The gap report names the kind of the first
+two of these at once, 35 lines disagree with gold. The gap report names the kind of the first
 difference rather than the first word alone, and the kinds come out of the record's own fields:
 an elision is a difference an elision explains, a syllable count is a difference in how many
 syllables a word occupies, a weight is a difference before the word's last syllable, and a word-final
@@ -218,12 +218,12 @@ weight is the one weight the line rather than the word decides.
 
 | first difference | lines |
 |---|---|
-| an elision on one side and not the other | 15 |
+| an elision on one side and not the other | 14 |
 | a syllable count | 6 |
 | a weight inside the word | 8 |
-| a word-final weight, settled by the next word | 8 |
+| a word-final weight, settled by the next word | 7 |
 
-Where the first difference is a weight, 10 lines have the scanner heavy where gold makes the syllable
+Where the first difference is a weight, 9 lines have the scanner heavy where gold makes the syllable
 light and 6 the other way, counting only the first weight that differs on each line. The scanner is
 therefore half again as likely to over-weigh that syllable as to under-weigh it, which points at the
 coda rule rather than at a missing vowel length.
@@ -233,15 +233,15 @@ artefact holds is a gap to fill and a word one holds is a disagreement to settle
 
 | the diverging word is held | lines |
 |---|---|
-| by both artefacts | 5 |
+| by both artefacts | 4 |
 | by the counts, not by the names | 11 |
 | by the names, not by the counts | 0 |
-| by neither | 21 |
+| by neither | 20 |
 
 The look-up is the token as printed, so `mōlīrīve` counts as unheld even though the scanner reaches
 its scansion through the host `mōlīrī`; the figures are a lower bound on the evidence actually
 available, not an upper one. Read by kind they are sharp. Five of the 6 syllable-count differences
-turn on a form no artefact holds, and six of the 8 word-final ones do, which is where the lexicon
+turn on a form no artefact holds, and five of the 7 word-final ones do, which is where the lexicon
 work has to go. The inside-word class runs the other way: 5 of its 8 lines are held, so that class is
 a rule to correct rather than evidence to acquire.
 
@@ -259,7 +259,7 @@ the template, and the last syllable stands where the verse stops, unweighted, be
 to settle it. The rule costs nothing against either oracle, since the position it frees is the one the
 measurement already drops, and among the fragment parses themselves it prefers a break after an arsis
 to a break at a foot end, which is where gold's own fragments stop forty-eight times of fifty-eight:
-57 of the 58 fragments agree with gold, where the 55 that were fragments before agreed on 45.
+all 57 of the fragments agree with gold, where the 55 that were fragments before agreed on 45.
 
 A fragment also competes with a verse that bought its shape. The whole verse used to be tried first
 and the fragment only when no whole verse existed at all, so a verse that filled the template by
@@ -341,20 +341,22 @@ one it never uses. That is worth one line with gold and one with pedecerto: 2.41
 `o|bru|i|mur`, which weighs `SwwS` as gold does, where before the line preferred the free
 `obr|ui|mur` and disagreed.
 
-One word-final difference is a rule rather than a residue. `nemorōsa Zacynthos` (3.270) weighs the
-`a` of `nemorōsa` heavy because `knowledge/syllabify/latin.toml` lists `z` among the `[[double]]`
-letters, on Allen's statement that it stands for `dz`, and `closing` therefore counts it twice where
-it opens the next word. Both oracles leave that syllable light, and with the `a` heavy the line has no
-legal placement at all: the most the template can hold of those fifteen weights is fourteen, in six
-feet of which the fifth is spondaic, so the fragment path discards the last syllable of `Zacynthos` to
-make the count. `spike/mine_doubles.py` measures the
-question over the whole corpus, and it says the entry is wrong in both of the places it acts. Inside a
-word the corpus never makes a `z` close the syllable before it, none of 123 tokens against 123 heads,
-where `x` closes 10,473 of 19,324; at a break, a `z` that opens the next word leaves a short final
-vowel heavy on only 8 of 18 tokens, where `st` leaves it heavy on 137 of 149, so the letter behaves
-like an ordinary single consonant and not like the two Allen says it is. The evidence and the options
-it leaves open are in [`../ideas/double-onset-at-word-break.md`](../ideas/double-onset-at-word-break.md);
-nothing reads the table yet, and 3.270 stays among the 37.
+One word-final difference was a rule rather than a residue, and it is now fixed. `nemorōsa Zacynthos`
+(3.270) weighed the `a` of `nemorōsa` heavy because `knowledge/syllabify/latin.toml` lists `z` among
+the `[[double]]` letters, on Allen's statement that it stands for `dz`, and the rule that settles a
+word's last syllable counted the head of the next word with the same function that counts a coda,
+where a doubled letter is two sounds. Both oracles leave that syllable light, and with the `a` heavy
+the line had no legal placement at all: the most the template could hold of those fifteen weights was
+fourteen, in six feet of which the fifth is spondaic, so the fragment path discarded the last syllable
+of `Zacynthos` to make the count. A letter that opens the next word belongs to that word, so it is now
+counted by the letters written there and not by the sounds they stand for: `z` opens a syllable once,
+`st` twice. The two sounds keep their force inside a word, where the corpus weighs the syllable before
+a `z` heavy in 122 tokens of 123, and 20 of 20 where the vowel is short. `spike/mine_doubles.py`
+measures both places over the whole corpus; the one open question it leaves is in
+[`../ideas/break-position-licence.md`](../ideas/break-position-licence.md), that a word-initial `st`,
+`sp` or `sc` closes the syllable before it in only about two fifths of the tokens that could show it,
+where the scanner offers no light reading at all. 3.270 now scans whole at fifteen syllables with
+gold's marks, and 8.14 gains with it.
 
 Two lines have no parse at all and are reported rather than forced, which is what the four-status
 scheme is for.
@@ -429,8 +431,8 @@ route has to take, and it is a lexicon question rather than a counting one.
 
 The first finding is that the shape works. A scanner that composes what M1 and M2 already produce,
 with the template and the evidence the corpus supplies, agrees with two independent
-oracles on 99.28% and 98.42% of lines, and every line it claims to have scanned is a legal hexameter.
-Of the 465 lines whose weights are not identical to gold's, 394 differ only in the position the meter
+oracles on 99.32% and 98.44% of lines, and every line it claims to have scanned is a legal hexameter.
+Of the 463 lines whose weights are not identical to gold's, 396 differ only in the position the meter
 leaves open.
 
 The second is what the interface between lattice and decoder has to expose, and it is three things

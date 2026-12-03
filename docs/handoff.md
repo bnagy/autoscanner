@@ -20,14 +20,14 @@ and said it should float until the experiments produce evidence.
 
 **The scanning experiment now has a scanner.** `spike/hexameter.py` composes the lattice with the
 hexameter template, and `spike/scan_aeneid.py` runs it over the whole Aeneid and measures the result
-against gold and against pedecerto. On all 9,896 lines it reports 9,821 as scanned, 15 as
-hypermetric, 58 as fragments and 2 as unscannable, and it agrees with gold about the weight sequence
-on 9,827 lines, 99.30%, and with pedecerto on 9,740, 98.42%, counting the line-final anceps as free.
+against gold and against pedecerto. On all 9,896 lines it reports 9,822 as scanned, 15 as
+hypermetric, 57 as fragments and 2 as unscannable, and it agrees with gold about the weight sequence
+on 9,829 lines, 99.32%, and with pedecerto on 9,742, 98.44%, counting the line-final anceps as free.
 A further 32 lines differ from gold only by a division the corpus reads either way, by a macron gold
 prints and we do not, or by the syllable a hypermetric verse hands to the next, and forgiving those
-brings the gold figure to 9,859, 99.63%; the gap report prints both figures with the forgiven rows
-visible rather than folded silently into either side. Of the 37 lines that disagree still, 7 are
-supported by pedecerto and 30 by neither oracle. The two oracles agree with each other on 98.87% of
+brings the gold figure to 9,861, 99.65%; the gap report prints both figures with the forgiven rows
+visible rather than folded silently into either side. Of the 35 lines that disagree still, 7 are
+supported by pedecerto and 28 by neither oracle. The two oracles agree with each other on 98.87% of
 lines, so the ceiling is high and what remains is the scanner's. The numbers, the price experiments
 and the error taxonomy are in [`design/spike-report.md`](design/spike-report.md), which now also says
 which artefacts hold the word each line diverges at.
@@ -193,10 +193,16 @@ scheduled and nothing implements it.
 - The doubled letters are measured with `spike/mine_doubles.py`, which counts, for `x` and `z`, how
   often the corpus puts the letter in the coda of the syllable before it and how often at the head of
   the one after, and then counts every word break by the onset that follows it and by the length the
-  lexicon gives the final vowel. It writes `artefacts/doubles-corpus/doubles.jsonl`, which no part of
-  the scanner reads yet; the measurement is in `docs/ideas/double-onset-at-word-break.md`, and what it
-  says is that `z` closes a syllable inside a word in none of 123 tokens and leaves a short final vowel
-  heavy before it in only 8 of 18, so the `[[double]]` entry it rests on is not what the corpus does.
+  lexicon gives the final vowel. It writes `artefacts/doubles-corpus/doubles.jsonl`. What it says is
+  that `z` never closes a syllable inside a word (123 heads to none) and that the syllable before it
+  is heavy anyway, 122 of 123, which is Allen's p. 45 doing its work through the onset: the letter is
+  two consonants for quantity inside a word and needs no coda. At a break it is one written letter and
+  makes no position at all, 0 of 12 where the vowel is short, which is why `position.opening` now
+  counts the head of the next word by the letters written there and `closing` stays for codas. The
+  table itself is read by nothing; its figures are in
+  [`design/spike-report.md`](design/spike-report.md) §6, and the one question it leaves open — a
+  word-initial `st`, `sp` or `sc` is heavy in only about two fifths of the tokens that could show it,
+  where the scanner offers heavy alone — is [`ideas/break-position-licence.md`](ideas/break-position-licence.md).
 - The gap report is `spike/mismatches.py`, which writes `artefacts/aeneid-gaps.txt`: the price table the
   run was charged at, a summary of the whole run, and then one aligned block per line showing the
   scanner, gold and pedecerto mark by mark. Each block names the kind of the first difference and the
@@ -244,8 +250,8 @@ scheduled and nothing implements it.
   it rather than made heavy to complete a foot: `audierit!` is four syllables, `Swww`, and a reading
   that made `di` and `e` long would fill two spondees. Both placements are tried and the cheaper kept.
   Among the fragment parses themselves a break after an arsis is preferred to a break at a foot end,
-  which is where gold's own fragments stop forty-eight times of fifty-eight. Of the 58 fragments under
-  the rule, 57 agree with gold; before it, 45 of 55 did.
+  which is where gold's own fragments stop forty-eight times of fifty-eight. All 57 fragments under
+  the rule agree with gold; before it, 45 of 55 did.
 - A fragment is also compared with a whole verse that needed both of the licences saying it is a
   stretch: a spondaic fifth foot and a syllable count the corpus contradicts. Taking the cheaper of
   the two moves two lines, 2.787 and 6.835, and both move from disagreeing with gold to agreeing, with

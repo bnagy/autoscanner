@@ -1056,7 +1056,7 @@ class Reader:
                     ),
                 )
             return
-        weights = weight_options(last.nucleus, '', last.coda + following, False, self.position)
+        weights = weight_options(last.nucleus, last.coda, '', False, self.position, following)
         if line_end:
             weights = _line_end(last, reading.syllables[:-1], weights, self.position)
         for weight, extra, tag in weights:
@@ -1111,9 +1111,8 @@ class Reader:
                 ),
             )
             return
-        closing = kept[-1].coda + last.onset
         for weight, extra, tag in weight_options(
-            kept[-1].nucleus, '', closing + following, False, self.position
+            kept[-1].nucleus, kept[-1].coda, '', False, self.position, last.onset + following
         ):
             self._keep(
                 found,

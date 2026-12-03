@@ -17,9 +17,12 @@ from autoscanner.quantity import (
     Length,
     Lexicon,
     Morphology,
+    Nucleus,
+    NucleusKind,
     PositionRules,
     Reading,
     load_position_rules,
+    weight_options,
     weightings,
 )
 from autoscanner.syllabify import Division, SyllableRules, divisions, load_rules, syllables
@@ -144,6 +147,53 @@ def test_the_closing_count_follows_the_letters(position: PositionRules) -> None:
     assert position.closing('z') == 2
     assert position.closing('qu') == 1
     assert position.closing('st') == 2
+
+
+def test_the_opening_count_follows_the_letters_written(position: PositionRules) -> None:
+    """A letter opening the next word counts once, however many sounds it stands for.
+
+    The corpus divides `Za|cyn|thos` and weighs the syllable before a word-initial `z` heavy in no
+    token of the twelve it attests, where the two written consonants of `st` weigh it heavy in ten
+    of twenty-five.
+    """
+    assert position.opening('h') == 0
+    assert position.opening('z') == 1
+    assert position.opening('x') == 1
+    assert position.opening('s') == 1
+    assert position.opening('st') == 2
+    assert position.opening('str') == 3
+    assert position.opening('qu') == 1
+    assert position.opening('ph') == 1
+    assert position.opening('thr') == 2
+
+
+def test_a_word_initial_double_letter_leaves_the_syllable_before_it_light(
+    position: PositionRules,
+) -> None:
+    """`nemorōsa Zacynthos` leaves `sa` light, and `pōnite spēs` leaves `te` heavy.
+
+    The head of the next word belongs to that word, so it counts by the letters written there: the
+    `z` of `Zacynthos` opens a syllable once and closes nothing, while the `sp` of `spēs` is two
+    written consonants. A word-final consonant still closes the syllable with either of them, since
+    `n` in `nōmen` and the `z` that follows it are two consonants between them.
+    """
+    short = Nucleus(
+        letters='a',
+        places=(0,),
+        ordinals=(0,),
+        kind=NucleusKind.VOWEL,
+        length=Length.SHORT,
+        evidence='',
+    )
+    assert [
+        weight for weight, _, _ in weight_options(short, '', '', False, position, 'z')
+    ] == [Weight.SHORT]
+    assert [
+        weight for weight, _, _ in weight_options(short, '', '', False, position, 'st')
+    ] == [Weight.LONG]
+    assert [
+        weight for weight, _, _ in weight_options(short, 'n', '', False, position, 'z')
+    ] == [Weight.LONG]
 
 
 def test_a_closed_syllable_is_heavy_on_any_vowel(

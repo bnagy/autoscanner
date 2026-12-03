@@ -165,6 +165,39 @@ class PositionRules:
             index += 1
         return total
 
+    def opening(self, run: str) -> int:
+        """Return how many consonants *run* contributes when it opens the next word.
+
+        A letter is one consonant however many sounds it stands for, because it belongs to the word
+        that follows: only letters at the head of that word weight the syllable before it, and a
+        doubled letter is written once. `nemorōsa Zacynthos` keeps the `a` light on the corpus's
+        practice, which weighs such a syllable heavy in 0 tokens of 12 before `z` and 0 in the
+        Aeneid, where `sp` in `pōnite spēs` is two written consonants and the corpus weighs the
+        syllable heavy in 10 of 25. A digraph counts once, since it is one sound written twice, and
+        `h` counts not at all.
+
+        Args:
+            run: The consonants that open the next word.
+
+        Returns:
+            The number of consonants the run contributes.
+        """
+        total = 0
+        index = 0
+        while index < len(run):
+            pair = run[index : index + 2]
+            if len(pair) == 2 and pair in self.single_sounds:
+                total += 1
+                index += 2
+                continue
+            char = run[index]
+            if char == 'h' and not self.h_makes_position:
+                index += 1
+                continue
+            total += 1
+            index += 1
+        return total
+
 
 @dataclass(frozen=True, slots=True)
 class Morphology:
@@ -741,7 +774,12 @@ def _rule_lengths(
 
 
 def weight_options(
-    nucleus: Nucleus, coda: str, next_onset: str, final: bool, rules: PositionRules
+    nucleus: Nucleus,
+    coda: str,
+    next_onset: str,
+    final: bool,
+    rules: PositionRules,
+    boundary: str = '',
 ) -> tuple[tuple[Weight, int, str], ...]:
     """Return the weights a syllable may carry, with the cost of each reading.
 
@@ -751,23 +789,30 @@ def weight_options(
     and nothing after it leaves the vowel short, which is what `adhūc` shows, since `h` neither
     closes a syllable nor counts towards position.
 
+    *boundary* is the head of the next word, which belongs to that word and not to this one, so it
+    is counted by the letters written there rather than by the sounds they stand for: a doubled
+    letter opens a syllable once, and `z` before `nemorōsa`'s `a` leaves it light, which is what the
+    corpus does in every token it weighs.
+
     Args:
         nucleus: The syllable's nucleus, with its length.
         coda: The consonants that close the syllable.
-        next_onset: The consonants that open the next syllable.
+        next_onset: The consonants that open the next syllable of the same word.
         final: Whether this is the word's last syllable, whose weight is deferred.
         rules: The position rules in force.
+        boundary: The consonants that open the next word, counted by the letters written.
 
     Returns:
         Each weight with its cost and a tag naming what decided it.
     """
     if final:
         return ((Weight.UNKNOWN, 0, 'final-syllable'),)
-    if rules.closing(coda) >= 1 and rules.closing(coda) + rules.closing(next_onset) >= 2:
+    closed = rules.closing(coda)
+    if closed >= 1 and closed + rules.closing(next_onset) + rules.opening(boundary) >= 2:
         return ((Weight.LONG, 0, 'closed'),)
     tag = 'diphthong' if nucleus.kind is NucleusKind.DIPHTHONG else 'long-vowel'
-    if rules.closing(next_onset) >= 2:
-        if _stop_plus_liquid(next_onset):
+    if rules.closing(next_onset) + rules.opening(boundary) >= 2:
+        if _stop_plus_liquid(next_onset + boundary):
             if nucleus.length is Length.LONG:
                 return ((Weight.LONG, 0, tag),)
             return ((Weight.SHORT, 0, 'muta-cum-liquida'), (Weight.LONG, 1, 'position'))

@@ -13,9 +13,14 @@
 # against 87, and that reading is kept as the default.
 #
 # x and z stand for two consonants each, cs and dz (Allen p. 45), so the syllable before
-# them is closed and they divide as if the two consonants were written. The spelling is
+# them is heavy and they divide as if the two consonants were written. The spelling is
 # not touched: rewriting x to cs is a stage of its own, and division only needs to know
 # how many consonants there are.
+#
+# The two sounds count where the letter stands inside a syllable group and not where it
+# opens a word, because a word-initial letter belongs to the word that follows: `pōnite
+# spēs` is heavy on `te` from two written consonants, and `nemorōsa Zacynthos` is light on
+# `sa`, which the corpus weighs heavy in 0 tokens of the 12 it attests before a `z`.
 # Onsets are listed because the set is short and closed: the inventory below is every
 # cluster that begins a Latin word in the corpus, with the number of words it begins.
 # Clusters attested only at the head of words the source has run together are left out,
