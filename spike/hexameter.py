@@ -34,6 +34,7 @@ consonants that remain.
 
 from __future__ import annotations
 
+import json
 import tomllib
 import unicodedata
 from collections.abc import Callable, Mapping, Sequence
@@ -126,6 +127,18 @@ GLIDE_I_COST = 2
 
 #: What the decoder charges for joining two vowels the profile does not call a diphthong.
 JOIN_COST = 1
+
+#: What the decoder charges for joining a pair of vowels the corpus never joins.
+#:
+#: The join price was flat, one for any pair the orthography does not call a diphthong, which said
+#: only that silence is not evidence for a diphthong. The corpus says much more than that: `ae`
+#: stands inside one syllable in 99.82% of the tokens it appears in and `io` in 2.14% at the end of
+#: a word, so a flat price cannot separate `siluae` from `subiciō`. The table in
+#: `artefacts/nuclei-corpus` records each pair at each position, and a pair is charged in proportion
+#: to the share of the corpus that divides it: nothing for `ae`, the whole of `NUCLEUS_MAX_COST` for
+#: a pair never joined.
+NUCLEUS_MAX_COST = 20
+
 
 #: What the decoder charges for a reading whose syllable count the corpus contradicts.
 #:
@@ -293,6 +306,106 @@ class Split:
             The host and the clitic, joined so a reader of a record can see both.
         """
         return f'{self.host}+{self.clitic}'
+
+
+@dataclass(frozen=True, slots=True)
+class NucleusPair:
+    """One pair of adjacent vowel letters, as the corpus divides it."""
+
+    letters: str
+    final: bool
+    tokens: int
+    joined: int
+    source: str = ''
+
+    @property
+    def share(self) -> float:
+        """Return the share of the pair's tokens that put both letters in one syllable.
+
+        Returns:
+            The share, or nothing when the corpus has no tokens for the pair.
+        """
+        return self.joined / self.tokens if self.tokens else 0.0
+
+
+class NucleiError(Exception):
+    """A nuclei artefact omits something the loader refuses to guess."""
+
+
+class Nuclei:
+    """What the corpus does with each pair of adjacent vowels, and what joining one costs."""
+
+    def __init__(self, entries: Mapping[tuple[str, bool], NucleusPair]) -> None:
+        """Store the table.
+
+        Args:
+            entries: One entry per pair, keyed by its letters and whether it ends a word.
+        """
+        self.entries = dict(entries)
+
+    def of(self, pair: str, final: bool) -> NucleusPair | None:
+        """Return the corpus's record of a pair.
+
+        Args:
+            pair: The two letters.
+            final: Whether the pair ends its word, which is asked for first.
+
+        Returns:
+            The entry, or None when the corpus has no tokens for the pair at either position.
+        """
+        return self.entries.get((pair, final)) or self.entries.get((pair, not final))
+
+    def cost(self, pair: str, final: bool) -> int | None:
+        """Return what joining *pair* costs, or None when the corpus has nothing to say.
+
+        Args:
+            pair: The two letters.
+            final: Whether the pair ends its word.
+
+        Returns:
+            The price, in proportion to the share of the corpus that puts a boundary between the
+            two letters.
+        """
+        entry = self.of(pair, final)
+        if entry is None:
+            return None
+        return round(NUCLEUS_MAX_COST * (1 - entry.share))
+
+    @classmethod
+    def load(cls, path: Path) -> Nuclei:
+        """Return the table an artefact directory holds.
+
+        Args:
+            path: The directory holding ``nuclei.jsonl``.
+
+        Returns:
+            The table.
+
+        Raises:
+            NucleiError: If a record is malformed or a pair repeats at one position.
+        """
+        entries: dict[tuple[str, bool], NucleusPair] = {}
+        source = path / 'nuclei.jsonl'
+        if not source.exists():
+            return cls(entries={})
+        with source.open(encoding='utf-8') as handle:
+            for number, raw in enumerate(handle, start=1):
+                record = json.loads(raw)
+                try:
+                    pair = NucleusPair(
+                        letters=str(record['letters']),
+                        final=bool(record['final']),
+                        tokens=int(record['tokens']),
+                        joined=int(record['joined']),
+                        source=str(record.get('source') or ''),
+                    )
+                except (KeyError, TypeError, ValueError) as error:
+                    raise NucleiError(f'{source}:{number} is malformed: {raw!r}') from error
+                key = (pair.letters, pair.final)
+                if key in entries:
+                    raise NucleiError(f'{source}:{number} repeats {pair.letters!r}')
+                entries[key] = pair
+        return cls(entries=entries)
 
 
 @dataclass(frozen=True, slots=True)
@@ -574,6 +687,7 @@ class Reader:
         counts: Counts | None = None,
         clitics: tuple[enclitics.Clitic, ...] = (),
         compressions: Mapping[str, tuple[tuple[str, ...], tuple[Weight, ...]]] | None = None,
+        nuclei: Nuclei | None = None,
     ) -> None:
         """Store the knowledge a reading is built from.
 
@@ -586,6 +700,7 @@ class Reader:
             clitics: The enclitics a token may be split into, which is how a compound the
                 dictionaries miss reaches the form its host owns.
             compressions: The readings kept in the knowledge base for lines nothing else will scan.
+            nuclei: The corpus's record of each pair of adjacent vowels, which prices a join.
         """
         self.profiles = profiles
         self.rules = rules
@@ -594,6 +709,7 @@ class Reader:
         self.counts = counts if counts is not None else Counts.empty()
         self.clitics = clitics
         self.compressions = dict(compressions or {})
+        self.nuclei = nuclei
         self._index = enclitics.SetIndex(lexicon.entries)
         self._cache: dict[str, tuple[Reading, ...]] = {}
 
@@ -758,18 +874,35 @@ class Reader:
             The cost of the glides it resolved, the vowels it joined and the doubled ones it split.
         """
         open_roles = roles(word)
+        letters = word.normalised
         glides = 0
         for index, (before, after) in enumerate(zip(open_roles, division.roles, strict=True)):
             if before == 'ambiguous' and after == 'consonant':
-                if index == 0:
+                following = letters[index + 1 : index + 2]
+                price = None
+                if self.nuclei is not None and following in VOWELS:
+                    pair = letters[index : index + 2]
+                    price = self.nuclei.cost(pair, letters.endswith(pair))
+                if price is not None:
+                    # A consonantal i or u before a vowel is the same merge a join prices, read with
+                    # the consonant in the onset, so the corpus's share for the pair is the price of
+                    # the merge whichever of the two readings takes it.
+                    glides += price
+                elif index == 0:
                     glides += GLIDE_ONSET_COST
                 else:
-                    glides += GLIDE_I_COST if word.normalised[index] == 'i' else GLIDE_U_COST
-        joins = sum(
-            1
-            for rule in division.rules
-            if rule.startswith('join:') and profile.join_cost(rule[5:]) > 0
-        )
+                    glides += GLIDE_I_COST if letters[index] == 'i' else GLIDE_U_COST
+        joins = 0
+        for rule in division.rules:
+            if not rule.startswith('join:'):
+                continue
+            pair = rule[5:]
+            if profile.join_cost(pair) == 0:
+                continue
+            price = None
+            if self.nuclei is not None:
+                price = self.nuclei.cost(pair, word.normalised.endswith(pair))
+            joins += JOIN_COST if price is None else price
         letters = word.normalised
         geminates = sum(
             GEMINATE_COST

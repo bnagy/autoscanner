@@ -652,13 +652,18 @@ def structure(
 def _stop_plus_liquid(onset: str) -> bool:
     """Return whether *onset* is a plosive followed by a liquid, the group Allen leaves open.
 
+    `h` is not a consonant for position, so it is skipped when the liquid is looked for: `thr`,
+    `phr` and `chr` are a plosive and a liquid, `th` and `ph` and `ch` being single sounds, and a
+    reading that made `ra` in `barathrī` heavy before `thr` would break a line gold scans.
+
     Args:
         onset: The consonants that open a syllable.
 
     Returns:
         True if the first two consonants are a plosive and a liquid.
     """
-    return len(onset) >= 2 and onset[0] in STOPS and onset[1] in LIQUIDS
+    consonants = [char for char in onset if char != 'h']
+    return len(consonants) >= 2 and consonants[0] in STOPS and consonants[1] in LIQUIDS
 
 
 

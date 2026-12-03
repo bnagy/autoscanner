@@ -20,14 +20,14 @@ and said it should float until the experiments produce evidence.
 
 **The scanning experiment now has a scanner.** `spike/hexameter.py` composes the lattice with the
 hexameter template, and `spike/scan_aeneid.py` runs it over the whole Aeneid and measures the result
-against gold and against pedecerto. On all 9,896 lines it reports 9,817 as scanned, 17 as
-hypermetric, 58 as fragments and 4 as unscannable, and it agrees with gold about the weight sequence
-on 9,813 lines, 99.16%, and with pedecerto on 9,730, 98.32%, counting the line-final anceps as free.
-A further 33 lines differ from gold only by a division the corpus reads either way, by a macron gold
+against gold and against pedecerto. On all 9,896 lines it reports 9,823 as scanned, 15 as
+hypermetric, 56 as fragments and 2 as unscannable, and it agrees with gold about the weight sequence
+on 9,824 lines, 99.27%, and with pedecerto on 9,739, 98.41%, counting the line-final anceps as free.
+A further 32 lines differ from gold only by a division the corpus reads either way, by a macron gold
 prints and we do not, or by the syllable a hypermetric verse hands to the next, and forgiving those
-brings the gold figure to 9,845, 99.48%; the gap report prints both figures with the forgiven rows
-visible rather than folded silently into either side. Of the 51 lines that disagree still, 7 are
-supported by pedecerto and 44 by neither oracle. The two oracles agree with each other on 98.87% of
+brings the gold figure to 9,856, 99.60%; the gap report prints both figures with the forgiven rows
+visible rather than folded silently into either side. Of the 40 lines that disagree still, 7 are
+supported by pedecerto and 33 by neither oracle. The two oracles agree with each other on 98.87% of
 lines, so the ceiling is high and what remains is the scanner's. The numbers, the price experiments
 and the error taxonomy are in [`design/spike-report.md`](design/spike-report.md), which now also says
 which artefacts hold the word each line diverges at.
@@ -169,12 +169,20 @@ scheduled and nothing implements it.
   (about a minute, 1,095,088 keys, sha256 `a5c0b109…`). The morphology artefact is only needed for the
   M2 gate, not for scanning.
 - The scanner runs in about 35 seconds over the Aeneid:
-  `/Users/ben/venv/py314/bin/python spike/scan_aeneid.py --counts artefacts/counts-aeneid --names artefacts/names-aeneid`,
+  `/Users/ben/venv/py314/bin/python spike/scan_aeneid.py --counts artefacts/counts-aeneid --names artefacts/names-aeneid --nuclei artefacts/nuclei-corpus`,
   which writes one JSONL record per line to `artefacts/aeneid-scan.jsonl`, writes the run's price table
   and evidence directories to `artefacts/aeneid-scan.meta.json` beside it, and prints the line-level
-  summary. Both evidence directories are needed for the figures in this note; the counts artefact alone
-  gives 9,752 lines with gold and the names artefact adds twenty-two. `--book`, `--limit`, `--glide-i`,
-  `--glide-u`, `--join`, `--count-penalty` and `--division-penalty` set the run and the prices.
+  summary. All three evidence directories are needed for the figures in this note; the counts artefact
+  alone gives 9,755 lines with gold and 9,680 with pedecerto, and the names artefact adds twenty-two
+  and twenty-three. `--book`, `--limit`, `--glide-i`,
+  `--glide-u`, `--join`, `--count-penalty`, `--division-penalty`, `--unsupported-long` and
+  `--caesura-cost` set the run and the prices.
+- The nucleus table is built with `spike/mine_nuclei.py`, which counts every adjacent pair of vowel
+  letters in the corpus outside the Aeneid and records how many tokens put the two inside one syllable
+  against how many put a boundary between them, at each of the two positions that matter. It writes
+  `artefacts/nuclei-corpus/nuclei.jsonl` and its manifest in one command, and the scanner reads it with
+  `--nuclei`. Without the flag the join price is the flat one the orthography states, which is the
+  price the earlier figures were measured at.
 - The gap report is `spike/mismatches.py`, which writes `artefacts/aeneid-gaps.txt`: the price table the
   run was charged at, a summary of the whole run, and then one aligned block per line showing the
   scanner, gold and pedecerto mark by mark. Each block names the kind of the first difference and the

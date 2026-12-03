@@ -82,17 +82,17 @@ look healthy while a line carries one error that moves every weight after it.
 
 | | lines | share |
 |---|---|---|
-| `ok` | 9,817 | 99.2017% |
-| `hypermetric` | 17 | 0.1718% |
-| `partial` | 58 | 0.5861% |
-| `unscannable` | 4 | 0.0404% |
-| weight sequence agrees with gold, anceps free | 9,813 | 99.1613% |
+| `ok` | 9,823 | 99.2623% |
+| `hypermetric` | 15 | 0.1516% |
+| `partial` | 56 | 0.5659% |
+| `unscannable` | 2 | 0.0202% |
+| weight sequence agrees with gold, anceps free | 9,824 | 99.2724% |
 | of those, forgiven as one vowel pair either way | 32 | 0.3234% |
-| weight sequence agrees with gold, anceps free, forgiven | 9,845 | 99.4846% |
-| weight sequence identical to gold | 6,262 | 63.2781% |
-| syllable count agrees with gold | 9,824 | 99.2724% |
-| weight sequence agrees with pedecerto, anceps free | 9,730 | 98.3226% |
-| syllable count agrees with pedecerto | 9,741 | 98.4337% |
+| weight sequence agrees with gold, anceps free, forgiven | 9,856 | 99.5958% |
+| weight sequence identical to gold | 9,430 | 95.2910% |
+| syllable count agrees with gold | 9,834 | 99.3735% |
+| weight sequence agrees with pedecerto, anceps free | 9,739 | 98.4135% |
+| syllable count agrees with pedecerto | 9,749 | 98.5231% |
 | gold agrees with pedecerto | 9,784 | 98.8682% |
 
 The last position of a line is an anceps, which admits either weight, so the agreement rows leave it
@@ -104,18 +104,18 @@ remaining 1.13% of lines under both. That the two independent oracles sit within
 other against the scanner's answer is also the check that the measurement is not an artefact of
 either.
 
-Thirty-three further lines differ from gold only in ways the report calls forgiven: one vowel pair the
+Thirty-two further lines differ from gold only in ways the report calls forgiven: one vowel pair the
 corpus divides either way — `Trōia` as two syllables where gold has three, `cui` as two where gold
 has one — or a macron the oracle prints and we do not, where both readings weigh the syllable heavy,
 or the syllable a hypermetric line hands to the verse after it. Gold is therefore agreed with exactly
-on 9,777 lines and once those are forgiven on 9,810, and the gap report prints both figures with the
-forgiven rows visible rather than folded silently into either side. **86 lines disagree with gold
-after them**, of which 9 are supported by pedecerto and 77 by neither oracle.
+on 9,824 lines and once those are forgiven on 9,856, and the gap report prints both figures with the
+forgiven rows visible rather than folded silently into either side. **40 lines disagree with gold
+after them**, of which 7 are supported by pedecerto and 33 by neither oracle.
 
 The gap report counts every line exactly once, into both oracles agreeing, gold alone, pedecerto
 alone, neither agreeing where the two oracles agree with each other, and neither agreeing where they
-disagree. Those five cells come to 9,896 and the report prints the total under them: 9,694, 116, 9,
-68 and 9. A total that missed the line count would be a fault in the counting rather than a fact
+disagree. Those five cells come to 9,896 and the report prints the total under them: 9,732, 124, 7,
+30 and 3. A total that missed the line count would be a fault in the counting rather than a fact
 about the scan, and it is printed so that it cannot pass unremarked.
 
 Elision is stated per syllable and per site rather than per word, because it is the one phenomenon
@@ -204,46 +204,47 @@ published, which `docs/data.md` already records.
 ## 6. Where the remaining errors are
 
 After the counts artefact, the names artefact, the price on a contradicted count, the price on a
-division the corpus draws elsewhere, the price on a vowel made long on no evidence and the price a
-fragment pays for breaking at a foot end, 51 lines disagree with gold. The gap report names the kind
-of the first difference rather than the first word alone, and the kinds come out of the record's own
-fields: an elision is a difference an elision explains, a syllable count is a difference in how many
-syllables a word occupies, a weight is a difference before the word's last syllable, and a word-final
-weight is the one weight the line rather than the word decides.
+division the corpus draws elsewhere, the price on a vowel made long on no evidence, the price a
+fragment pays for breaking at a foot end and the price of joining a pair of vowels, 40 lines
+disagree with gold. The gap report names the kind of the first difference rather than the first word
+alone, and the kinds come out of the record's own fields: an elision is a difference an elision
+explains, a syllable count is a difference in how many syllables a word occupies, a weight is a
+difference before the word's last syllable, and a word-final weight is the one weight the line rather
+than the word decides.
 
 | first difference | lines |
 |---|---|
-| an elision on one side and not the other | 17 |
-| a syllable count | 11 |
-| a weight inside the word | 11 |
-| a word-final weight, settled by the next word | 12 |
+| an elision on one side and not the other | 15 |
+| a syllable count | 7 |
+| a weight inside the word | 10 |
+| a word-final weight, settled by the next word | 8 |
 
-Where the first difference is a weight, 19 lines have the scanner heavy where gold makes the syllable
-light and 4 the other way, counting only the first weight that differs on each line. The scanner is
-therefore nearly five times as likely to over-weigh that syllable as to under-weigh it, which points
-at the coda rule rather than at a missing vowel length.
+Where the first difference is a weight, 12 lines have the scanner heavy where gold makes the syllable
+light and 6 the other way, counting only the first weight that differs on each line. The scanner is
+therefore twice as likely to over-weigh that syllable as to under-weigh it, which points at the coda
+rule rather than at a missing vowel length.
 
 The report also asks which artefacts hold an entry for the word a line diverges at, because a word no
 artefact holds is a gap to fill and a word one holds is a disagreement to settle.
 
 | the diverging word is held | lines |
 |---|---|
-| by both artefacts | 6 |
+| by both artefacts | 5 |
 | by the counts, not by the names | 12 |
 | by the names, not by the counts | 0 |
-| by neither | 33 |
+| by neither | 23 |
 
 The look-up is the token as printed, so `mōlīrīve` counts as unheld even though the scanner reaches
 its scansion through the host `mōlīrī`; the figures are a lower bound on the evidence actually
-available, not an upper one. Read by kind they are sharp. Nine of the 11 syllable-count differences
-turn on a form no artefact holds, and ten of the 12 word-final ones do, which is where the lexicon work
-has to go. The inside-word class runs the other way: 6 of its 11 lines are held, so that class is a
-rule to correct rather than evidence to acquire.
+available, not an upper one. Read by kind they are sharp. Six of the 7 syllable-count differences
+turn on a form no artefact holds, and six of the 8 word-final ones do, which is where the lexicon
+work has to go. The inside-word class runs the other way: 6 of its 10 lines are held, so that class is
+a rule to correct rather than evidence to acquire.
 
-The count differences are concentrated rather than scattered: 11 lines over 10 distinct words, with
-`āera` taking two lines and the rest one each — `lychnī`, `Grȳnēus`, `āeris`, `Samothrācia`,
-`Paeoniīs`, `sēmihominis`, `Daucia`, `obruimur` and `interluit`. Most are Greek names and
-Greek-flavoured words, and the Latin residue is `obruimur` and `interluit`.
+The count differences are concentrated rather than scattered: 7 lines over 6 distinct words, with
+`āera` taking two lines and the rest one each — `lychnī`, `Grȳnēus`, `āeris`, `sēmihominis`,
+`obruimur` and `interluit`. Most are Greek names and Greek-flavoured words, and the Latin residue is
+`obruimur` and `interluit`.
 
 A fragment is reported by what its words are, not by what would fill a foot. `audierit!` is four
 syllables, `Swww`, and the cheapest reading the word offers at cost 1; a reading that made `di` and
@@ -254,7 +255,7 @@ the template, and the last syllable stands where the verse stops, unweighted, be
 to settle it. The rule costs nothing against either oracle, since the position it frees is the one the
 measurement already drops, and among the fragment parses themselves it prefers a break after an arsis
 to a break at a foot end, which is where gold's own fragments stop forty-eight times of fifty-eight:
-55 of the 58 fragments agree with gold, where the 55 that were fragments before agreed on 45.
+55 of the 56 fragments agree with gold, where the 55 that were fragments before agreed on 45.
 
 That is the class the names artefact addresses and cannot finish. `artefacts/names-aeneid` holds
 7,846 forms and, beside them, 3,712 lemmas over 116,042 tokens with the corpus's division kept as
@@ -285,10 +286,28 @@ the cases where position alone decides. Even so the shape is clear: `b`, `l`, `r
 resyllabified, `x` never is, and `c`, `n` and `s` are genuinely divided. Making that a priced choice
 is a phonology decision for the M3 note rather than a number to tune here.
 
-The inside-word class is the same question one syllable in: `Dardanis`, `īnsulae` and `mediāque` are
-heavy where gold makes them light, and `obsidet` and `prōice` are light where gold makes them heavy.
-A rule that counts the consonants closing a syllable together with those opening the next is right
-for `x` and `ns` and too generous where the cluster is a stop and a liquid.
+The inside-word class is the same question one syllable in: `īnsulae`, `mediāque`, `nīgrā` and
+`Dardanis` are heavy where gold makes them light, and `prōice`, `abit` and `sēnior` are light where
+gold makes them heavy. A rule that counts the consonants closing a syllable together with those
+opening the next is right for `x` and `ns` and too generous where the cluster is a stop and a liquid.
+One part of the class was a bug and is fixed: the stop-plus-liquid test read the first two letters of
+the onset, so `thr`, `phr` and `chr` were a stop and an `h` rather than a stop and a liquid, and
+`barathrī` came out `wSS` where gold divides `ba|ra|thrī` and the line then had no parse at all.
+Skipping `h` when the liquid is looked for, as the closing rule already did, is worth seven lines
+with gold and seven with pedecerto.
+
+A pair of adjacent vowels is now priced by what the corpus does with the pair rather than by which
+letter it is. `artefacts/nuclei-corpus` records, for each pair and for each of the positions that
+matter, how many tokens put the two letters inside one syllable against how many put a boundary
+between them: `ae` 99.82%, `ue` 99.38%, `ui` 81.50%, `au` 63.44%, `iu` 34.90%, `io` 12.37% and
+`-io` at a word end 2.14%, `ea` 1.15%, `ii` 0.50%. The flat join price said only that silence is not
+evidence for a diphthong; the table says which pairs the corpus joins and which it divides, and a
+consonantal `i` or `u` before a vowel is priced by the same share, because it is the same merge read
+with the consonant in the onset. The price is `NUCLEUS_MAX_COST` weighted by the share that divides
+the pair, so `ae` is free and a word-final `io` costs the whole of it. That is worth four lines with
+gold and two with pedecerto, and it is what fixes `subiciō`: `su|bic|io` merges `io` at a word end,
+where the corpus does so in two tokens of a hundred, so `sub|i|ci|o` now wins on price and the
+weights come out `Sww` as gold has them.
 
 Four lines have no parse at all and are reported rather than forced, which is what the four-status
 scheme is for.
