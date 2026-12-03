@@ -12,15 +12,13 @@
 # the group is one onset (Allen pp. 23ff.); the corpus divides ma-gnus so, 11,809 times
 # against 87, and that reading is kept as the default.
 #
-# x and z stand for two consonants each, cs and dz (Allen p. 45), so the syllable before
-# them is heavy and they divide as if the two consonants were written. The spelling is
-# not touched: rewriting x to cs is a stage of its own, and division only needs to know
-# how many consonants there are.
-#
-# The two sounds count where the letter stands inside a syllable group and not where it
-# opens a word, because a word-initial letter belongs to the word that follows: `pōnite
-# spēs` is heavy on `te` from two written consonants, and `nemorōsa Zacynthos` is light on
-# `sa`, which the corpus weighs heavy in 0 tokens of the 12 it attests before a `z`.
+# x and z stand for two consonants each, cs and dz (Allen p. 45), and the two sounds do their work
+# in the syllable the letter sits in and the one it heads: `ax|is` is heavy on the `x` of its coda,
+# and `a|xis` is light on the `a` before it. They reach no further back than a coda consonant
+# would, so a word-initial `z` weights nothing: `nemorōsa Zacynthos` is light on `sa`, which the
+# corpus weighs heavy in 0 tokens of the 12 it attests before a word-initial `z`. The spelling is
+# not touched: rewriting x to cs is a stage of its own, and division only needs to know how many
+# consonants there are.
 # Onsets are listed because the set is short and closed: the inventory below is every
 # cluster that begins a Latin word in the corpus, with the number of words it begins.
 # Clusters attested only at the head of words the source has run together are left out,
@@ -34,14 +32,6 @@ letters = "iu"
 consonantal_cost = 0
 vocalic_cost = 1
 source = "consonantal u is a consonant for division, aduenio, subuenio (Allen p. 17 n. 3); gold reads it consonantal 29,785 to 103 for u and 4,096 to 2,181 for i, 2026-11-29"
-
-[[double]]
-letters = "x"
-source = "x stands for cs (Allen p. 45), so it closes the syllable before it"
-
-[[double]]
-letters = "z"
-source = "z stands for a double consonant, dz (Allen p. 45)"
 
 # The aspirated plosives of Greek are single consonants written with two letters (Allen p. 40),
 # so the whole digraph heads the next syllable or closes the previous one. Greek words in the

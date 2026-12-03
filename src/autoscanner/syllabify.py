@@ -11,8 +11,10 @@ preceding syllable, and a plosive plus a liquid may go either way. Allen's own c
 rules fix quantity rather than the exact boundary, is why the boundary is ranked and not decided.
 
 A digraph that stands for one consonant counts as one consonant for division: ``ph``, ``th`` and
-``ch`` are the aspirated plosives of Greek, single sounds written with two letters (Allen, p. 40),
-and Greek zeta is a double consonant written with one letter, which the ``double`` table handles.
+``ch`` are the aspirated plosives of Greek, single sounds written with two letters (Allen, p. 40).
+A letter that stands for two consonants, ``x`` and ``z``, closes the syllable it sits in and heads
+the syllable after it, never the syllable before the one it heads, so it divides by the same shares
+as any other run of consonants and needs no table of its own.
 
 Nothing here reads the character a letter was printed as. The input is a normalised word, which
 has already normalised ``v`` to ``u``, ``j`` to ``i``, and Greek script to Latin letters, so a text
@@ -62,7 +64,6 @@ class SyllableRules:
     name: str
     onsets: frozenset[str]
     indivisible: tuple[str, ...]
-    doubles: frozenset[str]
     singles: frozenset[str]
     muta_cum_liquida: str
     consonantal_cost: int
@@ -172,9 +173,6 @@ def load_rules(path: Path) -> SyllableRules:
     indivisible = tuple(
         _text(entry, 'letters', 'an indivisible cluster') for entry in data.get('indivisible', [])
     )
-    doubles = frozenset(
-        _text(entry, 'letters', 'a double consonant') for entry in data.get('double', [])
-    )
     singles = frozenset(
         _text(entry, 'letters', 'a single sound') for entry in data.get('single', [])
     )
@@ -189,7 +187,6 @@ def load_rules(path: Path) -> SyllableRules:
         name=str(boundary.get('name', path.stem)),
         onsets=onsets | frozenset(indivisible),
         indivisible=indivisible,
-        doubles=doubles,
         singles=singles,
         muta_cum_liquida=_text(boundary, 'muta_cum_liquida', 'the boundary table'),
         consonantal_cost=_integer(ambiguous, 'consonantal_cost', 'the ambiguity table'),
@@ -420,9 +417,6 @@ def _boundary_choices(span: str, rules: SyllableRules) -> list[tuple[int, int, s
     Returns:
         Each option as onset length, cost and a tag.
     """
-    if len(span) == 1 and span in rules.doubles:
-        # Two consonants written as one: the first closes the syllable, as if expanded.
-        return [(0, 0, f'double:{span}'), (1, 1, f'onset:{span}')]
     if span in rules.singles:
         # Two letters written for one consonant: it heads the next syllable, or closes this one.
         # The reading that splits the digraph stays in the lattice, since gold uses it for a

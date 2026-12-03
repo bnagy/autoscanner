@@ -22,12 +22,12 @@ and said it should float until the experiments produce evidence.
 hexameter template, and `spike/scan_aeneid.py` runs it over the whole Aeneid and measures the result
 against gold and against pedecerto. On all 9,896 lines it reports 9,822 as scanned, 15 as
 hypermetric, 57 as fragments and 2 as unscannable, and it agrees with gold about the weight sequence
-on 9,829 lines, 99.32%, and with pedecerto on 9,742, 98.44%, counting the line-final anceps as free.
+on 9,826 lines, 99.29%, and with pedecerto on 9,739, 98.41%, counting the line-final anceps as free.
 A further 32 lines differ from gold only by a division the corpus reads either way, by a macron gold
 prints and we do not, or by the syllable a hypermetric verse hands to the next, and forgiving those
-brings the gold figure to 9,861, 99.65%; the gap report prints both figures with the forgiven rows
-visible rather than folded silently into either side. Of the 35 lines that disagree still, 7 are
-supported by pedecerto and 28 by neither oracle. The two oracles agree with each other on 98.87% of
+brings the gold figure to 9,859, 99.63%; the gap report prints both figures with the forgiven rows
+visible rather than folded silently into either side. Of the 37 lines that disagree still, 7 are
+supported by pedecerto and 30 by neither oracle. The two oracles agree with each other on 98.87% of
 lines, so the ceiling is high and what remains is the scanner's. The numbers, the price experiments
 and the error taxonomy are in [`design/spike-report.md`](design/spike-report.md), which now also says
 which artefacts hold the word each line diverges at.
@@ -190,19 +190,19 @@ scheduled and nothing implements it.
   command, and the scanner reads it with `--clusters`. A coda of two or more consonants is then charged
   in proportion to the share of the run the corpus gives that cut, which is what prices `obr|` in
   `obruimur` and turns 2.411 into the line gold has.
-- The doubled letters are measured with `spike/mine_doubles.py`, which counts, for `x` and `z`, how
-  often the corpus puts the letter in the coda of the syllable before it and how often at the head of
-  the one after, and then counts every word break by the onset that follows it and by the length the
-  lexicon gives the final vowel. It writes `artefacts/doubles-corpus/doubles.jsonl`. What it says is
-  that `z` never closes a syllable inside a word (123 heads to none) and that the syllable before it
-  is heavy anyway, 122 of 123, which is Allen's p. 45 doing its work through the onset: the letter is
-  two consonants for quantity inside a word and needs no coda. At a break it is one written letter and
-  makes no position at all, 0 of 12 where the vowel is short, which is why `position.opening` now
-  counts the head of the next word by the letters written there and `closing` stays for codas. The
-  table itself is read by nothing; its figures are in
-  [`design/spike-report.md`](design/spike-report.md) §6, and the one question it leaves open — a
-  word-initial `st`, `sp` or `sc` is heavy in only about two fifths of the tokens that could show it,
-  where the scanner offers heavy alone — is [`ideas/break-position-licence.md`](ideas/break-position-licence.md).
+- A doubled letter counts its two sounds in the syllable it sits in and the one it heads, and no
+  further. `closing` keeps `x` and `z` at two for a coda, which is what weighs the syllable before an
+  internal `x` heavy in 8,822 tokens of 8,851; `opening` counts every onset by the letters written
+  there, so `a|xis` is light and `nemorōsa Zacynthos` is light on `sa`, 0 tokens of 12 weighing it
+  heavy before a word-initial `z`. The division follows the mined shares (`x` at 0+1 in 8,940 of
+  12,271, `z` at 0+1 in 149 of 149), so a single letter between vowels heads the syllable after it
+  unless something pays for the coda. `spike/mine_doubles.py` measures both places and writes
+  `artefacts/doubles-corpus/doubles.jsonl`, which nothing reads; the figures are in
+  [`design/spike-report.md`](design/spike-report.md) §6. The rule fixed 3.270 and 8.14 and cost three
+  lines, `gāza` (2.763), `omnīs exit` (5.492) and `āvēxēre` (2.179), each a place where the doubled
+  letter had been standing in for a length the lexicon states wrongly or a division we price wrongly.
+  The question §6 leaves open, a word-initial `st`, `sp` or `sc` being heavy in only about two fifths
+  of the tokens that could show it, is [`ideas/break-position-licence.md`](ideas/break-position-licence.md).
 - The gap report is `spike/mismatches.py`, which writes `artefacts/aeneid-gaps.txt`: the price table the
   run was charged at, a summary of the whole run, and then one aligned block per line showing the
   scanner, gold and pedecerto mark by mark. Each block names the kind of the first difference and the

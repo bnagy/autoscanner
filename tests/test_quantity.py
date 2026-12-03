@@ -167,15 +167,17 @@ def test_the_opening_count_follows_the_letters_written(position: PositionRules) 
     assert position.opening('thr') == 2
 
 
-def test_a_word_initial_double_letter_leaves_the_syllable_before_it_light(
+def test_a_doubled_letter_reaches_no_further_back_than_a_single_one(
     position: PositionRules,
 ) -> None:
-    """`nemorōsa Zacynthos` leaves `sa` light, and `pōnite spēs` leaves `te` heavy.
+    """`nemorōsa Zacanthos` leaves `sa` light, and `ax|is` is heavy on the coda alone.
 
-    The head of the next word belongs to that word, so it counts by the letters written there: the
-    `z` of `Zacynthos` opens a syllable once and closes nothing, while the `sp` of `spēs` is two
-    written consonants. A word-final consonant still closes the syllable with either of them, since
-    `n` in `nōmen` and the `z` that follows it are two consonants between them.
+    A letter's standing for two sounds is a fact about the syllable it closes and the one it heads,
+    never about the syllable before the one it opens: the `z` of `Zacynthos` opens a syllable once
+    and leaves the `a` before it light, which is what the corpus does in all twelve tokens it
+    attests where that vowel is short, while the `sp` of `spēs` is two written consonants and the
+    corpus weighs the syllable before it heavy in ten of twenty-five. A word-final consonant still
+    closes the syllable with either, since `n` and the `z` after it are two consonants between them.
     """
     short = Nucleus(
         letters='a',
@@ -185,15 +187,21 @@ def test_a_word_initial_double_letter_leaves_the_syllable_before_it_light(
         length=Length.SHORT,
         evidence='',
     )
-    assert [
-        weight for weight, _, _ in weight_options(short, '', '', False, position, 'z')
-    ] == [Weight.SHORT]
-    assert [
-        weight for weight, _, _ in weight_options(short, '', '', False, position, 'st')
-    ] == [Weight.LONG]
-    assert [
-        weight for weight, _, _ in weight_options(short, 'n', '', False, position, 'z')
-    ] == [Weight.LONG]
+    assert [weight for weight, _, _ in weight_options(short, '', 'z', False, position)] == [
+        Weight.SHORT
+    ]
+    assert [weight for weight, _, _ in weight_options(short, '', 'x', False, position)] == [
+        Weight.SHORT
+    ]
+    assert [weight for weight, _, _ in weight_options(short, '', 'st', False, position)] == [
+        Weight.LONG
+    ]
+    assert [weight for weight, _, _ in weight_options(short, 'n', 'z', False, position)] == [
+        Weight.LONG
+    ]
+    assert [weight for weight, _, _ in weight_options(short, 'x', '', False, position)] == [
+        Weight.LONG
+    ]
 
 
 def test_a_closed_syllable_is_heavy_on_any_vowel(

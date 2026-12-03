@@ -166,18 +166,18 @@ class PositionRules:
         return total
 
     def opening(self, run: str) -> int:
-        """Return how many consonants *run* contributes when it opens the next word.
+        """Return how many consonants *run* contributes when it opens a syllable.
 
-        A letter is one consonant however many sounds it stands for, because it belongs to the word
-        that follows: only letters at the head of that word weight the syllable before it, and a
-        doubled letter is written once. `nemorōsa Zacynthos` keeps the `a` light on the corpus's
-        practice, which weighs such a syllable heavy in 0 tokens of 12 before `z` and 0 in the
-        Aeneid, where `sp` in `pōnite spēs` is two written consonants and the corpus weighs the
-        syllable heavy in 10 of 25. A digraph counts once, since it is one sound written twice, and
-        `h` counts not at all.
+        A letter is one consonant however many sounds it stands for. A doubled letter closes the
+        syllable it sits in and heads the next one, but it does not reach back any further than a
+        single consonant would: `a|xis` is light on the corpus's practice in the tokens the lexicon
+        leaves short, where `ax|is` is heavy because `x` stands in the coda of the syllable before
+        it, which is what any coda consonant does and no more. `nemorōsa Zacynthos` is light on `sa`
+        for the same reason, 0 tokens of 12 weighing it heavy before a word-initial `z`. A digraph
+        counts once, since it is one sound written twice, and `h` counts not at all.
 
         Args:
-            run: The consonants that open the next word.
+            run: The consonants that open a syllable, in this word or the next.
 
         Returns:
             The number of consonants the run contributes.
@@ -774,12 +774,7 @@ def _rule_lengths(
 
 
 def weight_options(
-    nucleus: Nucleus,
-    coda: str,
-    next_onset: str,
-    final: bool,
-    rules: PositionRules,
-    boundary: str = '',
+    nucleus: Nucleus, coda: str, next_onset: str, final: bool, rules: PositionRules
 ) -> tuple[tuple[Weight, int, str], ...]:
     """Return the weights a syllable may carry, with the cost of each reading.
 
@@ -789,18 +784,17 @@ def weight_options(
     and nothing after it leaves the vowel short, which is what `adhūc` shows, since `h` neither
     closes a syllable nor counts towards position.
 
-    *boundary* is the head of the next word, which belongs to that word and not to this one, so it
-    is counted by the letters written there rather than by the sounds they stand for: a doubled
-    letter opens a syllable once, and `z` before `nemorōsa`'s `a` leaves it light, which is what the
-    corpus does in every token it weighs.
+    The coda is counted by its sounds and the onset that follows by its letters: a doubled letter
+    closes the syllable it stands in and heads the next one, where it is one consonant and reaches
+    back no further than that. `ax|is` is heavy from the coda `x`, and `a|xis` light, and so is
+    `nemorōsa` on its `a` before the `Z` of `Zacynthos`.
 
     Args:
         nucleus: The syllable's nucleus, with its length.
         coda: The consonants that close the syllable.
-        next_onset: The consonants that open the next syllable of the same word.
+        next_onset: The consonants that open the next syllable, in this word or the next.
         final: Whether this is the word's last syllable, whose weight is deferred.
         rules: The position rules in force.
-        boundary: The consonants that open the next word, counted by the letters written.
 
     Returns:
         Each weight with its cost and a tag naming what decided it.
@@ -808,11 +802,11 @@ def weight_options(
     if final:
         return ((Weight.UNKNOWN, 0, 'final-syllable'),)
     closed = rules.closing(coda)
-    if closed >= 1 and closed + rules.closing(next_onset) + rules.opening(boundary) >= 2:
+    if closed >= 1 and closed + rules.opening(next_onset) >= 2:
         return ((Weight.LONG, 0, 'closed'),)
     tag = 'diphthong' if nucleus.kind is NucleusKind.DIPHTHONG else 'long-vowel'
-    if rules.closing(next_onset) + rules.opening(boundary) >= 2:
-        if _stop_plus_liquid(next_onset + boundary):
+    if rules.opening(next_onset) >= 2:
+        if _stop_plus_liquid(next_onset):
             if nucleus.length is Length.LONG:
                 return ((Weight.LONG, 0, tag),)
             return ((Weight.SHORT, 0, 'muta-cum-liquida'), (Weight.LONG, 1, 'position'))
