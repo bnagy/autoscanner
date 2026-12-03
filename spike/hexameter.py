@@ -134,10 +134,11 @@ JOIN_COST = 1
 #: open and exactly the question a line is broken by. The charge is per syllable of difference, so a
 #: reading one syllable away stays available and a reading two away is a last resort. It is a price
 #: and never a filter, because a form the corpus uses one way may still be used another in a line
-#: whose metre leaves no choice. Forty is where the gain stops: on the Aeneid, seventy-one lines are
-#: fixed at twenty over ten, forty fixes one more than twenty, and eighty fixes exactly what forty
-#: does, measured 2026-12-01.
-COUNT_PENALTY = 40
+#: whose metre leaves no choice. Twenty is where the gain stops now that the division is priced as
+#: well: on the Aeneid, ten agrees with gold on 9,748 lines, twenty on 9,777, forty on 9,777 and
+#: eighty on 9,777, measured 2026-12-02. Forty was the figure before the division carried evidence
+#: of its own, and it is twenty now because the boundary was doing part of the count's work.
+COUNT_PENALTY = 20
 
 #: What the decoder refunds for a vowel the evidence never spoke about, and what it charges once
 #: for the silence.
@@ -1375,6 +1376,47 @@ def _solve(
 
 
 
+def _fragment(options: Sequence[Sequence[Option]]) -> tuple[int, tuple[Option, ...]] | None:
+    """Return the cheapest parse of a line that is a fragment, or None when none places.
+
+    A fragment is a verse whose words stop before the template is filled, so its last syllable
+    stands where the verse stops and nothing follows to settle it. The words before it are still
+    held to the template, but the last syllable is left outside it rather than made to carry a
+    weight the metre only wants in order to fill a foot: `audierit!` is four syllables, `Swww`, and
+    a reading that made `di` and `e` long would fill two spondees, which is a worse account of the
+    word than one that leaves its final syllable open. Both placements are tried and the cheaper
+    kept, so a fragment the template admits more cheaply whole is scanned exactly as it was.
+
+    Args:
+        options: One tuple of options per word.
+
+    Returns:
+        The cost of the parse and the option chosen for each word, or None when no parse places.
+    """
+    whole = _solve(options, lambda state: 0)
+    head, last = options[:-1], options[-1]
+    originals: list[Option] = []
+    trimmed: list[Option] = []
+    for option in last:
+        if len(option.weights) <= 1:
+            continue
+        originals.append(option)
+        trimmed.append(
+            replace(option, weights=option.weights[:-1], syllables=option.syllables[:-1])
+        )
+    open_end = _solve((*head, tuple(trimmed)), lambda state: 0) if trimmed else None
+    if open_end is None:
+        return whole
+    if whole is not None and whole[0] <= open_end[0]:
+        # Placing the last syllable whole costs no more, so the fragment stands as it was.
+        return whole
+    cost, path = open_end
+    for index, option in enumerate(trimmed):
+        if option == path[-1]:
+            return cost, (*path[:-1], originals[index])
+    return cost, path
+
+
 def _prune(option: Option) -> Option | None:
     """Return the same option with its last syllable left outside the template.
 
@@ -1561,7 +1603,7 @@ def scan_line(tokens: Sequence[Token], reader: Reader) -> Scan:
     desperate = _solve(_option_sets(tokens, reader, desperate=True), completion_cost)
     if desperate is not None:
         return replace(_result(desperate, OK), licences=_licences(tokens, desperate[1]))
-    found = _solve(options, lambda state: 0)
+    found = _fragment(options)
     if found is None or sum(len(option.weights) for option in found[1]) < 2:
         return Scan(
             status=UNSCANNABLE,

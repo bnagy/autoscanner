@@ -21,12 +21,12 @@ and said it should float until the experiments produce evidence.
 **The scanning experiment now has a scanner.** `spike/hexameter.py` composes the lattice with the
 hexameter template, and `spike/scan_aeneid.py` runs it over the whole Aeneid and measures the result
 against gold and against pedecerto. On all 9,896 lines it reports 9,817 as scanned, 17 as
-hypermetric, 55 as fragments and 7 as unscannable, and it agrees with gold about the weight sequence
-on 9,774 lines, 98.77%, and with pedecerto on 9,703, 98.05%, counting the line-final anceps as free.
+hypermetric, 58 as fragments and 4 as unscannable, and it agrees with gold about the weight sequence
+on 9,777 lines, 98.80%, and with pedecerto on 9,703, 98.05%, counting the line-final anceps as free.
 A further 33 lines differ from gold only by a division the corpus reads either way, by a macron gold
 prints and we do not, or by the syllable a hypermetric verse hands to the next, and forgiving those
-brings the gold figure to 9,807, 99.10%; the gap report prints both figures and keeps the forgiven
-rows visible. Of the 89 lines that disagree still, 9 are supported by pedecerto and 80 by neither
+brings the gold figure to 9,810, 99.13%; the gap report prints both figures and keeps the forgiven
+rows visible. Of the 86 lines that disagree still, 9 are supported by pedecerto and 77 by neither
 oracle. The two oracles agree with each other on 98.87% of lines, so the ceiling is high and
 what remains is the scanner's. The numbers, the price experiments and the error taxonomy are in
 [`design/spike-report.md`](design/spike-report.md), which now also says which artefacts hold the word
@@ -37,20 +37,21 @@ each line diverges at.
 records the syllable count the corpus uses each hard form with, for forms whose letters leave the count
 open. Mined from everything except the Aeneid it keeps 34,527 forms over 259,735 of the corpus's
 268,761 hard tokens, and enters the decoder as a price rather than a filter. Raising that price from
-ten to forty, where it saturates, is worth 71 lines on its own: ten agrees with gold on 9,674 lines,
-twenty on 9,745, forty on 9,746, and eighty fixes exactly what forty does. The counts are knowledge
+ten to twenty, where it now saturates, is worth 29 lines on its own: ten agrees with gold on 9,748
+lines, twenty on 9,777, and forty and eighty fix exactly what twenty does. The counts are knowledge
 about a word rather than a preference about readings, so they belong beside the lexicon rather than
 among the decoder's costs.
 
 **The division the artefact records is now read, and it is the only phonotactic evidence learned from
 the whole corpus.** Each entry carries the division the corpus uses the form with, and until
 2026-12-02 only the count was consumed. A boundary that the corpus draws elsewhere now costs four,
-which is the smallest price that captures the whole gain: gold agreement is 9,767 lines with it off,
-9,774 at four, 9,773 at ten and twenty and 9,774 at forty. The number of Aeneid tokens divided where
-the artefact divides them elsewhere falls from 424 to 18. The case behind it is `puluis`, which the
-corpus divides `pul|vis` in thirty of thirty tokens outside the Aeneid and which the lattice was
-reading `pu|luis`, because a division that makes the `u` a consonant could not use the lexicon's entry
-while one that made it a vowel could.
+which is the last price at which both oracles improve together: gold agreement is 9,769 lines with it
+off, 9,777 at four and at ten, and 9,778 at twenty and forty, while pedecerto gives 9,694, 9,703,
+9,703, 9,702 and 9,702 over the same runs. The number of Aeneid tokens divided where the artefact
+divides them elsewhere falls from 424 to 18. The case behind it is `puluis`, which the corpus divides
+`pul|vis` in thirty of thirty tokens outside the Aeneid and which the lattice was reading `pu|luis`,
+because a division that makes the `u` a consonant could not use the lexicon's entry while one that
+made it a vowel could.
 
 **Two findings from that run bear on M3.** The first is that the interface between lattice and decoder
 has to expose three things rather than one: a word's last weight is left open for the line to settle,
@@ -184,8 +185,9 @@ scheduled and nothing implements it.
   division kept as printed so that `v` and `u` stay apart: `Euander` divides `E|van|der` and `Eurus`
   divides `Eu|rus`, which is the whole of what a borrowed name's scansion has to say and the reason
   a class rule about Greek diphthongs was wrong. That is 3,712 lemmas over 116,042 tokens, and
-  scanning the Aeneid against the artefact gives 9,755 lines agreeing with gold and 9,684 with
-  pedecerto, against 9,746 and 9,673 for the counts artefact alone, measured 2026-12-02.
+  scanning the Aeneid against the artefact gives 9,777 lines agreeing with gold and 9,703 with
+  pedecerto, against 9,755 and 9,680 for the counts artefact alone, so the names artefact adds
+  twenty-two lines and twenty-three, measured 2026-12-02.
 
 - Readings the rules cannot produce are kept as knowledge in
   `knowledge/syllabify/compressions.toml`, each with the count that supports it: `dehinc` scanned as
@@ -208,6 +210,12 @@ scheduled and nothing implements it.
   as a unit, whether definitions ever take parameters, whether the event list is complete, whether `.`
   is emitted after every word, and whether a matcher may see anceps in its input.
 
+- A fragment of a verse is reported by what its words are, not by what would fill a foot. The template
+  has no position after the line's last syllable to check it against, so that syllable is left outside
+  it rather than made heavy to complete a foot: `audierit!` is four syllables, `Swww`, and a reading
+  that made `di` and `e` long would fill two spondees. Both placements are tried and the cheaper kept,
+  so a fragment the template admits whole is scanned exactly as it was. Of the 58 fragments under that
+  rule, 48 agree with gold; before it, 45 of 55 did.
 - Observations with evidence behind them that are not scheduled live in `docs/ideas/`, one note per
   idea, and `AGENTS.md` says what such a note carries. Four are open as of 2026-12-02: a false
   enclitic split on an unknown token ending in `-ne`, a lexicon entry whose lengths are counted per
