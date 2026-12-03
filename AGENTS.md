@@ -99,6 +99,20 @@ Four further rules, all of which have been broken in this repository's short his
 Every claim that a reader might want to check should name its source: a file path, a URL, a
 publication, or a measurement together with the date it was taken.
 
+## Replying in conversation
+
+A reply in conversation is prose. It states its answer in the first sentence, adds the one qualifier
+that changes the answer, and stops. Headings, bold run-in labels and one paragraph per point turn an
+answer into a document nobody asked for, and they make the reader assemble the argument out of
+labelled pieces; that is the failure described above, one register down. Two connected paragraphs of
+complete sentences read faster than six headed blocks that each carry a single clause, even when the
+paragraphs hold more words.
+
+Four habits to leave out of a reply: a heading before each point; a list whose items are a chain of
+reasoning rather than parallel facts; a closing summary that repeats what was just said; and a
+sentence that announces what is about to be done instead of doing it. A table earns its place only
+where the answer is numbers to compare.
+
 ## Conventions
 
 - The study of verse rhythm, and every pattern belonging to it, is spelled **meter** and never
