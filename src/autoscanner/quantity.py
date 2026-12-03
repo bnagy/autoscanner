@@ -45,6 +45,21 @@ TEXT_COST = 3
 GOLD_COST = 3
 UNKNOWN_COST = 4
 
+#: What the decoder charges for making a vowel long whose length nothing states.
+#:
+#: Silence is not evidence for length, so a vowel whose length no source gives is short, and a
+#: reading that makes it long is a decision that has to be paid for. Without the charge the two
+#: choices cost the same and the metre decides, which in a fragment means declaring every unknown
+#: vowel long to fill a foot: `Dardanidae` has four syllables and only `Dar` is settled, by
+#: position, so `SSSS` and `SwwS` cost the same and the template took the one that fills two
+#: spondees. A run of four long syllables on no evidence is not a reading Latin offers, and the
+#: price says so without naming any word. It survives the refund that pays silence once per word,
+#: because it prices a decision rather than an absence. Four is where the gain stops: with the count
+#: at forty and the division at four, gold agreement is 9,783 lines with this price off, 9,810 at
+#: two, 9,813 at four, 9,812 at six and 9,812 at eight, so the whole gain arrives by four and beyond
+#: it the decoder begins to prefer heavies the corpus would not, measured 2026-12-02.
+UNSUPPORTED_LONG_COST = 4
+
 #: The largest set of weightings any division may produce, as M1 bounds its own lattice.
 MAX_WEIGHTINGS = 64
 
@@ -757,7 +772,7 @@ def weight_options(
     if nucleus.length is Length.SHORT:
         return ((Weight.SHORT, 0, 'short-vowel'),)
     return (
-        (Weight.LONG, UNKNOWN_COST, 'unknown-vowel'),
+        (Weight.LONG, UNKNOWN_COST + UNSUPPORTED_LONG_COST, 'unknown-vowel'),
         (Weight.SHORT, UNKNOWN_COST, 'unknown-vowel'),
     )
 

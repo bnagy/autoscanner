@@ -86,13 +86,13 @@ look healthy while a line carries one error that moves every weight after it.
 | `hypermetric` | 17 | 0.1718% |
 | `partial` | 58 | 0.5861% |
 | `unscannable` | 4 | 0.0404% |
-| weight sequence agrees with gold, anceps free | 9,777 | 98.7975% |
-| of those, forgiven as one vowel pair either way | 33 | 0.3335% |
-| weight sequence agrees with gold, anceps free, forgiven | 9,810 | 99.1310% |
-| weight sequence identical to gold | 6,315 | 63.8137% |
-| syllable count agrees with gold | 9,799 | 99.0198% |
-| weight sequence agrees with pedecerto, anceps free | 9,703 | 98.0497% |
-| syllable count agrees with pedecerto | 9,719 | 98.2114% |
+| weight sequence agrees with gold, anceps free | 9,813 | 99.1613% |
+| of those, forgiven as one vowel pair either way | 32 | 0.3234% |
+| weight sequence agrees with gold, anceps free, forgiven | 9,845 | 99.4846% |
+| weight sequence identical to gold | 6,262 | 63.2781% |
+| syllable count agrees with gold | 9,824 | 99.2724% |
+| weight sequence agrees with pedecerto, anceps free | 9,730 | 98.3226% |
+| syllable count agrees with pedecerto | 9,741 | 98.4337% |
 | gold agrees with pedecerto | 9,784 | 98.8682% |
 
 The last position of a line is an anceps, which admits either weight, so the agreement rows leave it
@@ -203,47 +203,47 @@ published, which `docs/data.md` already records.
 
 ## 6. Where the remaining errors are
 
-After the counts artefact, the names artefact, the price on a contradicted count and the price on a
-division the corpus draws elsewhere, 86 lines disagree with gold. The gap report names the kind of
-the first difference rather than the first word alone, and the kinds come out of the record's own
+After the counts artefact, the names artefact, the price on a contradicted count, the price on a
+division the corpus draws elsewhere, the price on a vowel made long on no evidence and the price a
+fragment pays for breaking at a foot end, 51 lines disagree with gold. The gap report names the kind
+of the first difference rather than the first word alone, and the kinds come out of the record's own
 fields: an elision is a difference an elision explains, a syllable count is a difference in how many
 syllables a word occupies, a weight is a difference before the word's last syllable, and a word-final
 weight is the one weight the line rather than the word decides.
 
 | first difference | lines |
 |---|---|
-| an elision on one side and not the other | 18 |
-| a syllable count | 32 |
-| a weight inside the word | 18 |
-| a word-final weight, settled by the next word | 18 |
+| an elision on one side and not the other | 17 |
+| a syllable count | 11 |
+| a weight inside the word | 11 |
+| a word-final weight, settled by the next word | 12 |
 
-Where the first difference is a weight, 29 lines have the scanner heavy where gold makes the syllable
-light and 7 the other way, counting only the first weight that differs on each line. The scanner is
-therefore four times as likely to over-weigh that syllable as to under-weigh it, which points at the
-coda rule rather than at a missing vowel length.
+Where the first difference is a weight, 19 lines have the scanner heavy where gold makes the syllable
+light and 4 the other way, counting only the first weight that differs on each line. The scanner is
+therefore nearly five times as likely to over-weigh that syllable as to under-weigh it, which points
+at the coda rule rather than at a missing vowel length.
 
 The report also asks which artefacts hold an entry for the word a line diverges at, because a word no
 artefact holds is a gap to fill and a word one holds is a disagreement to settle.
 
 | the diverging word is held | lines |
 |---|---|
-| by both artefacts | 10 |
-| by the counts, not by the names | 16 |
-| by the names, not by the counts | 1 |
-| by neither | 59 |
+| by both artefacts | 6 |
+| by the counts, not by the names | 12 |
+| by the names, not by the counts | 0 |
+| by neither | 33 |
 
 The look-up is the token as printed, so `mōlīrīve` counts as unheld even though the scanner reaches
 its scansion through the host `mōlīrī`; the figures are a lower bound on the evidence actually
-available, not an upper one. Read by kind they are sharp. Thirty of the 32 syllable-count differences
-turn on a form no artefact holds, and 12 of the 18 word-final ones do, which is where the lexicon work
-has to go. The inside-word class runs the other way: 11 of its 18 lines are held, so that class is a
+available, not an upper one. Read by kind they are sharp. Nine of the 11 syllable-count differences
+turn on a form no artefact holds, and ten of the 12 word-final ones do, which is where the lexicon work
+has to go. The inside-word class runs the other way: 6 of its 11 lines are held, so that class is a
 rule to correct rather than evidence to acquire.
 
-The count differences are concentrated rather than scattered: 32 lines over 29 distinct words, with
-`inremeābilis`, `āera` and `Lāomedontiadēn` taking two lines each. Most are Greek names and
-Greek-flavoured words — `lychnī`, `Androgeī`, `Pēneleī`, `Grȳnēus`, `Dēmoleō`, `Amāzoniam`,
-`Agamemnoniāsque`, `Lāomedontia`, `Paeoniīs`, `Ēmathiōna`, `Hicetāoniusque` — and the Latin residue is
-`rēligiōsa`, `obruimur`, `āeris`, `Pōmetiōs`, `sulpureā`, `interluit`, `pervolitat` and `sēmihominis`.
+The count differences are concentrated rather than scattered: 11 lines over 10 distinct words, with
+`āera` taking two lines and the rest one each — `lychnī`, `Grȳnēus`, `āeris`, `Samothrācia`,
+`Paeoniīs`, `sēmihominis`, `Daucia`, `obruimur` and `interluit`. Most are Greek names and
+Greek-flavoured words, and the Latin residue is `obruimur` and `interluit`.
 
 A fragment is reported by what its words are, not by what would fill a foot. `audierit!` is four
 syllables, `Swww`, and the cheapest reading the word offers at cost 1; a reading that made `di` and
@@ -252,8 +252,9 @@ every vowel is short. So the fragment path tries the line placed whole and, when
 syllable outside the template is cheaper, takes that instead: the words before it are still held to
 the template, and the last syllable stands where the verse stops, unweighted, because nothing follows
 to settle it. The rule costs nothing against either oracle, since the position it frees is the one the
-measurement already drops: 58 lines are fragments under it and 48 of them agree with gold, where the
-55 that were fragments before agreed on 45.
+measurement already drops, and among the fragment parses themselves it prefers a break after an arsis
+to a break at a foot end, which is where gold's own fragments stop forty-eight times of fifty-eight:
+55 of the 58 fragments agree with gold, where the 55 that were fragments before agreed on 45.
 
 That is the class the names artefact addresses and cannot finish. `artefacts/names-aeneid` holds
 7,846 forms and, beside them, 3,712 lemmas over 116,042 tokens with the corpus's division kept as
@@ -284,11 +285,10 @@ the cases where position alone decides. Even so the shape is clear: `b`, `l`, `r
 resyllabified, `x` never is, and `c`, `n` and `s` are genuinely divided. Making that a priced choice
 is a phonology decision for the M3 note rather than a number to tune here.
 
-The inside-word class is the same question one syllable in, and it points at the coda rule rather
-than at a word boundary: `Dardanidae` comes out `SSSS` where gold has `SwwS`, and `sacra`, `quidve`
-and `magna` are heavy where gold makes them light. A rule that counts the consonants closing a
-syllable together with those opening the next is right for `x` and `ns` and too generous where the
-cluster is a stop and a liquid.
+The inside-word class is the same question one syllable in: `Dardanis`, `īnsulae` and `mediāque` are
+heavy where gold makes them light, and `obsidet` and `prōice` are light where gold makes them heavy.
+A rule that counts the consonants closing a syllable together with those opening the next is right
+for `x` and `ns` and too generous where the cluster is a stop and a liquid.
 
 Four lines have no parse at all and are reported rather than forced, which is what the four-status
 scheme is for.
@@ -363,7 +363,7 @@ the next route has to take, and it is a lexicon question rather than a counting 
 
 The first finding is that the shape works. A scanner that composes what M1 and M2 already produce,
 with the template and the evidence the corpus supplies, agrees with two independent
-oracles on 98.80% and 98.05% of lines, and every line it claims to have scanned is a legal hexameter.
+oracles on 99.16% and 98.32% of lines, and every line it claims to have scanned is a legal hexameter.
 Of the lines that disagree, 2,962 differ only in the position the meter leaves open.
 
 The second is what the interface between lattice and decoder has to expose, and it is three things

@@ -22,23 +22,24 @@ and said it should float until the experiments produce evidence.
 hexameter template, and `spike/scan_aeneid.py` runs it over the whole Aeneid and measures the result
 against gold and against pedecerto. On all 9,896 lines it reports 9,817 as scanned, 17 as
 hypermetric, 58 as fragments and 4 as unscannable, and it agrees with gold about the weight sequence
-on 9,777 lines, 98.80%, and with pedecerto on 9,703, 98.05%, counting the line-final anceps as free.
+on 9,813 lines, 99.16%, and with pedecerto on 9,730, 98.32%, counting the line-final anceps as free.
 A further 33 lines differ from gold only by a division the corpus reads either way, by a macron gold
 prints and we do not, or by the syllable a hypermetric verse hands to the next, and forgiving those
-brings the gold figure to 9,810, 99.13%; the gap report prints both figures and keeps the forgiven
-rows visible. Of the 86 lines that disagree still, 9 are supported by pedecerto and 77 by neither
-oracle. The two oracles agree with each other on 98.87% of lines, so the ceiling is high and
-what remains is the scanner's. The numbers, the price experiments and the error taxonomy are in
-[`design/spike-report.md`](design/spike-report.md), which now also says which artefacts hold the word
-each line diverges at.
+brings the gold figure to 9,845, 99.48%; the gap report prints both figures with the forgiven rows
+visible rather than folded silently into either side. Of the 51 lines that disagree still, 7 are
+supported by pedecerto and 44 by neither oracle. The two oracles agree with each other on 98.87% of
+lines, so the ceiling is high and what remains is the scanner's. The numbers, the price experiments
+and the error taxonomy are in [`design/spike-report.md`](design/spike-report.md), which now also says
+which artefacts hold the word each line diverges at.
 
 **The counts artefact is the whole hard vocabulary, and it now supplies two kinds of evidence.**
 [`design/m3-counts.md`](design/m3-counts.md)
 records the syllable count the corpus uses each hard form with, for forms whose letters leave the count
 open. Mined from everything except the Aeneid it keeps 34,527 forms over 259,735 of the corpus's
 268,761 hard tokens, and enters the decoder as a price rather than a filter. Raising that price from
-ten to twenty, where it now saturates, is worth 29 lines on its own: ten agrees with gold on 9,748
-lines, twenty on 9,777, and forty and eighty fix exactly what twenty does. The counts are knowledge
+ten to forty, where it saturates, is worth 75 lines on its own: ten agrees with gold on 9,738 lines,
+twenty on 9,812, forty on 9,813 and eighty on 9,813, and pedecerto gives 9,656, 9,728, 9,730 and
+9,730 over the same runs. The counts are knowledge
 about a word rather than a preference about readings, so they belong beside the lexicon rather than
 among the decoder's costs.
 
@@ -219,9 +220,15 @@ scheduled and nothing implements it.
 - A fragment of a verse is reported by what its words are, not by what would fill a foot. The template
   has no position after the line's last syllable to check it against, so that syllable is left outside
   it rather than made heavy to complete a foot: `audierit!` is four syllables, `Swww`, and a reading
-  that made `di` and `e` long would fill two spondees. Both placements are tried and the cheaper kept,
-  so a fragment the template admits whole is scanned exactly as it was. Of the 58 fragments under that
-  rule, 48 agree with gold; before it, 45 of 55 did.
+  that made `di` and `e` long would fill two spondees. Both placements are tried and the cheaper kept.
+  Among the fragment parses themselves a break after an arsis is preferred to a break at a foot end,
+  which is where gold's own fragments stop forty-eight times of fifty-eight. Of the 58 fragments under
+  the rule, 55 agree with gold; before it, 45 of 55 did.
+- A vowel whose length no source states is short, and making it long is a decision that has to be paid
+  for. Without the charge the choice costs nothing and the metre decides, which in a fragment means
+  declaring every unknown vowel long to fill a foot: `Dardanidae` has four syllables and only `Dar` is
+  settled, by position, so `SSSS` and `SwwS` tied at 10 and the template took the spondees. At a charge
+  of four `SwwS` wins on price alone, and gold agreement goes from 9,783 to 9,813.
 - Observations with evidence behind them that are not scheduled live in `docs/ideas/`, one note per
   idea, and `AGENTS.md` says what such a note carries. Five are open as of 2026-12-02: a false
   enclitic split on an unknown token ending in `-ne`, a lexicon entry whose lengths are counted per

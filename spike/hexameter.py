@@ -134,11 +134,14 @@ JOIN_COST = 1
 #: open and exactly the question a line is broken by. The charge is per syllable of difference, so a
 #: reading one syllable away stays available and a reading two away is a last resort. It is a price
 #: and never a filter, because a form the corpus uses one way may still be used another in a line
-#: whose metre leaves no choice. Twenty is where the gain stops now that the division is priced as
-#: well: on the Aeneid, ten agrees with gold on 9,748 lines, twenty on 9,777, forty on 9,777 and
-#: eighty on 9,777, measured 2026-12-02. Forty was the figure before the division carried evidence
-#: of its own, and it is twenty now because the boundary was doing part of the count's work.
-COUNT_PENALTY = 20
+#: whose metre leaves no choice. Forty is where the gain stops once the division, the unsupported
+#: length and the fragment's break are priced as well: on the Aeneid, ten agrees with gold on 9,738
+#: lines, twenty on 9,812, forty on 9,813 and eighty on 9,813, and against pedecerto 9,656, 9,728,
+#: 9,730 and 9,730 over the same runs, measured 2026-12-02. Twenty was the figure while the count
+#: was the only evidence the decoder read; with the boundary and the length priced too the count can
+#: be trusted a little further, and forty recovers the line twenty gives away without losing
+#: pedecerto.
+COUNT_PENALTY = 40
 
 #: What the decoder refunds for a vowel the evidence never spoke about, and what it charges once
 #: for the silence.
@@ -179,6 +182,19 @@ COMPRESSION_COST = 40
 #: evidence a tie-breaker rather than a throttle. The number of Aeneid tokens whose boundaries
 #: disagree with the recorded division falls from 424 to 18 at that price, measured 2026-12-02.
 DIVISION_PENALTY = 4
+
+#: What a fragment pays for stopping at the end of a foot rather than inside one.
+#:
+#: A verse that stops part way stops where a caesura falls more often than at a foot end, and a
+#: caesura falls after the arsis of a foot: of the fifty-eight fragments in the Aeneid, gold ends
+#: one syllable into a foot forty-eight times, two syllables into one once, and at a foot end eight
+#: times. So a break one syllable into a foot is free, a break two syllables into one costs half,
+#: and a break at a foot end costs the whole charge. The rule says nothing about any particular
+#: verse, which is what keeps it a statement about the meter rather than a patch for the lines it
+#: fixes. Four is where the charge stops changing anything: with unsupported length at four, gold
+#: agreement is 9,812 lines at four and at ten and 9,806 at twenty, so the ties it decides are all
+#: decided by four and twenty begins to override lines the meter had already settled.
+CAESURA_COST = 4
 
 #: Words whose final ``-que`` belongs to the headword rather than to an enclitic.
 NOT_ENCLITIC = frozenset(
@@ -1376,6 +1392,32 @@ def _solve(
 
 
 
+def fragment_cost(state: State, ahead: int = 0) -> int:
+    """Return what a fragment pays for where it stops.
+
+    A break one syllable into a foot falls after the arsis, which is where a caesura falls, so it is
+    free; a break two syllables into a foot is rare and costs half; a break at a foot end is the
+    shape gold uses least and costs the whole charge.
+
+    Args:
+        state: The positions the matcher has reached.
+        ahead: How many syllables the line's last syllable is beyond the state, which a parse that
+            leaves it outside the template has not counted.
+
+    Returns:
+        The charge, zero when every live variant stops after an arsis.
+    """
+    found = CAESURA_COST
+    for variant, offset in state:
+        offset += ahead
+        starts = (0, *BOUNDARIES[variant])
+        if offset in starts:
+            continue
+        before = max(start for start in starts if start < offset)
+        found = min(found, 0 if offset - before == 1 else CAESURA_COST // 2)
+    return found
+
+
 def _fragment(options: Sequence[Sequence[Option]]) -> tuple[int, tuple[Option, ...]] | None:
     """Return the cheapest parse of a line that is a fragment, or None when none places.
 
@@ -1393,7 +1435,7 @@ def _fragment(options: Sequence[Sequence[Option]]) -> tuple[int, tuple[Option, .
     Returns:
         The cost of the parse and the option chosen for each word, or None when no parse places.
     """
-    whole = _solve(options, lambda state: 0)
+    whole = _solve(options, fragment_cost)
     head, last = options[:-1], options[-1]
     originals: list[Option] = []
     trimmed: list[Option] = []
@@ -1404,7 +1446,9 @@ def _fragment(options: Sequence[Sequence[Option]]) -> tuple[int, tuple[Option, .
         trimmed.append(
             replace(option, weights=option.weights[:-1], syllables=option.syllables[:-1])
         )
-    open_end = _solve((*head, tuple(trimmed)), lambda state: 0) if trimmed else None
+    open_end = (
+        _solve((*head, tuple(trimmed)), lambda state: fragment_cost(state, 1)) if trimmed else None
+    )
     if open_end is None:
         return whole
     if whole is not None and whole[0] <= open_end[0]:

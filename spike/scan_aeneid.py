@@ -28,6 +28,7 @@ from typing import Any, TextIO
 
 import hexameter
 
+from autoscanner import quantity
 from autoscanner.clitics import load_clitics
 from autoscanner.counts import COUNTS_NAME, Count, Counts
 from autoscanner.model import Line, Weight
@@ -67,6 +68,8 @@ PRICE_NAMES: tuple[str, ...] = (
     'JOIN_COST',
     'COUNT_PENALTY',
     'DIVISION_PENALTY',
+    'UNSUPPORTED_LONG_COST',
+    'CAESURA_COST',
     'COMPRESSION_COST',
 )
 
@@ -77,7 +80,10 @@ def prices() -> dict[str, int]:
     Returns:
         Every price the scanner applies to a reading, keyed by the constant that holds it.
     """
-    return {name: int(getattr(hexameter, name)) for name in PRICE_NAMES}
+    return {
+        name: int(getattr(quantity, name) if hasattr(quantity, name) else getattr(hexameter, name))
+        for name in PRICE_NAMES
+    }
 
 
 def run_meta(args: argparse.Namespace) -> dict[str, Any]:
@@ -587,6 +593,18 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help='what a boundary the corpus draws elsewhere costs',
     )
+    parser.add_argument(
+        '--unsupported-long',
+        type=int,
+        default=None,
+        help='what making a vowel long on no evidence costs a syllable',
+    )
+    parser.add_argument(
+        '--caesura-cost',
+        type=int,
+        default=None,
+        help='what a fragment breaking at a foot end pays',
+    )
     args = parser.parse_args(argv)
     if args.glide_i is not None:
         hexameter.GLIDE_I_COST = args.glide_i
@@ -598,6 +616,10 @@ def main(argv: list[str] | None = None) -> int:
         hexameter.COUNT_PENALTY = args.count_penalty
     if args.division_penalty is not None:
         hexameter.DIVISION_PENALTY = args.division_penalty
+    if args.unsupported_long is not None:
+        quantity.UNSUPPORTED_LONG_COST = args.unsupported_long
+    if args.caesura_cost is not None:
+        hexameter.CAESURA_COST = args.caesura_cost
 
     profiles = OrthographyProfiles(
         latin=load_profile(KB_ROOT / 'orthography' / 'classical.toml'),
