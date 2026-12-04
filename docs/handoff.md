@@ -1,4 +1,4 @@
-# Handoff — state at the end of 2026-12-02
+# Handoff — state at the end of 2026-12-03
 
 Written for the next session, which starts without the conversation that produced this. The work is on
 the branch `scanning-experiments`, which exists so that scanning approaches can be explored without
@@ -73,6 +73,26 @@ aggregated by lemma, a four-mark confidence scale, and the loop by which a named
 iambic shortening could be induced from anomalies rather than taken from a handbook. It is not
 scheduled and nothing implements it.
 
+**This session closed the word-final question by ruling, and the ruling cost three lines.** A doubled
+letter now counts its two sounds in the syllable it sits in and the one it heads, and no further:
+`closing` keeps `x` and `z` at two for a coda (8,822 tokens of 8,851 weigh the syllable before an
+internal `x` heavy) while `opening` counts every onset by the letters written, so `a|xis` is light and
+`SyllableRules.doubles` is gone, the `[[double]]` entries retired with it. A word break goes one step
+further: no combination of consonants at a word-initial position lengthens the syllable before it any
+further than a single stop would, so the run that opens the next word counts one at most
+(`weight_options(..., break_after=True)`), while a single one still counts, because a coda consonant
+needs a consonant after it to stay in the coda: `nōmen iit` is light on `men`, `-n b-` heavy. The two
+rules fix 2.411, 3.270 and 8.14 and 11.309, and lose `gāza`, `omnīs exit`, `āvēxēre` and `Leucaspim`;
+by the count of agreement they are a wash on gold and +2 on pedecerto, and the unscannable lines fall
+from two to one.
+
+**The next move is item 8.** Both remaining questions this session raised — 4.345 `Grȳnēus` and 4.76
+`mediāque` — turn out to be about how much evidence a count carries, not about how a syllable divides:
+two tokens earn the same forty as two hundred, and a mark the corpus prints in its division is thrown
+away by `_recorded_cuts`. A price on two adjacent heavy open short-vowel syllables was argued and
+measured first and moves nothing at any price, so it is recorded as an inert price rather than left as
+a rule.
+
 ## What to build next
 
 1. **Consume the lemma list at scan time.** `artefacts/names-aeneid/lemmas.jsonl` now carries 3,712
@@ -80,13 +100,13 @@ scheduled and nothing implements it.
    only. A token the artefacts do not hold should reach its lemma through the recorded forms and
    inherit their scansion, which is the route to an inflection the corpus never shows. The gap report
    now counts how many lines turn on just such a token: 5 of the 6 syllable-count differences, and
-   6 of the 8 word-final ones, diverge at a word neither artefact holds. It needs its own tests and
+   5 of the 7 word-final ones, diverge at a word neither artefact holds. It needs its own tests and
    its own measurement, and it is the largest single piece left.
 2. **The cluster weights inside a word.** `Dardanidae` is `SSSS` where gold has `SwwS`, `sacra` and
    `quidve` and `magna` are heavy where gold makes them light: the rule that counts the coda with the
    next onset is too generous where the cluster is a stop and a liquid, or where a single coda
-   consonant meets a word boundary. Eight of the remaining lines differ first inside a word, and 5 of
-   those 8 diverge at a word the artefacts do hold, so this is a rule to correct rather than
+   consonant meets a word boundary. Nine of the remaining lines differ first inside a word, and 5 of
+   those 9 diverge at a word the artefacts do hold, so this is a rule to correct rather than
    evidence to acquire.
 3. **The nucleus closure.** The profile lists five two-letter nuclei, and the grouping code will chain
    joins into a three-letter one: `mōlīrīve` comes out `mo|lir|iue` at a cost of nineteen. A nucleus
@@ -107,6 +127,14 @@ scheduled and nothing implements it.
    the profile is not a claim about Latin; [`ideas/profile-fits.md`](ideas/profile-fits.md) states the
    method, the pairs that interact and what an unattended night's run needs. It is scheduled after the
    gap-report cycle, not before it.
+8. **The count price and the tokens behind it.** The count price is forty whether the count rests on
+   two tokens or two hundred, so a form the corpus barely attests can override a live pattern and both
+   oracles: `Grȳnēus` (4.345) is held as two syllables over two tokens and we take `gry|neus` where
+   gold and pedecerto have `Grȳ|nē|us`, against a medial `eu` that the corpus splits 86% of the time,
+   and `media` (4.76) is held at four syllables as `me|di|ā|que` and we read the name `Mē|dī|a` with a
+   short `a`. Two ways to price it: a minimum-token floor in the artefact, or a price that scales with
+   the tokens a count rests on, the second keeping the evidence and merely ranking it. The ladder that
+   set forty is the model for measuring either.
 
 ## Traps this session found
 
@@ -159,6 +187,15 @@ scheduled and nothing implements it.
   because an arithmetic slip in a summary reads exactly like a fact about the scan.
 - **The `wb` letters are the gendered vocabulary** the project refuses: `F` is the break after the breve
   and `M` the break after the longum, which is the opposite of what the names suggest.
+- **A price can be right and inert.** A price on two adjacent heavy open short-vowel syllables was
+  argued from the corpus — the shape is 68 tokens of 140,155 outside the Aeneid and 0 of 8,503 in it —
+  and run at 0, 1, 2, 4, 8, 16, 20 and 40 it moves no line of the Aeneid at any price, because no
+  reading in the work has the shape. A ladder that moves nothing is a fact about the work rather than a
+  failure of the price, and the two lines that prompted it, 4.345 and 4.76, turn on the count price and
+  the macra instead (item 8 above).
+- **A caesura price cannot separate readings that both make the caesura.** 3.211 is `S S S` where gold
+  has `S w w` and both readings break a syllable into the third foot, so the charge falls on both
+  equally and the choice stays where it was. Whatever decides that line, it is not the caesura.
 
 ## Working notes
 
@@ -272,10 +309,12 @@ scheduled and nothing implements it.
   settled, by position, so `SSSS` and `SwwS` tied at 10 and the template took the spondees. At a charge
   of four `SwwS` wins on price alone, and gold agreement goes from 9,783 to 9,813.
 - Observations with evidence behind them that are not scheduled live in `docs/ideas/`, one note per
-  idea, and `AGENTS.md` says what such a note carries. Five are open as of 2026-12-02: a false
-  enclitic split on an unknown token ending in `-ne`, a lexicon entry whose lengths are counted per
-  vowel letter so a division cannot spend one as a consonant, the two attested nuclei `ui` and `ue`
-  that the classical profile does not list, the glide prices, which have never been put through the
-  ladder that set the count price, and the fitted profile per work, which is the branch project to pick
-  up once the gap reports have been read through.
+  idea, and `AGENTS.md` says what such a note carries. Six are open as of 2026-12-03: a false enclitic
+  split on an unknown token ending in `-ne`, a lexicon entry whose lengths are counted per vowel letter
+  so a division cannot spend one as a consonant, the two attested nuclei `ui` and `ue` that the
+  classical profile does not list, the glide prices, which have never been put through the ladder that
+  set the count price, the corpus's divisions stating vowel lengths in their macra, which
+  `_recorded_cuts` throws away and which is what `mediāque` (4.76) turns on
+  ([`ideas/division-lengths.md`](ideas/division-lengths.md)), and the fitted profile per work, which is
+  the branch project to pick up once the gap reports have been read through.
 
