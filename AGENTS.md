@@ -50,6 +50,12 @@ Decisions that shape the project are recorded as ADRs under `docs/decisions/`, o
 decision, with the alternatives that were rejected and the reason. When a ruling changes, a new
 ADR supersedes the old one; the originals are not rewritten.
 
+Improvements that are worth doing but are not scheduled are recorded under `docs/ideas/`, one note
+per idea, once there is a measurement behind them. A note there states the problem, the evidence and
+its date, the options, what would settle the question and what done would look like. Taking one up
+means moving it to a design note and an ADR and deleting the idea, so that the directory stays a list
+of open observations rather than a second plan.
+
 Contact with the maintainers and data providers is the project lead's to raise. Do not propose
 reaching out to them, and do not draft correspondence to them.
 
@@ -93,10 +99,24 @@ Four further rules, all of which have been broken in this repository's short his
 Every claim that a reader might want to check should name its source: a file path, a URL, a
 publication, or a measurement together with the date it was taken.
 
+## Replying in conversation
+
+A reply in conversation is prose. It states its answer in the first sentence, adds the one qualifier
+that changes the answer, and stops. Headings, bold run-in labels and one paragraph per point turn an
+answer into a document nobody asked for, and they make the reader assemble the argument out of
+labelled pieces; that is the failure described above, one register down. Two connected paragraphs of
+complete sentences read faster than six headed blocks that each carry a single clause, even when the
+paragraphs hold more words.
+
+Four habits to leave out of a reply: a heading before each point; a list whose items are a chain of
+reasoning rather than parallel facts; a closing summary that repeats what was just said; and a
+sentence that announces what is about to be done instead of doing it. A table earns its place only
+where the answer is numbers to compare.
+
 ## Conventions
 
 - The study of verse rhythm, and every pattern belonging to it, is spelled **meter** and never
-  "metre", in code, docstrings, tests and prose alike. Source field names that use the other
+  "meter", in code, docstrings, tests and prose alike. Source field names that use the other
   spelling are quoted verbatim where they must be read, and normalised on ingestion.
 - A **vowel** is long or short; a **syllable** is heavy or light. A macron marks a vowel whose
   length is known to be long, never a syllable that is heavy only by position, and never a vowel

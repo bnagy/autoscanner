@@ -1,0 +1,18 @@
+// Where the meter comes from. Render with: dot -Tpng -Gdpi=130 architecture-meters.dot -o architecture-meters.png
+digraph meters {
+  graph [rankdir=LR, nodesep=0.26, ranksep=0.30, pad=0.10, bgcolor="white",
+         fontname="Helvetica"];
+  node [shape=box, style="rounded,filled", fillcolor="#f4f1ec", color="#c9c1b6",
+        penwidth=1.0, fontname="Helvetica", fontsize=11, margin="0.10,0.055", height=0.32];
+  edge [color="#6b6b6b", penwidth=1.0, arrowsize=0.62];
+
+  meters  [label="meters/latin.toml"];
+  profile [label="profile/default.toml", fillcolor="#f7f2f2"];
+  shapes   [label="shapes.readings"];
+  template [label=<<B>the template</B><BR/><FONT POINT-SIZE="8.5" COLOR="#6b6b6b">64 readings, priced</FONT>>];
+  decoder  [label="decoder"];
+
+  meters  -> shapes;
+  profile -> shapes [style=dashed, color="#b08a8a"];
+  shapes  -> template -> decoder;
+}

@@ -143,7 +143,7 @@ rights statement in the header, which the 2022 copies bundled in `mqdq-parser` l
 <resp>
     <institution>Università degli Studi di Udine</institution>
     <institution>Università "Ca' Foscari" di Venezia</institution>
-    <orgName>Pedecerto. Digital Latin Metre <link>https://www.pedecerto.eu</link></orgName>
+    <orgName>Pedecerto. Digital Latin Meter <link>https://www.pedecerto.eu</link></orgName>
     <persName>Emanuela Colombi</persName>
     <persName>Luca Mondin</persName>
     <persName>Luigi Tessarolo</persName>

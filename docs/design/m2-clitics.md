@@ -70,7 +70,7 @@ final `s` with `est` in early Latin and in inscriptions. His examples are `sub i
 219 of the 4,253 silent held-out types end in `st`, so the phenomenon is not rare in this corpus
 either. The module restores the copula because a consumer that rewrites text needs the word back, and
 because the host's final vowel is the thing prodelision leaves visible and the thing a length has to be
-found for. It does not decide what the restored `est` does to the metre; that is `phonology`'s at M3.
+found for. It does not decide what the restored `est` does to the meter; that is `phonology`'s at M3.
 
 ## 3. Scope
 
@@ -87,7 +87,7 @@ none of them appears often enough in this corpus to pay for itself now.
 
 Out of scope: elision, which removes a final vowel across a word boundary and belongs to `phonology` at
 M3; synizesis, which changes nuclei inside a word rather than splitting one; and any decision about
-what a restored word does to the metre.
+what a restored word does to the meter.
 
 ## 4. Interface
 
@@ -320,7 +320,7 @@ are split at rank 0, which is 58.8% of the silence. The hand-checked sample of Â
 5. **Prodelision is a restoration, not a clitic, and the module states it anyway.** `-st` removes a
    letter and a clitic adds one, so they are different phenomena with the same shape; the second
    consumer rewrites text and needs the copula back, so `restore` returns it and `split` does not. The
-   autoscanner analysis path ignores it, because what a restored `est` does to the metre is
+   autoscanner analysis path ignores it, because what a restored `est` does to the meter is
    `phonology`'s at M3.
 6. **The table starts with three clitics.** `-ce`, `-met`, `-pte` and the `-dam`/`-dem`/`-dum` set are
    recorded for the same treatment when a consumer needs them.

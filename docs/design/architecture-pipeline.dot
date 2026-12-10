@@ -1,0 +1,38 @@
+// The pipeline. Render with: dot -Tpng -Gdpi=130 architecture-pipeline.dot -o architecture-pipeline.png
+digraph pipeline {
+  graph [rankdir=TB, newrank=true, nodesep=0.16, ranksep=0.40, pad=0.10, bgcolor="white",
+         fontname="Helvetica"];
+  node [shape=box, style="rounded,filled", fillcolor="#f4f1ec", color="#c9c1b6",
+        penwidth=1.0, fontname="Helvetica", fontsize=11, margin="0.10,0.055", height=0.32];
+  edge [color="#6b6b6b", penwidth=1.0, arrowsize=0.62];
+
+  knowledge [shape=plaintext, style="", margin=0, label=<
+    <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" BGCOLOR="#eef1f4">
+      <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9" COLOR="#6b6b6b">knowledge base, committed and edited by hand</FONT></TD></TR>
+      <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="10">orthography · syllabify rules · quantity rules · clitics · meters · profile</FONT></TD></TR>
+    </TABLE>>];
+
+  text      [label="text"];
+  syllabify [label="syllabify"];
+  quantity  [label="quantity"];
+  lattice   [label="lattice"];
+  decoder   [label="decoder"];
+  record    [label="record"];
+  report    [label="report"];
+
+  { rank=same; text; syllabify; quantity; lattice; decoder; record; report; }
+  text -> syllabify -> quantity -> lattice -> decoder -> record -> report;
+
+  artefacts [shape=plaintext, style="", margin=0, label=<
+    <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" BGCOLOR="#eef1f4">
+      <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9" COLOR="#6b6b6b">artefacts built locally, gitignored</FONT></TD></TR>
+      <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="10">gold corpus · lexicon · counts · nuclei · clusters · the scan</FONT></TD></TR>
+    </TABLE>>];
+
+  knowledge -> syllabify [style=dashed, color="#a9b4be"];
+  knowledge -> quantity  [style=dashed, color="#a9b4be"];
+  knowledge -> decoder   [style=dashed, color="#a9b4be"];
+  quantity  -> artefacts [dir=back, style=dashed, color="#a9b4be"];
+  lattice   -> artefacts [dir=back, style=dashed, color="#a9b4be"];
+  report    -> artefacts [dir=back, style=dashed, color="#a9b4be"];
+}
