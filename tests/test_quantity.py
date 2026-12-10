@@ -17,9 +17,12 @@ from autoscanner.quantity import (
     Length,
     Lexicon,
     Morphology,
+    Nucleus,
+    NucleusKind,
     PositionRules,
     Reading,
     load_position_rules,
+    weight_options,
     weightings,
 )
 from autoscanner.syllabify import Division, SyllableRules, divisions, load_rules, syllables
@@ -146,6 +149,72 @@ def test_the_closing_count_follows_the_letters(position: PositionRules) -> None:
     assert position.closing('st') == 2
 
 
+def test_the_opening_count_follows_the_letters_written(position: PositionRules) -> None:
+    """A letter opening the next word counts once, however many sounds it stands for.
+
+    The corpus divides `Za|cyn|thos` and weighs the syllable before a word-initial `z` heavy in no
+    token of the twelve it attests, where the two written consonants of `st` weigh it heavy in ten
+    of twenty-five.
+    """
+    assert position.opening('h') == 0
+    assert position.opening('z') == 1
+    assert position.opening('x') == 1
+    assert position.opening('s') == 1
+    assert position.opening('st') == 2
+    assert position.opening('str') == 3
+    assert position.opening('qu') == 1
+    assert position.opening('ph') == 1
+    assert position.opening('thr') == 2
+
+
+def test_a_doubled_letter_reaches_no_further_back_than_a_single_one(
+    position: PositionRules,
+) -> None:
+    """`nemorōsa Zacanthos` leaves `sa` light, and `ax|is` is heavy on the coda alone.
+
+    A letter's standing for two sounds is a fact about the syllable it closes and the one it heads,
+    never about the syllable before the one it opens: the `z` of `Zacynthos` opens a syllable once
+    and leaves the `a` before it light, which is what the corpus does in all twelve tokens it
+    attests where that vowel is short, while the `sp` of `spēs` is two written consonants and the
+    corpus weighs the syllable before it heavy in ten of twenty-five. A word-final consonant still
+    closes the syllable with either, since `n` and the `z` after it are two consonants between them.
+    """
+    short = Nucleus(
+        letters='a',
+        places=(0,),
+        ordinals=(0,),
+        kind=NucleusKind.VOWEL,
+        length=Length.SHORT,
+        evidence='',
+    )
+    assert [weight for weight, _, _ in weight_options(short, '', 'z', False, position)] == [
+        Weight.SHORT
+    ]
+    assert [weight for weight, _, _ in weight_options(short, '', 'x', False, position)] == [
+        Weight.SHORT
+    ]
+    assert [weight for weight, _, _ in weight_options(short, '', 'st', False, position)] == [
+        Weight.LONG
+    ]
+    assert [weight for weight, _, _ in weight_options(short, 'n', 'z', False, position)] == [
+        Weight.LONG
+    ]
+    assert [weight for weight, _, _ in weight_options(short, 'x', '', False, position)] == [
+        Weight.LONG
+    ]
+    for onset in ('z', 'x', 'st', 'sp', 'sc', 'str', 'pr'):
+        assert [
+            weight
+            for weight, _, _ in weight_options(short, '', onset, False, position, True)
+        ] == [Weight.SHORT], onset
+    assert [
+        weight for weight, _, _ in weight_options(short, 'n', 'str', False, position, True)
+    ] == [Weight.LONG]
+    assert [weight for weight, _, _ in weight_options(short, 'n', '', False, position, True)] == [
+        Weight.SHORT
+    ]
+
+
 def test_a_closed_syllable_is_heavy_on_any_vowel(
     classical: OrthographyProfile, latin: SyllableRules, position: PositionRules
 ) -> None:
@@ -156,6 +225,17 @@ def test_a_closed_syllable_is_heavy_on_any_vowel(
     assert found[0].weights[0] is Weight.LONG
     assert found[0].weights[1] is Weight.UNKNOWN
     assert 'closed' in found[0].rules
+
+
+def test_a_lone_coda_consonant_before_h_is_not_position(
+    classical: OrthographyProfile, latin: SyllableRules, position: PositionRules
+) -> None:
+    """`ad|hūc` leaves `a` short: one coda consonant with nothing after it is not position."""
+    lexicon = Lexicon({'adhuc': (_reading(Length.SHORT, Length.LONG),)})
+    word, division = _division('adhūc', classical, latin, ('ad', 'huc'))
+    found = weightings(word, division, lexicon, position)
+    assert found[0].weights[0] is Weight.SHORT
+    assert 'closed' not in found[0].rules
 
 
 def test_a_long_vowel_makes_an_open_syllable_heavy(

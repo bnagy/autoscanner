@@ -226,16 +226,21 @@ def test_gold_closes_a_greek_syllable_with_the_digraph(
     assert (('eph', 'el', 'ce', 'tai'), 1) in readings
 
 
-def test_a_letter_standing_for_two_consonants_closes_the_syllable(
+def test_a_letter_standing_for_two_consonants_divides_by_the_corpus_shares(
     profile: OrthographyProfile, rules: SyllableRules
 ) -> None:
-    """`x` and `z` divide as `cs` and `dz` while staying one letter in the text."""
+    """`x` heads the syllable it opens by the corpus's count, and closes it at a price.
+
+    The two sounds of the letter close the syllable they stand in and head the syllable after it;
+    they reach no further back than that. Gold heads a syllable with `x` in 8,940 tokens of 12,271
+    and closes one with it in the rest, so both readings stay in the lattice at a cost, and `z` is
+    heads alone, 149 tokens to none.
+    """
     lattice = divisions(normalise('axis', profile), profile, rules)
     readings = [(syllables(lattice.word, d), d.cost) for d in lattice.divisions]
-    assert readings[0] == (('ax', 'is'), 0)
-    assert (('a', 'xis'), 1) in readings
-    assert syllables(lattice.word, lattice.divisions[0]) == ('ax', 'is')
-    assert spans(lattice.word, lattice.divisions[0]) == ((0, 2), (2, 4))
+    assert readings[0] == (('a', 'xis'), 0)
+    assert (('ax', 'is'), 1) in readings
+    assert spans(lattice.word, lattice.divisions[0]) == ((0, 1), (1, 4))
     """`u` and `i` before a vowel are open; everything else is settled."""
     assert roles(normalise('siluae', profile)) == (
         'consonant',

@@ -198,4 +198,4 @@ source = "stands inside one syllable 3 times against no boundary inside it, 2026
 [[nucleus]]
 letters = "ui"
 join_cost = 1
-source = "no Greek word in the corpus writes υι inside one syllable, and υἱός divides between the two, so the pair is two nuclei unless the metre asks for one, 2026-11-30"
+source = "no Greek word in the corpus writes υι inside one syllable, and υἱός divides between the two, so the pair is two nuclei unless the meter asks for one, 2026-11-30"
