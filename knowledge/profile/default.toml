@@ -1,0 +1,36 @@
+# The amounts a run is charged at, as `docs/design/m3-meters.md` §3.3 states them.
+#
+# This is the corpus-wide vector: the one every comparable figure is taken at. An author profile
+# names only the amounts it changes and records which statement of these it was written against, so
+# a fitted profile can be quoted beside the default without becoming the default.
+#
+# Every name here is a constant in `src/autoscanner/prices.py`, lowercased. A name the price table
+# does not hold is a load error, because it would otherwise be an amount that never applies.
+
+[about]
+name = "default"
+fitted = "one amount at a time against the Aeneid, 2026-12-02"
+source = "docs/design/spike-report.md §4 and §7 carry the ladders"
+
+[price]
+geminate_cost       = 10
+ee_split_cost       = 6
+spondaic_cost       = 10
+elision_cost        = 1
+prodelision_cost    = 0
+hiatus_cost         = 3
+glide_onset_cost    = 0
+glide_u_cost        = 2
+glide_i_cost        = 2
+join_cost           = 1
+count_penalty       = 40
+division_penalty    = 4
+unsupported_long_cost = 4
+caesura_cost        = 4
+compression_cost    = 40
+unknown_vowel_cost  = 4
+silent_word_cost    = 8
+nucleus_max_cost    = 20
+cluster_max_cost    = 20
+loose_close_cost    = 20
+third_foot_caesura  = 8
