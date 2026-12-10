@@ -87,7 +87,6 @@ def test_the_rendered_rules_load_back(tmp_path: Path) -> None:
     assert 'tr' in rules.clusters
     assert rules.clusters['tr'][0] == 1
     assert 'qu' in rules.indivisible
-    assert rules.doubles == frozenset({'x', 'z'})
     assert rules.singles == frozenset({'ph', 'th', 'ch'})
     assert rules.is_onset('p')
     assert not rules.is_onset('tr')

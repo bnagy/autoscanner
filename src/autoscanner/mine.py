@@ -201,14 +201,6 @@ def render_rules(mined: MinedRules, origin: str, minimum: int = MIN_OCCURRENCES)
             f'source = "consonantal {mined.consonantal} to vocalic {mined.vocalic} '
             f'between vowels, {origin}"'
         ),
-        '',
-        '[[double]]',
-        'letters = "x"',
-        'source = "x stands for cs (Allen p. 45), so it closes the syllable before it"',
-        '',
-        '[[double]]',
-        'letters = "z"',
-        'source = "z stands for a double consonant, dz (Allen p. 45)"',
     ]
     for digraph in ('ph', 'th', 'ch'):
         lines.extend(
