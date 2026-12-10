@@ -1,8 +1,11 @@
 # M3 — meters
 
-**Status:** draft for review, 2026-12-01, second draft. This is the first of two notes for M3; the
-decoder, the phonology decisions and the lattice comparison follow once the shape here is settled,
-because everything downstream composes against it.
+**Status:** third draft, 2026-12-04, carrying the notation the experiments settled. This is the
+first of two notes for M3; the decoder, the phonology decisions and the lattice comparison follow
+once the shape here is settled, because everything downstream composes against it. The branch
+`scanning-experiments` implements a scanner against an earlier hardcoded template and measures
+99.29% agreement with gold on the Aeneid and 99.10% on Juvenal; this note states the format that
+template moves into, and the scan does not yet read it.
 
 ## 1. What this note delivers
 
@@ -40,86 +43,153 @@ syllables whose first is heavy. A pentameter is two halves, each two dactyls or 
 heavy syllable. The observed syllable counts agree: 13 to 17 for hexameter with the mode at 15, and 12
 to 14 for pentameter with the mode at 13.
 
-## 3. The abstraction: named definitions that refer to each other
+## 3. The abstraction: named shapes that refer to each other
 
 The unit of composition is not the foot. A dactylic hexameter composes from feet, an iambic senarius
-from metra, a Horatian lyric line from colons, and a stanza from lines, and the same label can demand a
-different unit in different authors: the corpus distinguishes `ia6` from `ia6g` because Seneca's metron
-is stricter than Plautus and Terence's. So this note does not define a type per level. It defines one
-thing, a **named definition**, and lets the levels be conventions of naming.
+from metra, a Horatian lyric line from colons and a stanza from lines, and the same label can demand
+a different unit in different authors: the corpus distinguishes `ia6` from `ia6g` because Seneca's
+metron is stricter than Plautus and Terence's. So this note does not define a type per level. It
+defines one thing, a **named shape**, and lets the levels be a consequence of how far a shape
+expands.
 
-```python
-@dataclass(frozen=True, slots=True)
-class Pattern:
-    """One way a definition may be filled: positions and references, in order."""
-    parts: tuple[str, ...]     # 'S', 'w' or 'x' for a position; '@name' for a reference
+### 3.1 The expression language
 
-@dataclass(frozen=True, slots=True)
-class Definition:
-    """A named metrical unit: a foot, a metron, a colon, a line or a stanza."""
-    name: str
-    patterns: tuple[Pattern, ...]   # the alternatives this unit may take
-    source: str                     # where the definition comes from
+A shape is one expression, and an expression is tokens separated by whitespace. A token is one of
+seven things and there are no others: a component name, a weight literal `S`, `w` or `x`, a repeat
+`name*n`, an alternative marker `|`, a required word end `#`, a forbidden word end `~`, or a line
+end `;`. Adjacency concatenates, so `foot*4 fifth close` is five components in sequence and the
+Anceps one-liner `(H_FOOT,) * 5 + (H_FINAL_FOOT,)` is the same statement.
 
-@dataclass(frozen=True, slots=True)
-class Meters:
-    """The definitions in force, and what each labels."""
-    definitions: Mapping[str, Definition]
-    labels: Mapping[str, str]       # corpus label to definition name
+The alphabet of a shape is deliberately not the alphabet of a rendering. A rendering writes `.` for
+every word break and `|` for the end of a line, because it describes one verse; a shape writes `#`
+and `;`, because it describes every verse the meter allows. Keeping the two apart is what stops a
+template being read as a scansion, and a scansion as a template.
 
-    def match(self, name: str, marks: Sequence[str]) -> tuple[Match, ...]: ...
-```
+A price is named where it is used and its amount belongs to a profile, so a shape writes
+`spondee@spondaic` rather than `spondee@10`. That is what lets one file describe the meter and
+another describe a poet, and it is why the vector of amounts in §3.3 is not in this section.
 
-`S`, `w` and `x` are the template's alphabet: a heavy position, a light one, and anceps, which admits
-either. `@name` is a reference, and references are how every level is built.
+### 3.2 Conventions, and their closed vocabulary
+
+A shape says which weight sequences are legal. Everything else a meter does is a **convention**: a
+property of the analysis, priced or merely recorded. A convention selects a part of the analysis
+with a selector and states what it wants, and both halves come from closed sets, so a writer is
+never inventing vocabulary:
+
+| selector | attributes | values |
+|---|---|---|
+| `foot[n]` | `shape`, `end`, `break` | `dactyl`, `spondee`; `word`, `join`; `none`, `after-1`, `after-2` |
+| `syllable[n]` | `weight`, `ends` | `S`, `w`; `vowel`, `m`, `consonant` |
+| `word[n]` | `syllables`, `ends` | an integer; `vowel`, `consonant`, `enclitic` |
+| `line` | `syllables`, `excess`, `dactyls` | an integer |
+| `break[after:name]` | — | `present`, `absent` |
+
+An index is an integer, `last`, `last-1`, or a range `1:4` read universally. Operators are `=`,
+`!=`, `<`, `>`, `<=` and `>=`, joined by `and`, `or` and `not`. `line.excess` is how many syllables a
+line has beyond the shape it would otherwise fill, and is zero when it fills one. A selector naming
+a component the shape does not have is a load error rather than a silent no-op, which is what makes
+the whole thing checkable instead of merely documented.
+
+A convention is one of four kinds, and the kind decides what the matcher does with it. A `marker` is
+recorded and never charged, because a spondaic line is 7.09% of the Aeneid and a price on it would
+have the decoder invent dactyls. A priced convention carries `cost`, or `costs` keyed by the closed
+values of the attribute it selected. A convention with `requires` states a condition the licence
+depends on, which is how a hypermetric verse is distinguished from a merely overlong one. And a
+convention may state `rung`, the outcome it produces, because a line that is reported needs a name
+for what it is.
+
+Every statement in the file carries `source`, and it is the only prose field. A count is given with
+the date it was taken and a handbook claim with its page. A price marked `provisional` has not been
+through a ladder and is a placeholder of the right order of magnitude rather than a measurement.
+
+### 3.3 The file, for the two meters this note defines
 
 ```toml
-[[definition]]
-name = "dactyl"
-patterns = ["Sww", "SS"]
-source = "a dactyl or a spondee; the corpus agrees on 112,433 of 112,605 hexameter lines, 2026-12-01"
+[shape]
+dactyl      = "Sww"
+spondee     = "SS"
+foot        = "dactyl | spondee"
+fifth       = "dactyl | spondee@spondaic"
+close       = "S x"
+half_open   = "foot foot S"
+half_closed = "dactyl dactyl x | foot foot x@loose_close"
+hexameter   = "foot*4 fifth close"
+pentameter  = "half_open # half_closed"
+elegy       = "hexameter ; pentameter"
 
-[[definition]]
-name = "ending"
-patterns = ["Sx"]
-source = "the last foot is heavy then anceps, so that 47% of line-final syllables may carry a mark"
+# Standing decisions about the analysis, each a closed choice, so no convention restates one.
+[analysis]
+enclitics   = "lean-left"        # lean-left | separate
+prodelision = "lean-left"        # lean-left | separate
+elision     = "consumes-break"   # consumes-break | leaves-break
 
-[[definition]]
-name = "hexameter"
-patterns = ["@dactyl @dactyl @dactyl @dactyl @dactyl @ending"]
-source = "Dactylic hexameter, docs/reference/meter-labels.md"
+[[convention]]
+meter = "hexameter"
+name  = "third-foot caesura"
+when  = "foot[3].break = none"
+cost  = "third_foot_caesura"
 
-[[definition]]
-name = "hemiepes"
-patterns = ["@dactyl @dactyl S"]
-source = "two feet and a long, which is one half of a pentameter"
+[[convention]]
+meter = "hexameter"
+name  = "spondaic line"
+when  = "foot[1:4].shape = spondee"
+marker = true
 
-[[definition]]
-name = "pentameter"
-patterns = ["@hemiepes @hemiepes"]
-source = "Elegiac pentameter, docs/reference/meter-labels.md"
+[[convention]]
+meter = "hexameter"
+name  = "hypermetric"
+when  = "line.excess = 1"
+requires = "syllable[last].ends = vowel|m"
+cost  = "beyond_runs_on"
+rung  = "beyond:runs-on"
 
-[[definition]]
-name = "elegy"
-patterns = ["@hexameter @pentameter"]
-source = "the elegiac couplet: a hexameter followed by a pentameter"
+[[convention]]
+meter = "hexameter"
+name  = "extra foot, closed"
+when  = "line.excess > 1"
+requires = "syllable[last].ends = consonant"
+marker = true
+reports = ["line.syllables", "line.longest"]
 
-[[definition]]
-name = "ia6"
-patterns = ["@metron_plautine @metron_plautine @metron_plautine"]
-source = "Iambic senarius: three metra of x S w S in Plautus and Terence"
+[[convention]]
+meter = "pentameter"
+name  = "final disyllable"
+when  = "word[last].syllables != 2"
+costs = "final_word"
 
-[[definition]]
-name = "ia6g"
-patterns = ["@metron_senecan @metron_senecan @metron_senecan"]
-source = "Iambic senarius: Seneca's stricter metron, which the corpus labels separately"
+[labels]
+hexameter = "hexameter"
+Hexameter = "hexameter"
+pentameter = "pentameter"
+elegy     = "elegy"
+Elegy     = "elegy"
 ```
 
-A Horatian line and a stanza use the same machinery under different names: a colon is a definition over
-feet or positions, a line is a definition over colons, and a stanza is a definition over lines. The
-levels are therefore conventions, not types. A definition is a stanza because it expands to more than
-one line end, a line meter because it expands to exactly one, and a colon because it expands to none,
-and the loader checks that when the file is read, so the convention is enforced rather than assumed.
+The amounts those names refer to live in a profile, and a profile is chosen per work: `default` is
+the vector every comparable figure is taken at, and an author profile lists only the names it changes
+and records which statement of the default it was written against. A fitted profile is a claim about
+a poet rather than about Latin, so it is reported beside the default figure and never becomes the
+gate.
+
+### 3.5 What the branch implements of this section
+
+`knowledge/meters/latin.toml` holds the hexameter, the pentameter and their couplet, and
+`spike/shapes.py` expands a shape into the concrete readings it admits together with the offset at
+which each component ends. `spike/meter.py` keeps that template, rebuilds it when a run applies a
+profile, and hands it to the decoder. The amounts a shape names are resolved from
+`knowledge/profile/default.toml` at the moment of expansion, which is why the profile is applied
+before the meter is built. Nothing in this section is charged yet: no line pays for a missing
+caesura, a weak one, or a long final word, because a convention has no reader.
+
+### 3.4 What the shapes are held to
+
+A file is not a definition unless it reaches the corpus. Expanding `hexameter` gives 16 weight
+strings with the line-final anceps free and 32 once it is spent — the 64 readings of §2 count the
+fifth foot as free, so pricing the spondaic fifth is exactly what takes 64 to 32 — and `pentameter`
+gives 4. Every one of the 16 arrangements of feet 1–4 is attested in both the Aeneid and Juvenal.
+Of the Aeneid's 9,896 lines, 9,810 fall in the free language and the 86 that do not are its 23
+spondaic fifths and the 63 lines that do not walk as six feet at all; of Juvenal's 3,878, the 35 that
+fall outside are exactly its spondaic fifths. Measured 2026-12-04.
 
 ## 4. Rendering a scansion
 
@@ -154,55 +224,88 @@ consulting the words.
 
 ## 5. Invariants
 
-1. **A definition states a regular language.** A definition is a finite set of patterns over positions
+1. **A shape states a regular language.** A shape is a finite set of patterns over positions
    and references, so matching is a bounded recursion and never an unbounded search.
-2. **References resolve, and a definition is not recursive.** A definition that refers to itself, or a
+2. **References resolve, and a shape is not recursive.** A shape that refers to itself, or a
    cycle of references, is a load error. Nothing needs it and it would make matching exponential.
 3. **The last position of a line is anceps.** The corpus admits either weight in that position and
-   marks it half the time; a definition that fixed it would be contradicted by the corpus.
-4. **A definition is a claim about the language and carries its source**, the two in §2 citing the
+   marks it half the time; a shape that fixed it would be contradicted by the corpus.
+4. **A shape is a claim about the language and carries its source**, the two in §2 citing the
    handbook description and the count that corroborates it.
-5. **A label maps to at most one definition.** The corpus spells labels inconsistently — `Hexameter`
+5. **A label maps to at most one shape.** The corpus spells labels inconsistently — `Hexameter`
    and `hexameter`, `Elegy` and `elegy` — and the mapping normalises that once, here.
-6. **A line is legal under the definition the source declares**, never under one we chose, because a
+6. **A line is legal under the shape the source declares**, never under one we chose, because a
    scanner can make any line legal by relabelling it (plan §5).
-7. **A line may fail.** No definition licenses every line, and a line that matches none is reported as
+7. **A line may fail.** No shape licenses every line, and a line that matches none is reported as
    unscannable rather than forced into the nearest shape.
 8. **The rendered string is portable and the events are not.** Nothing in the string names a Latin
    phenomenon; everything Latin is in the events.
+9. **A price is named in the shape and given by a profile.** The file says that a spondaic fifth
+   foot costs something and the profile says how much, so that a meter and a poet are separate
+   files and a figure is always reported at a named profile.
+10. **A marker is recorded and never charged.** A spondaic line is 7.09% of the Aeneid and a price
+    on it would have the decoder invent dactyls to avoid a construction the poet chose.
+11. **A line is reported at the highest rung it reaches.** The rungs are `whole`,
+    `whole:alternative`, `beyond:runs-on`, `fragment`, `beyond:closed` and `nothing`, and only the
+    last is a failure. A fragment is a structure the corpus declares rather than a line the
+    scanner could not read: the Aeneid has 57 and Juvenal none, which is a fact about the Aeneid.
+
 
 ## 6. Algorithm
 
-**Load.** Reading the file parses every pattern into its parts, checks that a literal part is one of
-`S`, `w` and `x`, and resolves every `@name` against the definitions given. A reference that names
-nothing, a reference cycle, or a definition with no patterns is a load error naming the file and the
-definition. The loader also computes, for each definition, how many line ends it expands to and the
-shortest and longest syllable sequence it admits; the first classifies it as a colon, a line or a
-stanza, and the second lets a matcher fail early on a line that is far too short.
+**Load.** Reading the file splits every shape into tokens, checks that a literal token is one of `S`,
+`w` and `x`, and resolves every name against the names given. A name that resolves to nothing, a
+cycle, or an entry with no expression is a load error naming the file and the entry. The loader also
+computes, for each shape, how many line ends it expands to and the shortest and longest syllable
+sequence it admits; the first classifies it as a colon, a line or a stanza, and the second lets a
+matcher fail early on a line that is far too short. Two further checks belong here because they turn
+a convention from prose into code: every selector must name a component the shape it applies to
+actually has, and every statement must carry a source. A price name used in a shape must have an
+amount in every profile that is loaded, and a profile that names an amount for a price no shape uses
+is a load error rather than a silent typo.
 
-**Match.** A matcher is handed a definition name and the weights of the line's syllables, and returns
-every way the definition can consume them. Descent tries each pattern in turn; a position consumes one
-weight if it admits it, and a reference recurses. Because references are acyclic and expansions are
-fixed, memoising on the pair of definition and offset keeps the work proportional to the line's length
-times the number of definitions, which is the property that lets a stanza be matched as a unit.
+**Match.** A matcher is handed a shape's name and the weights of the line's syllables, and returns
+the highest rung of the ladder the line reaches: `whole` when a shape consumes it, `whole:alternative`
+when the shape that consumes it used a priced component, `beyond:runs-on` when an extension's
+condition holds, `fragment` when the line is a proper prefix of a shape, `beyond:closed` when it is
+longer than any shape and cannot run on, and `nothing` when no shape reaches even its first position.
+Descent tries each alternative in turn; a position consumes one weight if it admits it, and a name
+recurses. Because references are acyclic and expansions are fixed, memoising on the pair of shape and
+offset keeps the work proportional to the line's length times the number of shapes, which is the
+property that lets a stanza be matched as a unit.
 
-**Report.** A match carries the span each sub-definition consumed, so the caller can say which colon or
-foot filled which syllables and can render §4's string and events from the same path. A line with no
-match reports the furthest position any attempt reached, which makes the failure readable.
+The ladder is not a courtesy to the corpus. A dactylic fragment is a verse that stops, and the
+Aeneid's 57 of them are headings, lacunae and source defects, so reporting them as failures would
+lost the only information they carry. `nothing` is therefore a claim about the file or the text
+rather than a verdict on the line: either a meter is undefined or the line's opening cannot be a
+verse at all, and the report prints the line and its first syllables so the difference is visible.
+
+**Report.** A match carries the span each shape consumed, so the caller can say which colon or foot
+filled which syllables and can render §4's string and events from the same path. A fragment carries
+the shape it truncates and the number of positions left unfilled. A line with no match reports the
+furthest position any attempt reached, which makes the failure readable, and every priced convention
+a line paid is named in its record.
 
 ## 7. Failure modes
 
 | condition | outcome |
 |---|---|
-| a label has no definition | counted as `no_definition`; the line drops out of the legality metric |
-| a definition refers to a name that does not exist | load error, naming the file and the definition |
-| definitions refer to each other in a cycle | load error; matching would not terminate |
-| a part is neither a position nor a reference | load error |
-| fewer syllables than the shortest expansion | `too_short`, reported |
-| more syllables than the longest expansion | `too_long`, reported; resolution arrives at M5 |
-| an `elided` syllable | it is not in the weight sequence, because the decoder removed it |
+| a label has no shape | counted as `no_definition`; the line drops out of the legality metric |
+| a name resolves to nothing | load error, naming the file and the entry |
+| shapes refer to each other in a cycle | load error; matching would not terminate |
+| a token is neither a weight, a name, a repeat nor one of `|`, `#`, `~`, `;` | load error |
+| a convention selects a component its shape does not have | load error |
+| a statement has no source | load error |
+| a price name has no amount in a loaded profile | load error |
+| a profile prices a name nothing uses | load error, because it is a typo |
+| the line is a whole shape | `whole`, and every word has a position |
+| the line is a shape plus one syllable that ends in a vowel or `m` | `beyond:runs-on`, priced |
+| the line is longer than any shape and cannot run on | `beyond:closed`, recorded with its count and longest token |
+| the line is a proper prefix of a shape | `fragment`, with the shape and the positions unfilled |
+| no shape reaches the line's first position | `nothing`, printed with the opening syllables |
+| an `elided` syllable | not in the weight sequence, because the decoder removed it |
 | an `unk` syllable | it fills any position, at a cost the decoder prices |
-| a definition matches more than one way | every match is returned, ranked by the decoder |
+| a shape matches more than one way | every match is returned, ranked by the decoder |
 
 ## 8. Test plan
 
@@ -234,27 +337,41 @@ And one regression over the corpus, which is the figure §2 quotes:
 
 ## 9. Decisions this note takes
 
-1. **One type, named definitions, with references.** Feet, metra, colons, lines and stanzas are the same
+1. **One type, named shapes, with references.** Feet, metra, colons, lines and stanzas are the same
    thing at different scales, and the corpus already distinguishes a stricter iambic by label rather
    than by parameter.
-2. **A definition's level is derived from its expansion.** A stanza expands to more than one line end, a
+2. **A shape's level is derived from its expansion.** A stanza expands to more than one line end, a
    line to exactly one, a colon to none, and the loader enforces it.
 3. **Matching is a bounded recursion with memoisation**, not a search over analyses, which is what lets
    a stanza be matched as a unit.
 4. **The renderer emits the metronome string and a per-syllable event list**, because the string is
    portable and the Latin phenomena are not.
 5. **A line may fail.** Unscannable is a reported outcome, not a licence to pick the nearest shape.
-6. **Only hexameter, pentameter, their couplet and the two iambic senarii are defined here.** The other
-   labels wait for M5, and the shapes above are what they will be written in.
+6. **Only hexameter, pentameter and their couplet are defined here.** The two iambic senarii and the
+   other labels wait for M5, and the shapes above are what they will be written in. The iambic pair
+   is three lines in this notation but their metra are not measured yet, and an entry without a
+   source is a load error, so they wait for the run rather than sitting here with a citation that
+   cannot be given.
+7. **The expression language and the vocabularies are closed.** A token is a name, a weight, a
+   repeat, an alternative, a break or a line end, and a convention selects with a fixed set of
+   attributes and values, so a writer composes rather than invents. This is the canonical format
+   for the branch until a later note says otherwise.
+8. **A price is named in the shape and given by a profile**, so that a meter and a poet are
+   different files and every figure is reported at a named profile. The default profile is the
+   figure a gate is measured at; an author profile is reported beside it and never replaces it.
+9. **A marker is recorded and never charged, and the ladder grades a line rather than passing it.**
+   The Aeneid has 57 fragments and Juvenal none, which is a fact about the Aeneid, and a spondaic
+   line is 7.09% of it, which is a fact about hexameter.
 
 ## 10. Questions this raises
 
 1. **Whether a stanza is matched as a unit.** The Alcaic stanza constrains its four lines jointly, and
    matching the stanza would use that; matching line by line would not, and would call a line legal
    whose stanza fails.
-2. **Whether parameters are ever wanted.** `ia6g` is a separate definition because the corpus labels it
-   separately. A tradition that varied a metron without naming it would need either a new label or a
-   parameter on a definition, and only one of those fits this note.
+2. **Whether parameters are ever wanted.** `ia6g` is a separate shape because the corpus labels it
+   separately, and the closed selector vocabulary gives a convention a way to reach into a shape
+   without a parameter. A tradition that varied a metron without naming it would still need either
+   a new label or a parameter, and only one of those fits this note.
 3. **Whether the event list is complete.** It has kept, elided, prodelided, synised, shortened and
    hiatus. Resolution and diaeresis arrive with the comic meters at M5; anything else a rendering must
    explain needs a name now, because adding one later changes every stored scansion.

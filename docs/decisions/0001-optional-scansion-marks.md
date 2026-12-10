@@ -14,7 +14,7 @@ has the weight it has. Three say something else. `orlong` occurs 8 times, `orsho
 | `orshort` | long (4 of 5) | `Philopolemus tuus` → `mus`, `dignus est` → `est`, `simul` → `mul`, `ēī` → `ē` |
 | `orHiatus` | elided | `portū` → `tū` |
 
-Every instance stands where the metre does not decide: at a `diaeresis` (2), at a `locjac1` (1),
+Every instance stands where the meter does not decide: at a `diaeresis` (2), at a `locjac1` (1),
 line-final (1), on a syllable closed by a consonant that a following boundary releases (2), or on
 an elided syllable (1).
 
