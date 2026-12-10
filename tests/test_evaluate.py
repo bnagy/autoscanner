@@ -6,6 +6,8 @@ from autoscanner.evaluate import (
     METRICS,
     ORACLE_STAGES,
     Report,
+    divergence,
+    forgiven,
     in_headline_sample,
     in_legality_sample,
 )
@@ -84,3 +86,78 @@ def test_legality_still_respects_the_headline_exclusions() -> None:
     defined = frozenset({'hexameter'})
     assert not in_legality_sample(_line(Weight.UNKNOWN), defined)
     assert not in_legality_sample(_line(Weight.LONG, flags=(LineFlag.INCERTUM,)), defined)
+
+
+def review(
+    weights: str, marks: str, syllables: str = 'ar|ma', elision: object = None
+) -> dict[str, object]:
+    """Return a line's record with one word, as much of one as a divergence needs."""
+    return {
+        'words': [{'weights': weights, 'syllables': syllables, 'elision': elision}],
+        'gold': {'words': [marks]},
+    }
+
+
+def test_a_line_whose_words_all_agree_is_settled() -> None:
+    """Nothing to blame means nothing to name."""
+    assert divergence(review('Sw', 'Sw')) == ('settled', None)
+
+
+def test_a_difference_before_the_last_syllable_is_a_weight_inside_the_word() -> None:
+    """A weight the word itself decides is the word's error."""
+    assert divergence(review('Sww', 'SSw')) == ('weight', 0)
+
+
+def test_a_difference_confined_to_the_last_syllable_is_left_to_the_line() -> None:
+    """The last weight depends on the word after it, so the word is not to blame."""
+    assert divergence(review('Sw', 'SS')) == ('final', 0)
+
+
+def test_a_difference_in_how_many_syllables_a_word_takes_is_a_count() -> None:
+    """A count that differs moves every weight after it."""
+    assert divergence(review('Sww', 'SS', syllables='ar|mat')) == ('count', 0)
+
+
+def test_an_elided_word_against_a_whole_one_is_an_elision() -> None:
+    """One syllable more, ending where an elision may fall, is the elision's doing."""
+    record = review('Sww', 'Sw', syllables='mul|t(um)', elision={'kind': 'standard'})
+    assert divergence(record) == ('elision', 0)
+
+
+def test_a_missing_oracle_reading_has_no_word_to_blame() -> None:
+    """A line with no oracle words is unparsed rather than wrong."""
+    assert divergence({'words': [{'weights': 'S'}], 'gold': {'words': []}}) == ('unparsed', None)
+
+
+def pair(
+    first: tuple[str, str, str], second: tuple[str, str, str]
+) -> dict[str, object]:
+    """Return a two-word record whose words carry the weights and divisions given."""
+    return {
+        'words': [
+            {'weights': first[0], 'syllables': first[1], 'elision': None},
+            {'weights': second[0], 'syllables': second[1], 'elision': None},
+        ],
+        'gold': {'words': [first[2], second[2]]},
+    }
+
+
+def test_a_synizesis_the_oracle_did_not_make_is_forgiven() -> None:
+    """One vowel pair either way is the ear's difference, not the scanner's error."""
+    assert forgiven(pair(('Sw', 'tro|ia', 'Sww'), ('S', 'ma', 'S')))
+
+
+def test_a_diphthong_the_language_insists_on_is_not_forgiven() -> None:
+    """`ae` is one syllable, so dividing it is an error rather than a variant."""
+    assert not forgiven(pair(('Sw', 'si|lae', 'Sww'), ('S', 'ma', 'S')))
+
+
+def test_a_line_with_two_such_variants_is_not_forgiven() -> None:
+    """Forgiving one pair per line keeps the concession from becoming a habit."""
+    record = pair(('Sw', 'tro|ia', 'Sww'), ('Sw', 'tro|ia', 'Sww'))
+    assert not forgiven(record)
+
+
+def test_a_line_one_syllable_longer_at_its_end_is_a_notation_not_a_scansion() -> None:
+    """A hypermetric verse hands its last syllable on, so no word is wrong."""
+    assert forgiven(review('Sw', 'Sww'))
