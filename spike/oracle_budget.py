@@ -1,4 +1,4 @@
-"""Spike: where does hexameter scanning lose its lines? (throwaway, plan §7 and §5.
+"""Spike: where does hexameter scanning lose its lines? (throwaway, plan §7 and §5).
 
 Builds the weight sequence for each line of a fixed slice in three ways, each substituting one more
 oracle than the last, and reports how many lines are legal for a hexameter under each:
@@ -8,8 +8,8 @@ oracle than the last, and reports how many lines are legal for a hexameter under
 3. ``lattice``  — the cheapest division and weighting the M1/M2 lattice offers.
 
 The gap between one row and the next is where the error is bought. The slice is the hexameter
-lines of Ovid's Metamorphoses and Vergil's Aeneid in the headline sample, in artefact order
-and capped at ``LIMIT``, so the run is reproducible without a seed.
+lines of Ovid's Metamorphoses and Vergil's Aeneid in the headline sample, in artefact order and
+capped at ``LIMIT``, so the run is reproducible without a seed.
 
 Run it from the repository root with the project interpreter:
 
@@ -28,8 +28,8 @@ from autoscanner.orthography import KB_ROOT, OrthographyProfiles, load_profile, 
 from autoscanner.quantity import Lexicon, load_position_rules, weight_options, weightings
 from autoscanner.syllabify import divisions, load_rules, syllables
 
-ARTEFACT = Path('/tmp/autoscan-gold2')
-LEXICON = Path('/tmp/autoscan-lexicon-full')
+ARTEFACT = Path('artefacts/gold')
+LEXICON = Path('artefacts/lexicon')
 LIMIT = 2000
 AUTHORS = {('Ovid', 'Metamorphoses'), ('Vergil', 'Aeneid')}
 

@@ -1,0 +1,20 @@
+# Meter definitions for the classical Latin tradition, as the meters note states them.
+#
+# A shape is an expression over components, whitespace separated: adjacency concatenates, `|`
+# alternates, `name*n` repeats, `name@price` says an alternative is legal but charged, `#` is a
+# word end the meter wants, `~` one it does not, and `;` ends a line.
+#
+# Only the hexameter is read by the scanner today. The pentameter and the couplet are here because
+# they are written and measured, not because anything consumes them yet.
+
+[shape]
+dactyl       = "Sww"
+spondee      = "SS"
+foot         = "dactyl | spondee"
+fifth        = "dactyl | spondee@spondaic"
+close        = "Sx"
+half_open    = "foot foot S"
+half_closed  = "dactyl dactyl x | foot foot x@loose_close"
+hexameter    = "foot*4 fifth close"
+pentameter   = "half_open # half_closed"
+elegy        = "hexameter ; pentameter"

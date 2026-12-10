@@ -1,0 +1,14 @@
+# Readings a word is given only when nothing else will scan the line.
+#
+# A compression is a way the corpus shortens a word that the ordinary rules cannot reach: `dehinc`
+# is written with two vowels and scanned with one, the `e` and `i` merging across the `h`, and no
+# division the lattice produces says so. Such a reading is knowledge rather than inference, so it
+# is recorded here with the count that supports it and kept out of the evidence ladder. It enters a
+# line only after every ordinary reading has failed to fill the meter, and every line it rescues
+# names the word and the licence that rescued it, so that the tricks stay countable and rare.
+
+[[compression]]
+letters = "dehinc"
+syllables = ["dehinc"]
+weights = "S"
+source = "gold scans dehinc as one syllable 27 times and as de|hinc 22, 2026-12-01"

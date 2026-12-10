@@ -1,0 +1,411 @@
+"""The decoder: placing a line's options in the meter, and naming the rung it reaches.
+
+Given the options each word offers, the decoder folds them against the template and returns
+the cheapest way the line can be read, or the best fragment of it when no whole verse exists.
+It also owns the vocabulary a line is reported with, because the rung a line reaches is the
+decoder's verdict rather than the meter's: `whole`, `whole:alternative`, `beyond:runs-on`, a
+`fragment`, `beyond:closed`, or `nothing`, and only the last is a failure.
+
+Nothing here reads a word. The options arrive already built, so this module can be read as a
+claim about the meter rather than about Latin, and the two halves can be tested apart.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
+
+import meter
+from lattice import (
+    NONE,
+    Elided,
+    Elision,
+    Option,
+    Pending,
+    Token,
+    _elidable_end,
+    _fits,
+    _pending_for,
+)
+
+from autoscanner import prices
+from autoscanner.model import Weight
+from autoscanner.quantity import PositionRules, Syllable
+
+#: The statuses a line may have, in the order the scanner tries them.
+OK = 'ok'
+HYPERMETRIC = 'hypermetric'
+PARTIAL = 'partial'
+UNSCANNABLE = 'unscannable'
+@dataclass(frozen=True, slots=True)
+class Scan:
+    """What the scanner made of one line.
+
+    ``path`` is false when no parse exists and the options are each word's cheapest reading
+    instead: they are a diagnosis of the failure, not a scansion of the line, and nothing may
+    read them as one.
+    """
+
+    status: str
+    cost: int
+    options: tuple[Option, ...]
+    marks: str = ''
+    feet: tuple[int, ...] = ()
+    extra: str = ''
+    reached: int = 0
+    note: str = ''
+    path: bool = True
+    licences: tuple[str, ...] = ()
+    spondaic: bool = False
+
+    @property
+    def syllables(self) -> int:
+        """Return how many syllables the scan put in the line.
+
+        Returns:
+            The length of the weight sequence, after any elision.
+        """
+        return sum(len(option.weights) for option in self.options)
+
+    @property
+    def elisions(self) -> tuple[Elided, ...]:
+        """Return the elisions the scan used, in word order.
+
+        Returns:
+            One record per syllable that left the sequence.
+        """
+        return tuple(option.elision for option in self.options if option.elision is not None)
+
+
+
+def _solve(
+    options: Sequence[Sequence[Option]],
+    terminal: Callable[[meter.State], int | None],
+) -> tuple[int, tuple[Option, ...]] | None:
+    """Return the cheapest way to fill the template, or None when there is none.
+
+    The search keeps, for each word and each position of the template, only the cheapest way of
+    arriving there, which is what makes the cost of a line linear in its words. What the template
+    itself costs is charged once, at the end, on whichever reading of it the parse completed.
+
+    Args:
+        options: One tuple of options per word.
+        terminal: What completing the template costs from a state, or None if it cannot be filled.
+
+    Returns:
+        The cost of the parse and the option chosen for each word, or None.
+    """
+    count = len(options)
+    memo: dict[tuple[int, meter.State, Pending], tuple[int, tuple[Option, ...]] | None] = {}
+
+    def best(
+        index: int, state: meter.State, pending: Pending
+    ) -> tuple[int, tuple[Option, ...]] | None:
+        if index == count:
+            if pending != NONE:
+                return None
+            closing = terminal(state)
+            return None if closing is None else (closing, ())
+        key = (index, state, pending)
+        if key in memo:
+            return memo[key]
+        found: tuple[int, tuple[Option, ...]] | None = None
+        for option in options[index]:
+            if not _fits(option, pending):
+                continue
+            following = meter.advance(state, option.weights)
+            if following is None:
+                continue
+            rest = best(index + 1, following, _pending_for(option))
+            if rest is None:
+                continue
+            total = option.cost + rest[0]
+            if found is None or total < found[0]:
+                found = (total, (option, *rest[1]))
+        memo[key] = found
+        return found
+
+    return best(0, meter.START, NONE)
+
+
+
+def fragment_cost(state: meter.State, ahead: int = 0) -> int:
+    """Return what a fragment pays for where it stops.
+
+    A break one syllable into a foot falls after the arsis, which is where a caesura falls, so it is
+    free; a break two syllables into a foot is rare and costs half; a break at a foot end is the
+    shape gold uses least and costs the whole charge.
+
+    Args:
+        state: The positions the matcher has reached.
+        ahead: How many syllables the line's last syllable is beyond the state, which a parse that
+            leaves it outside the template has not counted.
+
+    Returns:
+        The charge, zero when every live variant stops after an arsis.
+    """
+    found = prices.CAESURA_COST
+    for variant, offset in state:
+        offset += ahead
+        starts = (0, *meter.BOUNDARIES[variant])
+        if offset in starts:
+            continue
+        before = max(start for start in starts if start < offset)
+        found = min(found, 0 if offset - before == 1 else prices.CAESURA_COST // 2)
+    return found
+
+
+def _fragment(options: Sequence[Sequence[Option]]) -> tuple[int, tuple[Option, ...]] | None:
+    """Return the cheapest parse of a line that is a fragment, or None when none places.
+
+    A fragment is a verse whose words stop before the template is filled, so its last syllable
+    stands where the verse stops and nothing follows to settle it. The words before it are still
+    held to the template, but the last syllable is left outside it rather than made to carry a
+    weight the meter only wants in order to fill a foot: `audierit!` is four syllables, `Swww`, and
+    a reading that made `di` and `e` long would fill two spondees, which is a worse account of the
+    word than one that leaves its final syllable open. Both placements are tried and the cheaper
+    kept, so a fragment the template admits more cheaply whole is scanned exactly as it was.
+
+    Args:
+        options: One tuple of options per word.
+
+    Returns:
+        The cost of the parse and the option chosen for each word, or None when no parse places.
+    """
+    whole = _solve(options, fragment_cost)
+    head, last = options[:-1], options[-1]
+    originals: list[Option] = []
+    trimmed: list[Option] = []
+    for option in last:
+        if len(option.weights) <= 1:
+            continue
+        originals.append(option)
+        trimmed.append(
+            replace(option, weights=option.weights[:-1], syllables=option.syllables[:-1])
+        )
+    open_end = (
+        _solve((*head, tuple(trimmed)), lambda state: fragment_cost(state, 1)) if trimmed else None
+    )
+    if open_end is None:
+        return whole
+    if whole is not None and whole[0] <= open_end[0]:
+        # Placing the last syllable whole costs no more, so the fragment stands as it was.
+        return whole
+    cost, path = open_end
+    for index, option in enumerate(trimmed):
+        if option == path[-1]:
+            return cost, (*path[:-1], originals[index])
+    return cost, path
+
+
+def _line_end(
+    last: Syllable,
+    before: Sequence[Syllable],
+    options: tuple[tuple[Weight, int, str], ...],
+    rules: PositionRules,
+) -> tuple[tuple[Weight, int, str], ...]:
+    """Return the weights a line's last syllable may carry.
+
+    Nothing follows the line, so a coda consonant cannot open the next syllable: the syllable is
+    closed and heavy whatever the letters after it would have done, and `rit` in `audierit!` is
+    heavy although its `i` is short and every reading of the word states it short. Where the coda is
+    empty the meter still decides, because three light syllables cannot stand in a row — a foot
+    after a dactyl begins with an arsis — so a last syllable with two light syllables before it is
+    heavy as well. Otherwise the weight is left where the reading had it, undecided, because the
+    last position of a verse is an anceps and admits either.
+
+    Args:
+        last: The line's last syllable.
+        before: The syllables of its word that stand before it, in order.
+        options: The weights the reading offered for it.
+        rules: The position rules in force.
+
+    Returns:
+        The weights it may carry, and what each costs.
+    """
+    if rules.closing(last.coda) >= 1:
+        return ((Weight.LONG, 0, 'closed'),)
+    if len(before) >= 2 and all(syllable.weight is Weight.SHORT for syllable in before[-2:]):
+        return ((Weight.LONG, 0, 'three-lights'),)
+    return options
+
+
+def _prune(option: Option) -> Option | None:
+    """Return the same option with its last syllable left outside the template.
+
+    A line is hypermetric only when its last syllable runs into the first of the next line, which no
+    syllable can do unless it ends in a vowel or in ``m``: `fātur:` cannot shed ``tur``, since ``r``
+    closes it. The syllable left outside is the one that elides.
+
+    Args:
+        option: An option of the line's last word.
+
+    Returns:
+        The option with one syllable fewer, or None when it has none to give or the one it could
+        give could not elide.
+    """
+    if len(option.weights) < 2 or not _elidable_end(option.syllables[-1]):
+        return None
+    return replace(
+        option,
+        weights=option.weights[:-1],
+        syllables=option.syllables[:-1],
+        extra=option.syllables[-1],
+    )
+
+
+def _state_of(path: Sequence[Option]) -> meter.State | None:
+    """Return the template position a parse leaves the matcher in.
+
+    Args:
+        path: The option chosen for each word.
+
+    Returns:
+        The state, or None if the parse does not fit the template at all.
+    """
+    state: meter.State | None = meter.START
+    for option in path:
+        if state is None:
+            return None
+        state = meter.advance(state, option.weights)
+    return state
+
+
+def _feet(state: meter.State, count: int) -> tuple[int, ...]:
+    """Return the foot each syllable of a filled template falls in.
+
+    Args:
+        state: The state left after the last word.
+        count: How many syllables the parse used.
+
+    Returns:
+        One foot number per syllable, counting from one; empty when no template is filled.
+    """
+    for variant, offset in state:
+        if offset == len(meter.VARIANTS[variant]):
+            boundaries = meter.BOUNDARIES[variant]
+            return tuple(
+                1 + sum(1 for boundary in boundaries if boundary <= place) for place in range(count)
+            )
+    return ()
+
+
+def _spondaic(state: meter.State) -> bool:
+    """Return whether a filled template ends in a spondaic fifth foot.
+
+    Args:
+        state: The state left after the last word.
+
+    Returns:
+        True when the template the parse completed has two syllables in its fifth foot.
+    """
+    for variant, offset in state:
+        if offset == len(meter.VARIANTS[variant]):
+            boundaries = meter.BOUNDARIES[variant]
+            return boundaries[4] - boundaries[3] == 2
+    return False
+
+
+def _survives(options: tuple[Option, ...], index: int) -> bool:
+    """Return whether the word break after a word is still a break.
+
+    A standard elision destroys the break it stood at, and so does a prodelision, because in both
+    the two words are one stretch of sound. An enclitic elision does not, which is the claim this
+    project wants to test rather than assume, so it is recorded as surviving.
+
+    Args:
+        options: The option chosen for each word.
+        index: Which word the break follows.
+
+    Returns:
+        True when the boundary is still a word break.
+    """
+    if index + 1 >= len(options):
+        return True
+    mine = options[index].elision
+    if mine is not None and mine.kind is Elision.STANDARD:
+        return False
+    following = options[index + 1].elision
+    return not (following is not None and following.kind is Elision.PRODELISION)
+
+
+def _result(found: tuple[int, tuple[Option, ...]], status: str) -> Scan:
+    """Assemble the record of one scanned line.
+
+    Args:
+        found: The cost of the parse and the option chosen for each word.
+        status: What the line turned out to be.
+
+    Returns:
+        The scan.
+    """
+    cost, path = found
+    options = tuple(
+        replace(option, elision=replace(option.elision, break_at=index + 1))
+        if option.elision is not None
+        else option
+        for index, option in enumerate(path)
+    )
+    marks = ''.join(
+        ''.join('S' if weight is Weight.LONG else 'w' for weight in option.weights)
+        + ('.' if _survives(options, index) else '')
+        for index, option in enumerate(options)
+    )
+    state = _state_of(options)
+    count = sum(len(option.weights) for option in options)
+    filled = status in (OK, HYPERMETRIC) and state is not None
+    return Scan(
+        status=status,
+        cost=cost,
+        options=options,
+        marks=marks + '|',
+        feet=_feet(state, count) if filled and state is not None else (),
+        spondaic=_spondaic(state) if filled and state is not None else False,
+        extra=''.join(option.extra for option in options),
+        reached=meter.feet_filled(state) if state is not None else 0,
+    )
+
+
+def _licences(tokens: Sequence[Token], path: Sequence[Option]) -> tuple[str, ...]:
+    """Return the licences a parse needed, naming the word and the reading that rescued it.
+
+    Args:
+        tokens: The line's words.
+        path: The option chosen for each word.
+
+    Returns:
+        One ``word:licence`` entry per licensed reading, empty when the parse needed none.
+    """
+    return tuple(
+        f'{token.text}:{name}'
+        for token, option in zip(tokens, path, strict=False)
+        for name in option.rules
+        if name == 'compression'
+    )
+
+
+def _stretched(path: Sequence[Option]) -> bool:
+    """Return whether a whole-verse parse bought its shape rather than found it.
+
+    Two things can be paid for that a hexameter would rather not do: a spondaic fifth foot, and a
+    syllable count the corpus contradicts. Either alone is a price the meter may pay, but a verse
+    that pays both has spent its evidence to fill the template, and a fragment that stops short —
+    leaving its last syllable outside the template, where nothing follows to settle it — is the
+    better account of what the words are: `Dardanis et dīvae Veneris nurus` is a hemistich, and
+    reading it as twelve syllables needs a spondaic fifth foot and four syllables in `Veneris`
+    against the three the corpus uses it with.
+
+    Args:
+        path: The option chosen for each word.
+
+    Returns:
+        True when the parse is spondaic and contradicts a count.
+    """
+    state = _state_of(path)
+    return (
+        state is not None
+        and _spondaic(state)
+        and any(rule.startswith('count:') for option in path for rule in option.rules)
+    )
+
+

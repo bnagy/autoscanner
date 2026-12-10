@@ -1,0 +1,151 @@
+"""The hexameter as a template, and the state a matcher keeps against it.
+
+A template is every weight sequence the meter admits, with the price of each: the shapes come from
+`knowledge/meters/latin.toml`, where the hexameter is stated as four feet, a fifth and a close, and
+this module expands them into the 64 concrete readings a matcher folds a line against. The state is
+the set of positions those readings have reached, one entry per template still alive, so matching is
+a fold over the line rather than a search over analyses.
+
+The shape of a line is preferred without being enforced: an alternative carries what it costs, so a
+spondaic fifth foot still scans at a price that names it.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from pathlib import Path
+
+from shapes import Variant, load, readings
+
+from autoscanner import profiles
+from autoscanner.model import Weight
+
+#: Where the meter is stated, relative to the repository root rather than to the working directory.
+SHAPES = Path(__file__).resolve().parent.parent / 'knowledge' / 'meters' / 'latin.toml'
+
+#: What each position of a template admits.
+ADMITS: dict[str, tuple[Weight, ...]] = {
+    'S': (Weight.LONG,),
+    'w': (Weight.SHORT,),
+    'x': (Weight.LONG, Weight.SHORT),
+}
+
+#: The set of positions the matcher has reached, one offset per template still alive.
+State = frozenset[tuple[int, int]]
+
+def _build(
+    name: str,
+) -> tuple[tuple[Variant, ...], tuple[str, ...], tuple[int, ...], tuple[int, ...]]:
+    """Return the readings of one shape, and the three tables a matcher indexes by position.
+
+    Args:
+        name: The shape to expand, as `knowledge/meters/latin.toml` names it.
+
+    Returns:
+        The readings, the weight sequences, their costs, and the offsets at which each template's
+        feet end.
+    """
+    readings_of = readings(name, load(SHAPES))
+    return (
+        readings_of,
+        tuple(reading.weights for reading in readings_of),
+        tuple(reading.cost for reading in readings_of),
+        tuple(reading.bounds for reading in readings_of),
+    )
+
+
+READINGS: tuple[Variant, ...] = ()
+VARIANTS: tuple[str, ...] = ()
+VARIANT_COST: tuple[int, ...] = ()
+BOUNDARIES: tuple[tuple[int, ...], ...] = ()
+
+#: Every state the matcher can begin in: each variant at its first position.
+START: State = frozenset()
+
+
+def build(profile: Path | None = None) -> None:
+    """Expand the metre from the shape file, charging a named profile first.
+
+    The template is rebuilt rather than fixed at import, because the amounts a shape names are the
+    profile's and not the file's: expansion resolves `@spondaic` when it runs, so applying a profile
+    beforehand is what makes an author's amounts reach the metre. The decoder reads these four names
+    through this module, which is why rebuilding them here reaches it.
+
+    Args:
+        profile: The profile to charge, or None to leave the price table as it stands.
+    """
+    global READINGS, VARIANTS, VARIANT_COST, BOUNDARIES, START
+    if profile is not None:
+        profiles.apply(profiles.load(profile))
+    READINGS, VARIANTS, VARIANT_COST, BOUNDARIES = _build('hexameter')
+    START = frozenset((index, 0) for index in range(len(VARIANTS)))
+
+
+build()
+
+
+def advance(state: State, weights: Sequence[Weight]) -> State | None:
+    """Return the state after consuming *weights*, or None if the template admits no such line.
+
+    Args:
+        state: The positions the matcher has reached in each variant still alive.
+        weights: The weights the next word contributes.
+
+    Returns:
+        The next state, or None when every variant has failed.
+    """
+    for weight in weights:
+        state = frozenset(
+            (variant, offset + 1)
+            for variant, offset in state
+            if offset < len(VARIANTS[variant]) and weight in ADMITS[VARIANTS[variant][offset]]
+        )
+        if not state:
+            return None
+    return state
+
+
+def complete(state: State) -> bool:
+    """Return whether the template is filled exactly.
+
+    Args:
+        state: The positions the matcher has reached.
+
+    Returns:
+        True if some variant has consumed the whole sequence.
+    """
+    return any(offset == len(VARIANTS[variant]) for variant, offset in state)
+
+
+def completion_cost(state: State) -> int | None:
+    """Return what the cheapest template in *state* costs, or None if none is complete.
+
+    Args:
+        state: The positions the matcher has reached.
+
+    Returns:
+        The price of the cheapest completed variant, or None when the line is not filled.
+    """
+    costs = [
+        VARIANT_COST[variant]
+        for variant, offset in state
+        if offset == len(VARIANTS[variant])
+    ]
+    return min(costs) if costs else None
+
+
+def feet_filled(state: State) -> int:
+    """Return how many whole feet the furthest live variant has filled.
+
+    Args:
+        state: The positions the matcher has reached.
+
+    Returns:
+        The largest number of complete feet any path still alive has reached.
+    """
+    return max(
+        sum(1 for boundary in BOUNDARIES[variant] if boundary <= offset)
+        for variant, offset in state
+    )
+
+
