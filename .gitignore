@@ -21,3 +21,6 @@ datasets/
 
 # Reference books: copyrighted scans kept locally, never committed
 books/
+
+# macOS Finder metadata
+.DS_Store
