@@ -1,0 +1,493 @@
+"""A word as the lattice reads it, and the types that reading produces.
+
+The lattice turns a word into the divisions it admits and the weightings of each, and this module
+holds that half of the scanner: how a token is read, what may elide, how a syllable's weight is
+priced when the lexicon is silent, and the option a chosen reading becomes. It knows nothing about
+the meter. The decoder asks it for the options a word offers and composes them against the
+template.
+
+Two facts about a word are deliberately kept out of it. Whether the next word leaves a syllable
+behind is the line's question, so the last syllable keeps an open weight and the decoder settles it;
+and how a word's count compares with the corpus's is a price the decoder charges, not something the
+lattice decides.
+"""
+
+from __future__ import annotations
+
+import tomllib
+from collections.abc import Sequence
+from dataclasses import dataclass
+from enum import StrEnum
+from pathlib import Path
+from typing import Literal
+
+from autoscanner import prices
+from autoscanner.model import Weight
+from autoscanner.orthography import NormalisedWord, OrthographyProfiles, normalise
+from autoscanner.quantity import Lexicon, PositionRules, Syllable, weightings
+from autoscanner.quantity import Reading as Evidence
+from autoscanner.syllabify import WordLattice
+from autoscanner.text import VOWELS
+
+#: The vowels a word may end in and still elide. Gold names only these, never ``y`` or a pair.
+ELIDABLE = frozenset('aeiou')
+
+#: Words whose final ``-que`` belongs to the headword rather than to an enclitic.
+NOT_ENCLITIC = frozenset(
+    {'atque', 'neque', 'quoque', 'namque', 'denique', 'itaque', 'usque', 'undique', 'utique'}
+)
+
+#: What the word after a silent word must be doing.
+NONE = 'none'
+OWN = 'own'
+PRODELIDED = 'prodelided'
+
+#: What the word after a silent word must be doing, as a type.
+Pending = Literal['none', 'own', 'prodelided']
+
+
+class Elision(StrEnum):
+    """Why a syllable left the sequence."""
+
+    STANDARD = 'standard'
+    PRODELISION = 'prodelision'
+    ENCLITIC = 'enclitic'
+
+
+@dataclass(frozen=True, slots=True)
+class Elided:
+    """What a phenomenon took out of the line, and the word break it stood at.
+
+    ``onset`` is what survives the loss and attaches to the next syllable, and ``residual`` is what
+    is lost: the nucleus and whatever followed it. Eliding `-se` from `posse` leaves `s` to open the
+    next syllable and loses `e`, which is why the surviving letters belong in two places rather than
+    one.
+    """
+
+    kind: Elision
+    onset: str
+    residual: str
+    break_at: int
+
+
+@dataclass(frozen=True, slots=True)
+class Option:
+    """One way a word fills its place in the line."""
+
+    weights: tuple[Weight, ...]
+    syllables: tuple[str, ...]
+    cost: int
+    cuts: tuple[int, ...]
+    rules: tuple[str, ...]
+    elision: Elided | None = None
+    after_silent: bool = False
+    extra: str = ''
+
+    @property
+    def silent(self) -> bool:
+        """Return whether the word leaves no syllable behind.
+
+        Returns:
+            True when the word contributes nothing to the weight sequence.
+        """
+        return not self.weights
+
+
+@dataclass(frozen=True, slots=True)
+class Reading:
+    """One division and weighting of a word, with the last weight left to the line."""
+
+    syllables: tuple[Syllable, ...]
+    cost: int
+    cuts: tuple[int, ...]
+    rules: tuple[str, ...]
+    elidable: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Split:
+    """A token read as a host plus an enclitic.
+
+    ``consonants`` holds the positions of the enclitic's letters that are consonants whatever
+    letter normalisation left there, and ``syllables`` is how many syllables the enclitic takes,
+    which is what separates the host's count from the token's.
+    """
+
+    evidence: tuple[Evidence, ...]
+    consonants: frozenset[int]
+    host: str
+    clitic: str
+    syllables: int
+
+    @property
+    def tag(self) -> str:
+        """Return the split as the one tag a reading carries.
+
+        Returns:
+            The host and the clitic, joined so a reader of a record can see both.
+        """
+        return f'{self.host}+{self.clitic}'
+
+
+@dataclass(frozen=True, slots=True)
+class Token:
+    """A word of the line, read far enough to place its neighbours around it."""
+
+    text: str
+    letters: str
+    onset: str
+    soft: bool
+    elidable: bool
+    est: bool
+
+
+
+
+def onset_of(letters: str) -> str:
+    """Return the consonants a word begins with, up to its first nucleus.
+
+    A ``u`` or ``i`` that opens a word and is followed by a vowel is read as the consonant it
+    usually is, so that ``uirumque`` begins with a consonant and ``iam`` with a glide. Inside a
+    word the reading belongs to the lattice, which offers both at their own prices: ``fuit`` is
+    *fu-it* and its ``u`` is a vowel.
+
+    Args:
+        letters: The word's normalised letters.
+
+    Returns:
+        The leading consonants, possibly empty, with the ``u`` of ``qu`` counted as one.
+    """
+    out = ''
+    for index, char in enumerate(letters):
+        following = letters[index + 1 : index + 2]
+        part_of_qu = char == 'u' and index and letters[index - 1] == 'q'
+        if char in VOWELS and not part_of_qu:
+            if index == 0 and char in 'iu' and following in VOWELS:
+                return out + char
+            break
+        out += char
+    return out
+
+
+def _elidable_end(letters: str) -> bool:
+    """Return whether a word ends in a vowel, or a vowel and ``m``, that may elide.
+
+    Args:
+        letters: The word's normalised letters.
+
+    Returns:
+        True when the last letter is an elidable vowel, or ``m`` after one.
+    """
+    return letters[-1] in ELIDABLE or (letters[-1] == 'm' and letters[-2:-1] in ELIDABLE)
+
+
+def token_of(text: str, profiles: OrthographyProfiles) -> Token:
+    """Read one word into the facts its neighbours need.
+
+    Args:
+        text: The word as printed.
+        profiles: The orthographies to read it in.
+
+    Returns:
+        The token, whose letters are empty when the word has none.
+    """
+    letters = normalise(text, profiles.for_text(text)).normalised
+    onset = onset_of(letters)
+    return Token(
+        text=text,
+        letters=letters,
+        onset=onset,
+        soft=onset in ('', 'h'),
+        elidable=bool(letters) and _elidable_end(letters),
+        est=letters in ('est', 'es'),
+    )
+
+
+def load_compressions(path: Path) -> dict[str, tuple[tuple[str, ...], tuple[Weight, ...]]]:
+    """Return the compressions the knowledge base records, keyed by the word's letters.
+
+    A compression is a reading the rules cannot produce, so it carries its own syllables and weights
+    rather than being derived, and it names the count that supports it.
+
+    Args:
+        path: The compressions file.
+
+    Returns:
+        Each word's syllables and weights.
+
+    Raises:
+        KeyError: If an entry names a weight that does not exist.
+    """
+    marks = {'S': Weight.LONG, 'w': Weight.SHORT, '?': Weight.UNKNOWN}
+    data = tomllib.loads(path.read_text(encoding='utf-8'))
+    out = {}
+    for entry in data.get('compression', ()):
+        weights = tuple(marks[mark] for mark in entry['weights'])
+        out[entry['letters']] = (tuple(entry['syllables']), weights)
+    return out
+
+
+
+
+@dataclass(frozen=True, slots=True)
+class _OneWord:
+    """A lexicon view that answers every key with the readings of one word.
+
+    A token whose enclitic has been split off is not a key the lexicon holds, but its host's
+    readings are what the reader needs, and `weightings` asks for them by key. This answers with
+    them whatever key it is asked, which keeps the split out of every caller but this one.
+    """
+
+    known: tuple[Evidence, ...]
+
+    def readings(self, key: str) -> tuple[Evidence, ...]:
+        """Return the readings this view holds.
+
+        Args:
+            key: The key asked for, which this view ignores.
+
+        Returns:
+            The readings of the one word this view stands for.
+        """
+        return self.known
+
+
+def _vowel_slots(letters: str) -> int:
+    """Return how many vowel slots a form has, the `u` of `qu` excluded.
+
+    Args:
+        letters: The form's normalised letters.
+
+    Returns:
+        The number of vowels a reading must state a length for.
+    """
+    return sum(
+        1
+        for index, char in enumerate(letters)
+        if char in VOWELS and not (char == 'u' and index and letters[index - 1] == 'q')
+    )
+
+
+def _silence(syllables: Sequence[Syllable]) -> int:
+    """Return what an evidence ladder charged for the vowels it could not speak about.
+
+    An unknown vowel is charged twice: once for the length nothing states, and once for the choice
+    of weight that follows from it. Both are refunded so that the silence can be charged once for
+    the word, because a charge that scales with the syllable count decides how long the word is.
+
+    Args:
+        syllables: The syllables of one weighting.
+
+    Returns:
+        The charge to refund, zero when every vowel was spoken for.
+    """
+    charge = 0
+    for syllable in syllables:
+        if syllable.nucleus.evidence == 'unknown':
+            charge += prices.UNKNOWN_VOWEL_COST
+        if 'unknown-vowel' in syllable.rules:
+            charge += prices.UNKNOWN_VOWEL_COST
+    return charge
+
+
+def _silence_owed(
+    word: NormalisedWord,
+    lattice: WordLattice,
+    view: Lexicon,
+    rules: PositionRules,
+) -> int:
+    """Return the flat charge the word owes for a vowel its best evidence leaves unsettled.
+
+    The charge is judged on the word's widest division, in which every vowel the word writes is a
+    syllable of its own, so that no division can escape it by merging the vowel away. When even the
+    cheapest weighting there is silent about a vowel, the word owes the flat charge whether or not a
+    narrower division contrives to describe it, and a glide or a diphthong that swallows the vowel
+    buys nothing.
+
+    Args:
+        word: The normalised word.
+        lattice: The word's divisions.
+        view: The evidence the word answers to.
+        rules: The position rules in force.
+
+    Returns:
+        `SILENT_WORD_COST` when the word's best evidence is silent, and zero when it is not.
+    """
+    if not lattice.divisions:
+        return 0
+    widest = lattice.divisions[0]
+    options = weightings(word, widest, view, rules)
+    if not options:
+        return 0
+    return prices.SILENT_WORD_COST if min(_silence(option.syllables) for option in options) else 0
+
+
+def _weights(syllables: Sequence[Syllable]) -> tuple[Weight, ...]:
+    """Return the weights of syllables the division and the vowel already decided.
+
+    Args:
+        syllables: The syllables of one reading, the last of which may be open.
+
+    Returns:
+        One weight per syllable.
+    """
+    return tuple(syllable.weight for syllable in syllables)
+
+
+def _texts(syllables: Sequence[Syllable]) -> tuple[str, ...]:
+    """Return each syllable spelled as its parts spell it.
+
+    Args:
+        syllables: The syllables of one reading.
+
+    Returns:
+        One string per syllable, of normalised letters.
+    """
+    return tuple(_text(syllable, syllable.coda) for syllable in syllables)
+
+
+def _text(syllable: Syllable, coda: str) -> str:
+    """Return one syllable's letters, with its coda possibly extended by a neighbour.
+
+    Args:
+        syllable: The syllable.
+        coda: The consonants closing it, which may include letters of a syllable that elided.
+
+    Returns:
+        The onset, the nucleus and the coda, as normalised letters.
+    """
+    return syllable.onset + syllable.nucleus.letters + coda
+
+
+def _final_m(syllable: Syllable) -> tuple[tuple[Weight, int, str], ...]:
+    """Return the weights a syllable closed by a word-final ``m`` may carry before a vowel.
+
+    A final ``m`` is a consonant that closes the syllable but never opens the next one, so the
+    syllable is heavy. Allen states that it makes position before a consonant and is lost before a
+    vowel (p. 30); the reading that keeps it is the hiatus, and it stays heavy there.
+
+    Args:
+        syllable: The word's last syllable.
+
+    Returns:
+        The weight with its cost and a tag.
+    """
+    return ((Weight.LONG, 0, 'final-m'),)
+
+
+def _elidable(syllable: Syllable) -> bool:
+    """Return whether a word's last syllable may be elided.
+
+    A diphthong elides as readily as a single vowel, which gold confirms: `quae` before `in` loses
+    its syllable in *Aeneid* 1.109.
+
+    Args:
+        syllable: The word's last syllable.
+
+    Returns:
+        True when every letter of its nucleus is an elidable vowel and nothing but ``m`` follows.
+    """
+    return all(char in ELIDABLE for char in syllable.nucleus.letters) and syllable.coda in ('', 'm')
+
+
+def _kind(token: Token) -> Elision:
+    """Return which of the three phenomena an elision of this word's last syllable is.
+
+    Args:
+        token: The word being elided.
+
+    Returns:
+        ``enclitic`` when a host stands before the ``-que`` inside the word, else ``standard``.
+    """
+    letters = token.letters
+    if (
+        letters.endswith('que')
+        and letters not in NOT_ENCLITIC
+        and any(char in ELIDABLE for char in letters[:-3])
+    ):
+        return Elision.ENCLITIC
+    return Elision.STANDARD
+
+
+def _fits(option: Option, pending: Pending) -> bool:
+    """Return whether an option satisfies what the word before it required.
+
+    ``none`` is the absence of a requirement, not a demand that the word be heard: a word may
+    elide entirely of its own accord, and only the word before it has an opinion about whether it
+    does.
+
+    Args:
+        option: The option being considered for a word.
+        pending: What that word must be doing, from :func:`_pending_for`.
+
+    Returns:
+        True if the option is compatible.
+    """
+    if pending == NONE:
+        return True
+    if option.elision is None:
+        return False
+    if pending == OWN:
+        return option.silent and option.elision.kind is not Elision.PRODELISION
+    return option.silent and option.elision.kind is Elision.PRODELISION
+
+
+def _pending_for(option: Option) -> Pending:
+    """Return what the word after *option* must be doing.
+
+    Args:
+        option: The option chosen for a word.
+
+    Returns:
+        ``prodelided`` after a word that prodelided, ``own`` after one that assumed its neighbour
+        leaves no syllable, and ``none`` otherwise.
+    """
+    if option.elision is not None and option.elision.kind is Elision.PRODELISION:
+        return PRODELIDED
+    return OWN if option.after_silent else NONE
+
+
+def _following(tokens: Sequence[Token], index: int, silent: bool) -> str:
+    """Return the consonants that follow one word of the line.
+
+    Args:
+        tokens: The line's words.
+        index: The word whose last syllable is being weighted.
+        silent: Whether the word after it is expected to leave no syllable behind, in which case
+            its own consonants still stand and the word after it follows them.
+
+    Returns:
+        The consonant run, possibly empty.
+    """
+    if index + 1 >= len(tokens):
+        return ''
+    run = tokens[index + 1].onset
+    if silent and index + 2 < len(tokens):
+        run += tokens[index + 2].onset
+    return run
+
+
+def _runs(tokens: Sequence[Token], index: int, silent: bool) -> list[str]:
+    """Return the consonant runs that may follow a word, one per reading of what follows it.
+
+    The consonants after a word weight its last syllable, and a word beginning with `i` or `u`
+    begins with a letter the position rules count as a consonant until that word's own reading says
+    otherwise. `iit` is two syllables, `i|it`, so `nōmen iit` leaves the `men` open and light; the
+    run that keeps the `i` as a consonant closes it. Both are offered and the decoder chooses,
+    which is what keeps the last weight of a word a question about the next word's reading rather
+    than about its spelling.
+
+    Args:
+        tokens: The line's words.
+        index: The word whose last syllable is being weighted.
+        silent: Whether the word after it is expected to leave no syllable behind.
+
+    Returns:
+        The runs, the letter-based one first.
+    """
+    run = _following(tokens, index, silent)
+    if run[:1] in ('i', 'u'):
+        return [run, run[1:]]
+    return [run]
+
+
