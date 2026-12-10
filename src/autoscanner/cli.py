@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import tomllib
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 from autoscanner.corpus.artefact import build_artefact
@@ -13,6 +14,7 @@ from autoscanner.corpus.hypotactic import read_document
 from autoscanner.corpus.labels import LabelInventory
 from autoscanner.corpus.lexicon import build_lexicon
 from autoscanner.corpus.morphology import build_morphology
+from autoscanner.counts import COUNTS_NAME, capitalised_forms, mine_counts, write_counts
 from autoscanner.evaluate import CoverageReport, measure_coverage, measure_quantity
 from autoscanner.mine import mine_syllable_rules, write_rules
 from autoscanner.model import Line
@@ -59,6 +61,38 @@ def _read_lines(artefact: Path, sample: int, split: str) -> list[Line]:
                 continue
             lines.append(Line.from_dict(record['line']))
     return lines
+
+
+def _iter_lines(
+    artefact: Path,
+    split: str,
+    exclude: frozenset[tuple[str, str]],
+) -> Iterator[Line]:
+    """Yield the lines of an artefact one at a time.
+
+    Mining reads the whole corpus, which is too large to hold in memory as model objects, so the
+    reader streams it.
+
+    Args:
+        artefact: Directory holding ``gold.jsonl``.
+        split: ``all``, ``training`` or ``held-out``.
+        exclude: Author and work pairs to leave out.
+
+    Yields:
+        The lines the split and the exclusion leave.
+    """
+    held = _held_works() if split != 'all' else set()
+    with (artefact / 'gold.jsonl').open(encoding='utf-8') as handle:
+        for raw in handle:
+            record = json.loads(raw)
+            key = (str(record['poem']['author']), str(record['poem']['work']))
+            if key in exclude:
+                continue
+            if split == 'held-out' and key not in held:
+                continue
+            if split == 'training' and key in held:
+                continue
+            yield Line.from_dict(record['line'])
 
 
 def _coverage(
@@ -268,6 +302,42 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     derived.add_argument('--out', type=Path, required=True, help='directory for the artefact')
 
+    counted = commands.add_parser(
+        'mine-scan-counts',
+        help='record the syllable count of forms whose letters leave it open',
+    )
+    counted.add_argument('--artefact', type=Path, required=True, help='built artefact directory')
+    counted.add_argument('--out', type=Path, required=True, help='directory for the artefact')
+    counted.add_argument(
+        '--split',
+        choices=('all', 'training', 'held-out'),
+        default='training',
+        help='which half of the transfer split to mine',
+    )
+    counted.add_argument(
+        '--exclude', default=None, help='a work to leave out, written Author/Work'
+    )
+    counted.add_argument(
+        '--minimum-tokens', type=int, default=20, help='how often a form must appear to be recorded'
+    )
+    counted.add_argument(
+        '--share', type=float, default=0.95, help='how much of a form one count must account for'
+    )
+    counted.add_argument('--limit', type=int, default=1000, help='how many forms to keep')
+    counted.add_argument(
+        '--names',
+        action='store_true',
+        help='mine only the forms the lexicon calls names, which the thresholds otherwise exclude',
+    )
+    counted.add_argument(
+        '--lexicon', type=Path, default=None, help='lexicon artefact, which --names reads'
+    )
+    counted.add_argument(
+        '--greek-names',
+        action='store_true',
+        help='mine the Greek names alone, whether or not their letters leave the count open',
+    )
+
     args = parser.parse_args(argv)
 
     if args.command == 'build-morphology':
@@ -288,6 +358,55 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         name = args.out / "morphology.jsonl"
         print(f'artefact: {name} sha256={derived_manifest.artefact_sha256}')
+        return 0
+
+    if args.command == 'mine-scan-counts':
+        exclude: frozenset[tuple[str, str]] = frozenset()
+        if args.exclude:
+            author, _, work = str(args.exclude).partition('/')
+            exclude = frozenset({(author, work)})
+        allowed: frozenset[str] | None = None
+        if args.names:
+            if args.lexicon is None:
+                print('--names needs --lexicon', file=sys.stderr)
+                return 2
+            source = args.lexicon / 'lexicon.jsonl' if args.lexicon.is_dir() else args.lexicon
+            allowed = frozenset(
+                key
+                for key, readings in Lexicon.load(source).entries.items()
+                if any(
+                    r.pos in ('name', 'proper') or 'name' in r.tags or r.lemma[:1].isupper()
+                    for r in readings
+                )
+            ) | capitalised_forms(
+                _iter_lines(args.artefact, args.split, exclude),
+                _profiles(
+                    KB_ROOT / 'orthography' / 'classical.toml',
+                    KB_ROOT / 'orthography' / 'greek.toml',
+                ),
+            )
+        mined_counts = mine_counts(
+            _iter_lines(args.artefact, args.split, exclude),
+            _profiles(
+                KB_ROOT / 'orthography' / 'classical.toml',
+                KB_ROOT / 'orthography' / 'greek.toml',
+            ),
+            minimum_tokens=args.minimum_tokens,
+            share=args.share,
+            limit=args.limit,
+            allowed=allowed,
+            greek_only=args.greek_names,
+        )
+        origin = f'the {args.split} half of {args.artefact}, excluding {args.exclude or "nothing"}'
+        count_manifest = write_counts(mined_counts, args.out, origin)
+        print(
+            f'hard_forms={mined_counts.forms} hard_tokens={mined_counts.tokens} '
+            f'kept={len(mined_counts.counts)} kept_tokens={mined_counts.kept_tokens}'
+        )
+        print(
+            f'artefact: {args.out / COUNTS_NAME} '
+            f'sha256={count_manifest["artefact"]["sha256"]}'
+        )
         return 0
 
     if args.command == 'build-lexicon':
