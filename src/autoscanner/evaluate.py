@@ -147,7 +147,7 @@ class CoverageCounts:
 
     ``count_present`` and ``count_cheapest`` are kept apart for the reason given on
     :class:`CoverageReport`: the first is a property of the lattice, the second the count an
-    analyser with no metre to guide it would report.
+    analyser with no meter to guide it would report.
     """
 
     words: int = 0
@@ -184,7 +184,7 @@ class CoverageCounts:
     def syllable_count_top1_rate(self) -> float:
         """Return the share of words whose cheapest candidate has the gold syllable count.
 
-        This is the count the analyser would report with no metre to guide it, so it is the
+        This is the count the analyser would report with no meter to guide it, so it is the
         figure that predicts the decoder rather than the lattice. A word can have the gold
         count available and still not have it cheapest, which is what makes the two worth
         reporting separately.
@@ -793,3 +793,210 @@ def measure_quantity(
         derived_wrong=derived_wrong,
         derived_divided=derived_divided,
     )
+
+
+#: What opens a line's disagreement with gold, in the order a reader should look for it. The order
+#: is not arbitrary: an elision changes a word's syllable count, so it has to be named before the
+#: count is, and a word's last weight is the one weight the line rather than the word decides.
+DIVERGENCES: tuple[tuple[str, str], ...] = (
+    ('unparsed', 'no parse, so no reading to blame'),
+    ('elision', 'an elision on one side and not the other'),
+    ('count', 'a syllable count'),
+    ('weight', 'a weight inside the word'),
+    ('final', 'a word-final weight, which the next word settles'),
+)
+
+#: The vowel pairs the language joins into one nucleus. A division that disagrees about one of
+#: these is an error rather than a variant, because the merge is not optional: the `Eu` of
+#: `Eurōque` is one syllable in Greek whatever a Latin ear might prefer.
+DIPHTHONGS = frozenset({'ae', 'au', 'oe', 'eu', 'ei'})
+
+
+def label_of(kind: str) -> str:
+    """Return the wording a kind of divergence is reported with.
+
+    Args:
+        kind: One of the keys of :data:`DIVERGENCES`.
+
+    Returns:
+        The wording the report prints.
+    """
+    return dict(DIVERGENCES).get(kind, kind)
+
+
+def _fold(text: str) -> str:
+    """Return letters without macra, case or punctuation, which is how two spellings compare.
+
+    Args:
+        text: A syllable or word as a source spells it.
+
+    Returns:
+        Its letters in lower case.
+    """
+    decomposed = unicodedata.normalize('NFD', text)
+    folded = ''.join(char for char in decomposed if not unicodedata.combining(char))
+    return ''.join(char for char in folded.lower() if char.isalpha())
+
+
+def elidable_end(word: object) -> bool:
+    """Return whether a word's last syllable could be elided, which is how a missing elision looks.
+
+    The record says what the scanner elided and never what the oracle elided, so an elision the
+    oracle made and the scanner did not is invisible as an elision and visible only as a word the
+    two sides count differently. A syllable that ends in a vowel or in `m` is one the oracle may
+    have dropped, which is enough to name the class; whether it should have dropped it is the
+    question the line is being read to answer.
+
+    Args:
+        word: One word of a line's record.
+
+    Returns:
+        True when the word's last syllable ends in a vowel or in `m`.
+    """
+    assert isinstance(word, dict)
+    syllables = str(word['syllables']).split('|') if word['syllables'] else []
+    if not syllables:
+        return False
+    letters = ''.join(char for char in syllables[-1].lower() if char.isalpha())
+    return bool(letters) and (letters[-1] in VOWELS or letters[-1] == 'm')
+
+
+def divergence(record: dict[str, object]) -> tuple[str, int | None]:
+    """Return what opens a line's disagreement with gold, and the word it opens at.
+
+    The first word whose marks differ is asked in turn whether an elision explains the difference,
+    then whether the two sides count the word differently, then whether they disagree before its
+    last syllable. A difference confined to that last syllable is left for the line to settle,
+    because a word-final weight depends on the onset of the word after it.
+
+    Args:
+        record: One line's record from the scanner's JSONL.
+
+    Returns:
+        One of the keys of :data:`DIVERGENCES` with the index of the word the two sides first
+        differ at, or ``settled`` and None when no word differs.
+    """
+    words = record['words']
+    assert isinstance(words, list)
+    gold = record.get('gold') or {}
+    assert isinstance(gold, dict)
+    theirs = gold.get('words') or []
+    assert isinstance(theirs, list)
+    if not words or len(theirs) != len(words):
+        return 'unparsed', None
+    for index, (word, marks) in enumerate(zip(words, theirs, strict=True)):
+        mine = str(word['weights'])
+        if not mine:
+            return 'unparsed', index
+        if mine == str(marks):
+            continue
+        if word['elision'] is not None and len(mine) != len(marks):
+            return 'elision', index
+        if len(mine) == len(marks) + 1 and elidable_end(word):
+            return 'elision', index
+        if len(mine) != len(marks):
+            return 'count', index
+        if mine[:-1] != str(marks)[:-1]:
+            return 'weight', index
+        return 'final', index
+    return 'settled', None
+
+
+def pair_in_question(syllables: str, ours: int, theirs: int) -> tuple[str, str] | None:
+    """Return the vowel pair a division difference turns on, and the letter after it.
+
+    Args:
+        syllables: Our division of the word, its syllables joined by ``|``.
+        ours: How many syllables we made.
+        theirs: How many the oracle made.
+
+    Returns:
+        The two letters whose division differs together with the letter that follows them, or None
+        when the difference is not one syllable or does not fall on vowels.
+    """
+    if abs(ours - theirs) != 1:
+        return None
+    parts = [_fold(part) for part in syllables.split('|')]
+    if not all(parts):
+        return None
+    letters = ''.join(parts)
+    if ours > theirs:
+        cut = 0
+        for part in parts[:-1]:
+            cut += len(part)
+            pair = letters[cut - 1 : cut + 1]
+            if len(pair) == 2 and all(char in VOWELS for char in pair):
+                return pair, letters[cut + 1 : cut + 2]
+        return None
+    offset = 0
+    for part in parts:
+        if len(part) >= 2 and all(char in VOWELS for char in part):
+            end = offset + len(part)
+            return part, letters[end : end + 1]
+        offset += len(part)
+    return None
+
+
+def fixed_diphthong(pair: str, following: str) -> bool:
+    """Return whether a pair is a diphthong the language does not divide.
+
+    `eu` and `ei` close with a letter that may instead be a consonant, and it is a consonant when
+    a vowel follows it: the `Eu` of `Eurōque` is one syllable, but the `u` of `Euander` heads one,
+    so a division that separates them there is a variant rather than an error.
+
+    Args:
+        pair: The two letters the division disagrees about.
+        following: The letter after them, empty at the end of the word.
+
+    Returns:
+        True when the pair must stand as one nucleus.
+    """
+    if pair not in DIPHTHONGS:
+        return False
+    return not (pair[-1] in ('i', 'u') and following in VOWELS)
+
+
+def forgiven(record: dict[str, object]) -> bool:
+    """Return whether a line's only disagreement is a vowel pair the corpus divides either way.
+
+    A word may carry a synizesis the oracle does not use, or lack one it does, and the ear does not
+    hear the difference: `Trōia` with two syllables where gold has three, `cui` with two where gold
+    has one. That is forgiven when it is the only disagreement in the line and the pair involved is
+    not a diphthong the language insists on. The line's last position is anceps and is left out of
+    the comparison, as it is everywhere else, so a line that differs only in a macron the oracle
+    prints and we do not still counts as agreeing.
+
+    Args:
+        record: One line's record from the scanner's JSONL.
+
+    Returns:
+        True when every word agrees but one, and that one differs by a single syllable on a pair
+        that may be divided either way.
+    """
+    gold = record.get('gold') or {}
+    assert isinstance(gold, dict)
+    theirs = gold.get('words') or []
+    assert isinstance(theirs, list)
+    words = record['words']
+    assert isinstance(words, list)
+    if not theirs or len(theirs) != len(words):
+        return False
+    ours_all = ''.join(str(word['weights']) for word in words)
+    gold_all = ''.join(str(marks) for marks in theirs)
+    if len(gold_all) == len(ours_all) + 1 and gold_all.startswith(ours_all):
+        # A hypermetric line hands its last syllable to the next verse, so the oracle counts one
+        # more than we do and every position we claim matches: this is a notation, not a scansion.
+        return True
+    variants = 0
+    for index, (word, marks) in enumerate(zip(words, theirs, strict=False)):
+        mine = str(word['weights'])
+        last = index == len(words) - 1
+        if last:
+            mine, marks = mine[:-1], marks[:-1]
+        if mine == marks:
+            continue
+        found = pair_in_question(str(word['syllables']), len(mine), len(marks))
+        if found is None or fixed_diphthong(*found):
+            return False
+        variants += 1
+    return variants == 1
