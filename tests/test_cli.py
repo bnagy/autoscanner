@@ -9,8 +9,43 @@ import pytest
 
 from autoscanner.cli import main
 from autoscanner.corpus.artefact import ARTEFACT_NAME, MANIFEST_NAME
+from autoscanner.counts import COUNTS_NAME
+from autoscanner.counts import MANIFEST_NAME as COUNTS_MANIFEST_NAME
 
 FIXTURE_DIR = Path(__file__).parent / 'fixtures'
+
+
+def test_mine_scan_counts_writes_an_artefact(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """mine-scan-counts streams a built artefact and records the thresholds that produced it."""
+    gold = tmp_path / 'gold'
+    main(['build-gold', '--source', str(FIXTURE_DIR), '--out', str(gold)])
+    counts = tmp_path / 'counts'
+    status = main(
+        [
+            'mine-scan-counts',
+            '--artefact',
+            str(gold),
+            '--out',
+            str(counts),
+            '--split',
+            'all',
+            '--minimum-tokens',
+            '1',
+            '--share',
+            '0.5',
+            '--limit',
+            '5',
+        ]
+    )
+    captured = capsys.readouterr().out
+    manifest = json.loads((counts / COUNTS_MANIFEST_NAME).read_text(encoding='utf-8'))
+    assert status == 0
+    assert (counts / COUNTS_NAME).exists()
+    assert manifest['thresholds'] == {'minimum_tokens': 1, 'share': 0.5, 'limit': 5}
+    assert 'kept=' in captured
+
 
 
 def test_build_gold_writes_the_artefact(
