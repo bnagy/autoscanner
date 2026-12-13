@@ -447,6 +447,9 @@ def _stretched(path: Sequence[Option]) -> bool:
     reading it as twelve syllables needs a spondaic fifth foot and four syllables in `Veneris`
     against the three the corpus uses it with.
 
+    Ablated 2026-12-13: without the comparison the Aeneid agrees on two fewer lines, and the Epodes
+    and Seneca's `ia6g` do not move.
+
     Args:
         path: The option chosen for each word.
 

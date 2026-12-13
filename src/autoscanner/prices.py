@@ -109,7 +109,9 @@ NUCLEUS_EXPONENT = 1.0
 #: 9,797, twelve 9,798, twenty 9,797, and forty collapses to 9,781 as the price starts splitting
 #: pairs the poet joined. The Epodes do not move at any value, so twelve is fitted on the Aeneid
 #: alone, and the eight lines it wins there are `aera`, `aeris` and `aenos`, where a dictionary
-#: marks the vowel the printed text no longer can.
+#: marks the vowel the printed text no longer can. Re-measured against the current lock,
+#: 2026-12-13: 9,793 at nothing and 9,799 at twelve, so the surcharge is worth six lines; Seneca's
+#: `ia6g` loses two without it and the Epodes do not move.
 MACRON_JOIN_COST = 12
 
 #: A coda of two or more consonants the corpus does not close, in proportion to the share of the
@@ -162,7 +164,9 @@ VOWEL_ONSET_COST = 4
 #: dimeter fills its second metron's anceps heavy 166 times in 183, measured 2026-12-12 against
 #: gold, so that position is zero and the light reading is not the likely one there. The hexameter
 #: prices none: its only anceps is the line's last position, where the syllable's own weight stands
-#: and the report does not compare it.
+#: and the report does not compare it. Ablated 2026-12-13: zeroing them costs the Epodes ten lines
+#: of agreement; leaving each word's final syllable unpriced costs the same ten, and both together
+#: eighteen, so the two claims share two lines and neither carries the other.
 ANCEPS_HEAVY_FIRST = 1
 ANCEPS_HEAVY_MID = 1
 ANCEPS_HEAVY_REST = 1
