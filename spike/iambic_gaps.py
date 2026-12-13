@@ -43,7 +43,7 @@ WIDTH = 12
 
 #: The single syllable each symbol takes, `x` taking either. A pair fills a position only where
 #: `_fit` licenses it (an `R`, or an `x` opening a metron), which is why the report's template
-#: cannot simply be `infer.ACCEPT`: the report states the metre the strophe licenses, and the
+#: cannot simply be `infer.ACCEPT`: the report states the meter the strophe licenses, and the
 #: inference asks what the corpus does. `meter.ADMITS` is narrower again, because the streaming
 #: matcher consumes one syllable at a time.
 SINGLE = {'S': 'S', 'w': 'w', 'R': 'S'}
@@ -91,7 +91,7 @@ def template(name: str) -> tuple[str, ...]:
         name: The shape the line is scanned as.
 
     Returns:
-        The metron repeated, with `x` where the metre admits either weight.
+        The metron repeated, with `x` where the meter admits either weight.
     """
     return PATTERN[name]
 
@@ -157,7 +157,7 @@ def _emit(
 
     The bars are added to every row at the same places, so the meter, the two sources, the
     variations of the scan and the diff all keep their columns aligned with one another. A double
-    bar marks a customary caesura the metre wants, which a line keeps or not: a hyphen stands
+    bar marks a customary caesura the meter wants, which a line keeps or not: a hyphen stands
     where that line has no break there.
 
     Args:
@@ -392,7 +392,7 @@ def _caesura_of(
 ) -> tuple[frozenset[int], frozenset[int]]:
     """Return the customary caesura's columns, and the ones this line fills with the bar.
 
-    The metre states the caesura in every line of the shape; a line shows it only where its own
+    The meter states the caesura in every line of the shape; a line shows it only where its own
     words end there, and a hyphen stands where it does not.
 
     Args:

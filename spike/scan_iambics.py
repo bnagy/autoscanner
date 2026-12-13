@@ -247,7 +247,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         '--lemma-final-charge',
         type=int,
-        default=1,
+        default=0,
         help="what a reading pays for making a lone lemma's final vowel long, 0 to charge nothing",
     )
     parser.add_argument(

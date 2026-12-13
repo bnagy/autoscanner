@@ -1,13 +1,13 @@
 r"""Infer the iambic metron and its resolution rule from the corpus's own senarii.
 
-The shape file states a metre as data, and this is how the data is read out of a corpus rather than
-guessed: every line the corpus labels for the metre, laid over twelve positions, with the cheapest
+The shape file states a meter as data, and this is how the data is read out of a corpus rather than
+guessed: every line the corpus labels for the meter, laid over twelve positions, with the cheapest
 alignment of its syllables to those positions chosen line by line. What is left is the corpus's
 practice — which positions admit either weight, which demand a long, where two short syllables fill
 one position, and how often a line refuses the model altogether.
 
 The base pattern is the iambic trimeter as the handbooks state it, three metra of `x S w S`, and it
-is deliberately permissive at the points the metre is known to be: the odd positions and the last.
+is deliberately permissive at the points the meter is known to be: the odd positions and the last.
 Everything else is what the alignment is asked to justify.
 
     /Users/ben/venv/py314/bin/python spike/mine_iambic_shape.py
@@ -106,7 +106,7 @@ def read(path: Path, label: str, author: str | None = None) -> list[Line]:
 
     Args:
         path: The directory holding ``gold.jsonl``.
-        label: The corpus's name for the metre.
+        label: The corpus's name for the meter.
         author: One author to keep, or None for every author.
 
     Returns:

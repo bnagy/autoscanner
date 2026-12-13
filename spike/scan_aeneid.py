@@ -777,7 +777,7 @@ def main(argv: list[str] | None = None) -> int:
     STRIP_MACRA = not args.keep_macra
     if args.profile is None:
         args.profile = shapes.PROFILE
-    # Charging the profile before the metre is expanded is what puts an author's amounts into
+    # Charging the profile before the meter is expanded is what puts an author's amounts into
     # the template; rebuilding afterwards would be too late (see meter.build).
     meter.build(args.profile)
     if args.glide_i is not None:

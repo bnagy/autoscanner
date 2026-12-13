@@ -8,7 +8,7 @@ because correcting a dictionary by hand in one small file is easier to review th
 builder which of its sources to distrust.
 
 A form named here replaces the lexicon's readings rather than joining them, because a correction
-that only adds a reading leaves the metre free to choose the wrong one at an anceps position.
+that only adds a reading leaves the meter free to choose the wrong one at an anceps position.
 """
 
 from __future__ import annotations

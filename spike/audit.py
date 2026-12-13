@@ -3,7 +3,7 @@
 A reading that puts a pair of vowel letters inside one syllable chooses a structure, and the
 structure entails a weight: a diphthong is heavy, where the same two vowels in two syllables are as
 heavy as each of them is. The corpus says how often each weight is right for the pair, and this
-module charges the parse for the weight it took, so that the rare reading pays even where the metre
+module charges the parse for the weight it took, so that the rare reading pays even where the meter
 only asked for a light syllable. A role is a structure too: a `v` or `j` at the head of a word is an
 onset of one consonant, and a light syllable before it whose coda holds one should be heavy by
 position, so a parse that printed the consonant and not the lengthening owes `FAILED`.

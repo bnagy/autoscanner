@@ -1,4 +1,4 @@
-r"""Scan the corpus's iambic lines with the shape their metre needs, and report each author.
+r"""Scan the corpus's iambic lines with the shape their meter needs, and report each author.
 
 The iambic strophe driver is written for one work and one stanza, and this is the wider question:
 given the rules as they stand, how do the corpus's iambic lines scan? The labels are the corpus's,
