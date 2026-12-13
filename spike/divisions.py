@@ -3,8 +3,9 @@
 Every other table this scanner reads is mined from a corpus or read from a dictionary. This one is
 curated: a short list of forms whose syllable count and boundaries the letters leave open and whose
 usual tables are silent about, where the corpus divides the form one way everywhere. It exists for
-the same reason as `corrections.toml`: a word the mined tables cannot know is better stated in one
-small reviewable file than inferred by a rule that would then apply to every other word like it.
+the same reason as the readings in the same file: a word the mined tables cannot know is better
+stated in one small reviewable file than inferred by a rule that would then apply to every other
+word like it.
 
 The statement is a whole form, not a reading, because that is the shape the scanner consults: a
 count and the division it belongs to. An entry replaces whatever the counts artefact said about the

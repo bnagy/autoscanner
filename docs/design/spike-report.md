@@ -132,7 +132,7 @@ evidence below was brought in: a whole-vocabulary count artefact, the names arte
 a contradicted count that is high enough to be decisive.
 
 Four lines are rescued by a compression rather than by any rule: `dehinc` scanned as one syllable,
-kept in `knowledge/syllabify/compressions.toml` with the corpus count behind it and offered only
+kept in `knowledge/exceptions.toml` with the corpus count behind it and offered only
 after every ordinary reading of the line has failed.
 
 ## 4. What the scanner had to be told
@@ -412,7 +412,7 @@ which merges the forms a mid-line capital proposes with the forms that look borr
 opening `eu`, or one of `ch`, `th`, `ph`, `rh`, `mn`, `pt`, `ps` — and adds nine lines beyond the
 counts alone. Beside its 7,846 forms it writes 3,712 lemmas over 116,042 tokens with the corpus's
 division kept as printed, which is the record that can reach an inflection the corpus never shows
-once the scanner is taught to consume it. And `knowledge/syllabify/compressions.toml` keeps the
+once the scanner is taught to consume it. And `knowledge/exceptions.toml` keeps the
 readings no rule can produce, `dehinc` as one syllable so far, offered only after every ordinary
 reading of a line has failed and named in the record of each line it rescues.
 
