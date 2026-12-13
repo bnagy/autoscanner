@@ -149,6 +149,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--lexicon', type=Path, default=Path('artefacts/lexicon'))
     parser.add_argument('--counts', type=Path, default=None)
     parser.add_argument('--clusters', type=Path, default=None)
+    parser.add_argument('--names', type=Path, default=None)
     parser.add_argument('--nuclei', type=Path, default=None)
     parser.add_argument('--roles', type=Path, default=None)
     parser.add_argument('--finals', type=Path, default=None)
@@ -268,8 +269,8 @@ def main(argv: list[str] | None = None) -> int:
         '--without',
         default='',
         help=(
-            'artefacts a run is to ignore, comma separated: counts, clusters, nuclei, roles, '
-            'quantities'
+            'artefacts a run is to ignore, comma separated: counts, names, clusters, nuclei, '
+            'roles, finals, quantities'
         ),
     )
     args = parser.parse_args(argv)
@@ -279,17 +280,6 @@ def main(argv: list[str] | None = None) -> int:
     # Every artefact was built to be read, so a run reads the standard ones and an ablation
     # has to ask for its absence.
     skipped = {name.strip() for name in args.without.split(',') if name.strip()}
-    defaults = {
-        'counts': Path('artefacts') / f'counts-{sa.slug(args.work)}',
-        'clusters': Path('artefacts/clusters-corpus'),
-        'nuclei': Path('artefacts/nuclei-corpus'),
-        'quantities': Path('artefacts/quantities-corpus'),
-    }
-    for name, directory in defaults.items():
-        if name in skipped:
-            setattr(args, name, None)
-        elif getattr(args, name) is None and directory.exists():
-            setattr(args, name, directory)
 
     if args.nucleus_max is not None:
         prices.NUCLEUS_MAX_COST = args.nucleus_max
@@ -303,9 +293,12 @@ def main(argv: list[str] | None = None) -> int:
     meter.build(args.profile or shapes.PROFILE)
     cases = Cases.load(args.case) if args.case is not None else None
     scan_reader, informed = sa.reader(
-        sa.ReaderSettings(
+        sa.settings_for(
             lexicon=args.lexicon,
+            work=args.work,
+            skipped=skipped,
             counts=args.counts,
+            names=args.names,
             clusters=args.clusters,
             nuclei=args.nuclei,
             roles=args.roles,
@@ -318,8 +311,6 @@ def main(argv: list[str] | None = None) -> int:
             centre=args.quantities_centre,
             steepness=args.quantities_steepness,
             shifted=args.quantities_shifted,
-            rules=True,
-            corrections=True,
             cases=cases,
             case_charge=args.case_charge,
             lemma_charge=args.lemma_charge,

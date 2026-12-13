@@ -245,15 +245,11 @@ def main(argv: list[str] | None = None) -> int:
     meters = tuple(args.meter) if args.meter else DEFAULT
     meter.build(shapes.PROFILE)
     scan_reader, _ = sa.reader(
-        sa.ReaderSettings(
+        sa.settings_for(
             lexicon=args.lexicon,
-            counts=Path('artefacts/counts-epodes'),
-            clusters=Path('artefacts/clusters-corpus'),
-            nuclei=Path('artefacts/nuclei-corpus'),
+            work=None,
+            skipped=set(),
             roles=args.roles,
-            quantities=Path('artefacts/quantities-corpus'),
-            rules=True,
-            corrections=True,
             entails=not args.rerank,
         )
     )
