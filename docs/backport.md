@@ -16,11 +16,11 @@ the rest of the day's work: forty-three modified files and seven new ones, +5,16
 - **The shape language and the metres.** `shapes.py`, `meter.py`, `decoder.py`,
   `knowledge/meters/latin.toml` (the epode shapes, the anceps charges, the dimeter licence),
   `knowledge/profile/default.toml`, `prices.ANCEPS_HEAVY_*`.
-- **The decoder's k-best and the audit.** `decoder._alternatives`, `hexameter.scan_line(…,
+- **The decoder's k-best and the audit.** `decoder._alternatives`, `scanner.scan_line(…,
   alternatives=)`, `spike/audit.py`, `nuclei.NucleusPair` and `Nuclei.charge`.
 - **The reader's rules.** The two-part count of position (`position.toml`, `quantity.py`), the
   leftmost `x`/`z` (`latin.toml`, `syllabify.py`), the printed `j`/`v` at a word's edge
-  (`lattice.py`, `hexameter.py`, `evaluate._fold`), the corrections (`o`, `uis`, `ieiunae`) and
+  (`lattice.py`, `reader.py`, `evaluate._fold`), the corrections (`o`, `uis`, `ieiunae`) and
   the stated divisions (`canidia`, `tacuit`, `ionius`).
 - **The infer module.** `src/autoscanner/infer.py`, `spike/infer_meter.py`,
   `spike/render_inferred.py`, `docs/design/infer.md`, `tests/test_infer.py`.
@@ -83,7 +83,7 @@ the rest of the day's work: forty-three modified files and seven new ones, +5,16
 | 1 | Position, the rules and the refinements | `position.toml` and its docstrings, `syllabify`'s `x`/`z`, the corrections, the divisions, `AGENTS.md`, the tests; the Aeneid lock | — |
 | 2 | The word's edge and the printed `j`/`v` | `lattice._spelt_consonant` and `onset_of`, `hexameter`'s `opens`, `evaluate._fold`, the m1 sentence, the digest | 1 |
 | 3 | The shapes, the anceps charges and the record's roles | `shapes`, `meter`, `decoder`'s rank, `latin.toml`, the profile, `prices.ANCEPS_HEAVY_*`, `lattice._spelt` and `_text`, the m3 record sections, the digest | 2 |
-| 4 | The decoder's k-best | `decoder._alternatives`, `hexameter.scan_line(alternatives=)`, the tests | 3 |
+| 4 | The decoder's k-best | `decoder._alternatives`, `scanner.scan_line(alternatives=)`, the tests | 3 |
 | 5 | The iambic harness | the readers chain, the drivers, the report, the miners, the m3 harness sections, the handoff | 4 |
 | 6 | The audit | `audit.py` and its note, the inline charges, the `--rerank` path, the nuclei schema 2 and `Nuclei.charge`, the opt-in roles table, the data note | 5 |
 | 7 | The infer module | `infer.py`, `infer_meter`, `render_inferred`, the note, the test | — |

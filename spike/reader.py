@@ -1,10 +1,9 @@
-"""Scan a line of dactylic hexameter, choosing divisions and weights together.
+"""The language reader: the divisions, weights and options a word offers, for every meter.
 
-The spike in ``oracle_budget.py`` measured what it costs to choose each word's analysis without
-the line; this module chooses them with it. Every word offers the readings its lattice and its
-weights allow, the meter states which sequences of weights are legal, and a search composes the
-two: it keeps, at each word and each position of the template, only the cheapest way of arriving
-there, so the choice of division and the choice of weight are made by one decision.
+The language layer is the same wherever a line is scanned: the lattice's divisions, the lengths the
+lexicon and the corrections state, the position rules and the phonotactics that settle a coda are
+read here. The meter layer is separate: `meter.py` states the template and `scanner.py` composes
+these options against it. Nothing here knows a meter, and nothing here reads a line.
 
 Three phenomena take a syllable out of the sequence. All three are inferred from the text rather
 than read from gold, because gold's marks are one opinion and this project may disagree.
@@ -35,24 +34,14 @@ consonants that remain.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
+from pathlib import Path
 
 import audit
-from decoder import (
-    HYPERMETRIC,
-    OK,
-    PARTIAL,
-    UNSCANNABLE,
-    Boundary,
-    Scan,
-    _alternatives,
-    _fragment,
-    _licences,
-    _prune,
-    _result,
-    _solve,
-    _stretched,
-)
+from corrections import CorrectedLexicon, Corrections
+from divisions import Divisions, StatedDivisions
+from finals import Finals, FinalsLexicon
+from grammar import Cases, Informed
 from lattice import (
     CONSONANT,
     VOWEL,
@@ -75,27 +64,32 @@ from lattice import (
     _texts,
     _vowel_slots,
     _weights,
+    load_compressions,
     opens_consonantally,
 )
-from meter import (
-    completion_cost,
-)
+from lemma_final import LemmaFinalLexicon
+from lexicon_rules import LexiconRules
+from quantities import CENTRE, CHARGE, GATE, STEEPNESS, Curve, Quantities, Shape, StatedLexicon
 
 from autoscanner import clitics as enclitics
 from autoscanner import prices
-from autoscanner.counts import Counts, cuts_of
+from autoscanner.clitics import load_clitics
+from autoscanner.counts import COUNTS_NAME, Count, Counts, cuts_of
 from autoscanner.model import Weight
 from autoscanner.nuclei import Nuclei, NucleusChoice
 from autoscanner.orthography import (
+    KB_ROOT,
     NormalisedWord,
     OrthographyProfile,
     OrthographyProfiles,
+    load_profile,
     normalise,
 )
 from autoscanner.quantity import (
     Length,
     Lexicon,
     PositionRules,
+    load_position_rules,
     weight_options,
     weightings,
 )
@@ -108,9 +102,247 @@ from autoscanner.syllabify import (
     Division,
     SyllableRules,
     divisions,
+    load_rules,
     roles,
 )
 from autoscanner.text import VOWELS
+
+
+def slug(work: str) -> str:
+    """Return a work's name as a file name that reads plainly.
+
+    Args:
+        work: The work, as the gold corpus names it.
+
+    Returns:
+        The name in lower case, its words joined by one hyphen each.
+    """
+    return '-'.join(work.lower().split())
+
+
+@dataclass(frozen=True)
+class ReaderSettings:
+    """What a run reads, and which priced tables the reader carries.
+
+    Every field names either an artefact to read or a price some wrapper charges. A driver sets
+    the ones its measurement uses and leaves the rest, so the chain is assembled once here and
+    a run that turns a table on or off says so in its settings rather than in its own copy of the
+    code. The standard chain carries the rules and corrections layers; a run that ablates one sets
+    it False. `counts` and `names` are merged in that order, because a form's count is taken from
+    the work's own table where one exists and from the corpus table otherwise.
+    """
+
+    lexicon: Path
+    counts: Path | None = None
+    names: Path | None = None
+    clusters: Path | None = None
+    nuclei: Path | None = None
+    roles: Path | None = None
+    finals: Path | None = None
+    quantities: Path | None = None
+    charge: float = CHARGE
+    gate: float = GATE
+    final: bool = True
+    shape: Shape = Shape.RAMP
+    centre: float = CENTRE
+    steepness: float = STEEPNESS
+    shifted: bool = False
+    rules: bool = True
+    corrections: bool = True
+    cases: Cases | None = None
+    case_charge: int = 0
+    lemma_charge: int = 0
+    lemma_final_charge: int = 0
+    entails: bool = True
+
+
+#: The corpus table an artefact name falls back to when the work has no table of its own.
+CORPUS_TABLES: dict[str, str] = {
+    'counts': 'counts-aeneid',
+    'names': 'names-aeneid',
+    'clusters': 'clusters-corpus',
+    'nuclei': 'nuclei-corpus',
+    'quantities': 'quantities-corpus',
+}
+
+
+def _table(name: str, work: str | None, chosen: Path | None, skipped: set[str]) -> Path | None:
+    """Return the table a run reads, or None when it is skipped or absent.
+
+    Args:
+        name: The artefact name, as ``CORPUS_TABLES`` keys it.
+        work: The work being scanned, or None for a run over many works.
+        chosen: The table the run named, which stands in for the default when it is not None.
+        skipped: The artefact names the run was told to ignore.
+
+    Returns:
+        The work's own table when it exists, the corpus table otherwise, or None.
+    """
+    if name in skipped:
+        return None
+    if chosen is not None:
+        return chosen
+    if work is not None:
+        own = Path('artefacts') / f'{name}-{slug(work)}'
+        if own.exists():
+            return own
+    corpus = Path('artefacts') / CORPUS_TABLES[name]
+    return corpus if corpus.exists() else None
+
+
+def settings_for(
+    *,
+    lexicon: Path,
+    work: str | None,
+    skipped: set[str],
+    counts: Path | None = None,
+    names: Path | None = None,
+    clusters: Path | None = None,
+    nuclei: Path | None = None,
+    roles: Path | None = None,
+    finals: Path | None = None,
+    quantities: Path | None = None,
+    charge: float = CHARGE,
+    gate: float = GATE,
+    final: bool = True,
+    shape: Shape = Shape.RAMP,
+    centre: float = CENTRE,
+    steepness: float = STEEPNESS,
+    shifted: bool = False,
+    cases: Cases | None = None,
+    case_charge: int = 0,
+    lemma_charge: int = 0,
+    lemma_final_charge: int = 0,
+    entails: bool = True,
+) -> ReaderSettings:
+    """Return the settings every driver hands the shared reader.
+
+    The chain is the same for every meter: the rules and corrections layers are on, the work's own
+    counts and names are read where they exist, and the corpus tables stand in where they do not.
+
+    Args:
+        lexicon: The lexicon artefact.
+        work: The work being scanned, or None for a run over many works.
+        skipped: The artefact names the run was told to ignore.
+        counts: The counts table the run named, or None to resolve the default.
+        names: The names table the run named, or None to resolve the default.
+        clusters: The clusters table the run named, or None to resolve the default.
+        nuclei: The nuclei table the run named, or None to resolve the default.
+        roles: The roles table the run named, or None to leave the role price flat.
+        finals: The finals table the run named, or None to leave the final position unpriced.
+        quantities: The quantity table the run named, or None to resolve the default.
+        charge: What a reading pays for contradicting the quantity record.
+        gate: The minority share above which the quantity ramp prices nothing.
+        final: Whether the quantity table prices a word's last syllable.
+        shape: The curve the quantity price uses.
+        centre: Where the sigmoid's inflection sits.
+        steepness: How sharply the sigmoid turns.
+        shifted: Whether the sigmoid reads the excess over even.
+        cases: The case table the syntax wrapper reads, or None for no wrapper.
+        case_charge: What a reading pays for contradicting the case table.
+        lemma_charge: What a reading pays for stating a lemma the parse contradicts.
+        lemma_final_charge: What a lone lemma's final vowel costs when made long.
+        entails: Whether each reading pays what its structures entail.
+
+    Returns:
+        The settings the shared reader is built from.
+    """
+    return ReaderSettings(
+        lexicon=lexicon,
+        counts=_table('counts', work, counts, skipped),
+        names=_table('names', work, names, skipped),
+        clusters=_table('clusters', work, clusters, skipped),
+        nuclei=_table('nuclei', work, nuclei, skipped),
+        roles=None if 'roles' in skipped else roles,
+        finals=None if 'finals' in skipped else finals,
+        quantities=_table('quantities', work, quantities, skipped),
+        charge=charge,
+        gate=gate,
+        final=final,
+        shape=shape,
+        centre=centre,
+        steepness=steepness,
+        shifted=shifted,
+        rules=True,
+        corrections=True,
+        cases=cases,
+        case_charge=case_charge,
+        lemma_charge=lemma_charge,
+        lemma_final_charge=lemma_final_charge,
+        entails=entails,
+    )
+
+
+def reader(settings: ReaderSettings) -> tuple[Reader, Informed | None]:
+    """Return the reader a run scans with, and the wrapper that reads the syntax, if any.
+
+    Args:
+        settings: The artefacts to read and the tables and prices to carry.
+
+    Returns:
+        The reader, with the corpus's clusters and nuclei where the run names them, and the
+        wrapper that prices a reading against the syntax when one was asked for.
+    """
+    profiles = OrthographyProfiles(
+        latin=load_profile(KB_ROOT / 'orthography' / 'classical.toml'),
+        greek=load_profile(KB_ROOT / 'orthography' / 'greek.toml'),
+    )
+    entries: dict[str, Count] = {}
+    if settings.names is not None:
+        entries.update(Counts.load(settings.names / COUNTS_NAME).entries)
+    if settings.counts is not None:
+        entries.update(Counts.load(settings.counts / COUNTS_NAME).entries)
+    settled: object = Lexicon.load(settings.lexicon / 'lexicon.jsonl')
+    if settings.rules:
+        settled = LexiconRules(settled)
+    if settings.lemma_final_charge:
+        settled = LemmaFinalLexicon(settled, settings.lemma_final_charge)
+    if settings.quantities is not None:
+        curve = Curve(
+            shape=settings.shape,
+            scale=settings.charge,
+            gate=settings.gate,
+            centre=settings.centre,
+            steepness=settings.steepness,
+            shifted=settings.shifted,
+        )
+        settled = StatedLexicon(
+            settled, Quantities.load(settings.quantities), curve, settings.final
+        )
+    known: object = settled
+    if settings.corrections:
+        known = CorrectedLexicon(
+            settled,
+            Corrections.load(KB_ROOT / 'quantity' / 'corrections.toml'),
+        )
+    if settings.finals is not None:
+        known = FinalsLexicon(known, Finals.load(settings.finals))
+    informed = None
+    if settings.cases is not None:
+        informed = Informed(
+            inner=known, cases=settings.cases, charge=settings.case_charge,
+            lemma_charge=settings.lemma_charge,
+        )
+        known = informed
+    scan_reader = Reader(
+        profiles,
+        load_rules(KB_ROOT / 'syllabify' / 'latin.toml'),
+        load_position_rules(KB_ROOT / 'quantity' / 'position.toml'),
+        known,
+        StatedDivisions(
+            Counts(entries=entries),
+            Divisions.load(KB_ROOT / 'syllabify' / 'divisions.toml'),
+        ),
+        load_clitics(KB_ROOT / 'clitics' / 'latin.toml'),
+        load_compressions(KB_ROOT / 'syllabify' / 'compressions.toml'),
+        nuclei=Nuclei.load(settings.nuclei) if settings.nuclei is not None else None,
+        clusters=(
+            Clusters.load(settings.clusters) if settings.clusters is not None else None
+        ),
+        roles=Roles.load(settings.roles) if settings.roles is not None else None,
+        entails=settings.entails,
+    )
+    return scan_reader, informed
 
 
 def starts_of(token: Token, reading: Reading) -> str | None:
@@ -787,85 +1019,4 @@ def _option_sets(
                         found[key] = option
         out.append(tuple(sorted(found.values(), key=lambda option: option.cost)))
     return tuple(out)
-
-
-def scan_line(
-    tokens: Sequence[Token],
-    reader: Reader,
-    alternatives: int = 1,
-    boundary: Boundary | None = None,
-) -> Scan:
-    """Scan one line, assuming it is a hexameter.
-
-    The line is tried as a whole verse first, then as one syllable more than a verse, then with the
-    readings the knowledge base keeps for a line nothing else will scan, then as a fragment of one.
-    A line that is none of those is reported as unscannable rather than forced into the nearest
-    shape. A line rescued by a kept reading records which word needed it, so that the tricks stay
-    countable.
-
-    Args:
-        tokens: The line's words, in order.
-        reader: The reader that turns a word into readings.
-        alternatives: How many parses to keep. The cheapest is the scan; the rest are recorded in
-            ``others``, for a report that wants to see what the next-best readings were.
-        boundary: What moving from one word to the next costs, or None to price nothing.
-
-    Returns:
-        The scan, whose status is ``ok``, ``hypermetric``, ``partial`` or ``unscannable``.
-    """
-    if not tokens:
-        return Scan(status=UNSCANNABLE, cost=0, options=(), note='no words')
-    options = _option_sets(tokens, reader)
-    if any(not word for word in options):
-        return Scan(status=UNSCANNABLE, cost=0, options=(), note='a word with no reading')
-    if alternatives > 1:
-        found_all = _alternatives(options, completion_cost, alternatives, boundary)
-    else:
-        single = _solve(options, completion_cost, boundary)
-        found_all = [] if single is None else [single]
-    if found_all:
-        found = found_all[0]
-        if _stretched(found[1]):
-            # A verse that needed both licences is compared with the fragment it might be: the
-            # fragment is a narrower claim about the words, so it is taken only when it is cheaper.
-            fragment = _fragment(options, boundary)
-            if fragment is not None and fragment[0] < found[0]:
-                return replace(
-                    _result(fragment, PARTIAL),
-                    note='a fragment cheaper than a verse that needs a licence',
-                )
-        scan = _result(found, OK)
-        others: list[Scan] = []
-        seen = {scan.marks}
-        for cost, path in found_all[1:]:
-            other = _result((cost, path), OK)
-            if other.marks in seen:
-                continue
-            seen.add(other.marks)
-            others.append(other)
-        return replace(scan, others=tuple(others))
-    pruned = (*options[:-1], tuple(item for item in map(_prune, options[-1]) if item is not None))
-    if pruned[-1]:
-        found = _solve(pruned, completion_cost, boundary)
-        if found is not None:
-            return _result(found, HYPERMETRIC)
-    desperate = _solve(_option_sets(tokens, reader, desperate=True), completion_cost, boundary)
-    if desperate is not None:
-        return replace(_result(desperate, OK), licences=_licences(tokens, desperate[1]))
-    found = _fragment(options, boundary)
-    if found is None or sum(len(option.weights) for option in found[1]) < 2:
-        return Scan(
-            status=UNSCANNABLE,
-            cost=0,
-            options=tuple(word[0] for word in options),
-            note='no prefix of the template',
-            path=False,
-        )
-    return _result(found, PARTIAL)
-
-
-
-
-
-
 

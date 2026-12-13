@@ -27,10 +27,12 @@ from pathlib import Path
 from typing import TextIO
 
 import audit
-import hexameter
 import meter
+import reader
 import scan_aeneid as sa
+import scanner
 import shapes
+from reader import Reader
 
 from autoscanner import prices
 from autoscanner.marks import marks_of
@@ -124,7 +126,7 @@ def collect(
 
 def scan(
     works: dict[tuple[str, str], list[Line]],
-    scan_reader: hexameter.Reader,
+    scan_reader: Reader,
     rerank: bool = False,
 ) -> dict[str, Tally]:
     """Read every work and hold the result to gold, by author.
@@ -147,13 +149,13 @@ def scan(
             sa.token_of(sa.input_text(word.text), scan_reader.profiles) for word in line.words
         ]
             if rerank:
-                found = hexameter.scan_line(tokens, scan_reader, alternatives=3)
+                found = scanner.scan_line(tokens, scan_reader, alternatives=3)
                 if scan_reader.nuclei is not None:
                     found = audit.rerank(
                         found, tokens, scan_reader.nuclei, scan_reader.roles
                     )
             else:
-                found = hexameter.scan_line(
+                found = scanner.scan_line(
                     tokens,
                     scan_reader,
                     alternatives=3,
@@ -244,8 +246,8 @@ def main(argv: list[str] | None = None) -> int:
 
     meters = tuple(args.meter) if args.meter else DEFAULT
     meter.build(shapes.PROFILE)
-    scan_reader, _ = sa.reader(
-        sa.settings_for(
+    scan_reader, _ = reader.reader(
+        reader.settings_for(
             lexicon=args.lexicon,
             work=None,
             skipped=set(),

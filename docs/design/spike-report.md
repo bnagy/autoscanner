@@ -41,12 +41,12 @@ M2's claim that division and weight must be chosen together, priced.
 
 ## 2. The scanner
 
-`hexameter.py` composes the two things M1 and M2 supply separately: the divisions and weightings a
-word admits, and the template. The template is held as its 64 concrete readings — five feet of two
-or three positions, then a heavy syllable and an anceps — and the search keeps, at each word and
-each position of the template, only the cheapest way of arriving there. Cost is additive, so a
-partial best is safe to discard and the work stays linear in the words of a line. Division and
-weight are therefore settled by one decision, which is the point of the exercise.
+`reader.py` reads the divisions and weightings a word admits, and `scanner.py` composes them with
+the template. The template is held as its 64 concrete readings — five feet of two or three
+positions, then a heavy syllable and an anceps — and the search keeps, at each word and each
+position of the template, only the cheapest way of arriving there. Cost is additive, so a partial
+best is safe to discard and the work stays linear in the words of a line. Division and weight are
+therefore settled by one decision, which is the point of the exercise.
 
 A word's last syllable keeps an open weight, because its weight depends on what follows it, so the
 reader finishes that syllable against the consonants of the next word. When the next word begins
