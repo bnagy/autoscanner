@@ -136,6 +136,10 @@ def _stated_long(letters: str, evidence: Sequence[Evidence]) -> frozenset[int]:
     of adjacent vowels with a long letter in it is therefore not one nucleus, since a diphthong's
     letters are not separately long -- and two longs in one pair settle it twice over.
 
+    Ablated 2026-12-13: without the inference the Aeneid agrees on six fewer lines and Seneca's
+    `ia6g` on two, and the Epodes do not move; with the join surcharge off as well the Aeneid is no
+    worse, so the two are one rule's evidence and its price.
+
     Args:
         letters: The word's normalised letters.
         evidence: The lexicon's readings for it.
