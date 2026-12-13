@@ -32,11 +32,15 @@ from typing import Any, TextIO
 import hexameter
 import meter
 import shapes
+from divisions import Divisions, StatedDivisions
 from lattice import load_compressions, token_of
+from lemma_final import LemmaFinalLexicon
+from quantities import CENTRE, CHARGE, GATE, STEEPNESS, Curve, Quantities, Shape, StatedLexicon
 
 from autoscanner import prices
 from autoscanner.clitics import load_clitics
 from autoscanner.counts import COUNTS_NAME, Count, Counts
+from autoscanner.evaluate import strip_macra
 from autoscanner.marks import gold_marks, marks_of
 from autoscanner.model import Line, Weight
 from autoscanner.oracles import PedecertoWord, agree, load_pedecerto
@@ -136,6 +140,26 @@ def default_pedecerto(author: str, work: str) -> Path | None:
 
 OUT = scan_path(WORK)
 
+#: Whether the text a run scans is stripped of its macra before a word is read.
+#:
+#: The corpora print macra on half their words and a verse scanned in earnest will not have them, so
+#: a figure taken with them is a figure about a text nobody has. They are used to compile corpus
+#: statistics, where the corpus's own marks are evidence about the language, and never to scan with:
+#: the mark is stripped here and the flag exists only so that the ablation can be measured.
+STRIP_MACRA = True
+
+
+def input_text(text: str) -> str:
+    """Return a word as a run is to read it, which is without its macra unless asked otherwise.
+
+    Args:
+        text: The word as the corpus prints it.
+
+    Returns:
+        The same letters, with a long vowel written plain.
+    """
+    return strip_macra(text) if STRIP_MACRA else text
+
 #: The prices the decoder charged, under the names the module holds them. A price is neither
 #: evidence nor code: it says how much a reading the meter would rather not see costs, so two runs
 #: at different prices are two experiments, and the records have to say which one they belong to.
@@ -191,6 +215,20 @@ def run_meta(args: argparse.Namespace) -> dict[str, Any]:
         'work': {'author': args.author, 'work': args.work},
         'prices': price_table(),
         'profile': str(args.profile),
+        # A preference rather than evidence, so a run states what it was charged and where.
+        'lemma_final': {'charge': args.lemma_final_charge},
+        # The quantity record is priced rather than read as evidence, so a run states the record it
+        # consulted and the curve and amounts that turn it into a charge.
+        'quantities': {
+            'record': None if args.quantities is None else str(args.quantities),
+            'shape': str(args.quantities_shape),
+            'charge': args.quantities_charge,
+            'gate': args.quantities_gate,
+            'centre': args.quantities_centre,
+            'steepness': args.quantities_steepness,
+            'shifted': args.quantities_shifted,
+            'final': not args.quantities_skip_final,
+        },
         'sources': {
             'artefact': str(args.artefact),
             'lexicon': str(args.lexicon),
@@ -198,6 +236,7 @@ def run_meta(args: argparse.Namespace) -> dict[str, Any]:
             'counts': None if args.counts is None else str(args.counts),
             'names': None if args.names is None else str(args.names),
             'clusters': None if args.clusters is None else str(args.clusters),
+            'nuclei': None if args.nuclei is None else str(args.nuclei),
         },
     }
 
@@ -284,7 +323,7 @@ def measure(
     with out.open('w', encoding='utf-8') as handle:
         for book, line in lines:
             counts['lines'] += 1
-            tokens = [token_of(word.text, reader.profiles) for word in line.words]
+            tokens = [token_of(input_text(word.text), reader.profiles) for word in line.words]
             scan = hexameter.scan_line(tokens, reader)
             counts[f'status:{scan.status}'] += 1
             if scan.licences:
@@ -296,7 +335,6 @@ def measure(
             ours = marks_of([weight for option in scan.options for weight in option.weights])
             theirs = gold_marks(line)
             counts['sequence_agree'] += agree(ours, theirs)
-            counts['sequence_strict'] += agree(ours, theirs, anceps=False)
             counts['sequence_same_length'] += len(ours) == len(theirs)
             ours_words = (
                 [marks_of(option.weights) for option in scan.options]
@@ -385,7 +423,8 @@ def _word(token: hexameter.Token, option: hexameter.Option | None, chosen: bool)
             scansion.
 
     Returns:
-        The word's record, ready to serialise.
+        The word's record, ready to serialise. A syllable text spells a consonantal `i` or `u`
+        `j` or `v`, as the corpus spells them, so the record states the role the division chose.
     """
     if option is None:
         return {
@@ -452,6 +491,7 @@ def _record(
         'marks': scan.marks,
         'extra': scan.extra,
         'feet': list(scan.feet),
+        'metra': list(scan.metra),
         'reached': scan.reached,
         'words': [
             _word(token, scan.options[index] if index < len(scan.options) else None, scan.path)
@@ -464,6 +504,18 @@ def _record(
         },
         'pedecerto': None,
     }
+    if scan.others:
+        record['alternatives'] = [
+            {
+                'cost': other.cost,
+                'marks': other.marks,
+                'words': [
+                    _word(token, other.options[index] if index < len(other.options) else None, True)
+                    for index, token in enumerate(tokens)
+                ],
+            }
+            for other in scan.others
+        ]
     if ped is None:
         return record
     pairs = align([token.letters for token in tokens], [word.letters for word in ped])
@@ -566,9 +618,93 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help='where the records go, `artefacts/<work>-scan.jsonl` by default',
     )
+    parser.add_argument(
+        '--keep-macra',
+        action='store_true',
+        help='read the corpus with its macra, which no text scanned in earnest will have',
+    )
     parser.add_argument('--limit', type=int, default=0, help='stop after N lines')
     parser.add_argument('--book', default=None, help='restrict the run to one book')
     parser.add_argument('--counts', type=Path, default=None, help='counts artefact directory')
+    parser.add_argument(
+        '--quantities',
+        type=Path,
+        default=None,
+        help='the quantity record, which prices a reading against the record of its syllables',
+    )
+    parser.add_argument(
+        '--quantities-charge',
+        type=float,
+        default=CHARGE,
+        help='what a reading pays for contradicting a unanimous quantity record',
+    )
+    parser.add_argument(
+        '--quantities-gate',
+        type=float,
+        default=GATE,
+        help='the minority share above which a ramp prices nothing',
+    )
+    parser.add_argument(
+        '--quantities-shape',
+        type=Shape,
+        choices=list(Shape),
+        default=Shape.RAMP,
+        help='the curve that turns a quantity record into a charge',
+    )
+    parser.add_argument(
+        '--quantities-centre',
+        type=float,
+        default=CENTRE,
+        help='where the sigmoid inflection sits, as a share of the better-supported weight',
+    )
+    parser.add_argument(
+        '--quantities-steepness',
+        type=float,
+        default=STEEPNESS,
+        help='how sharply the sigmoid turns at its centre',
+    )
+    parser.add_argument(
+        '--quantities-shifted',
+        action='store_true',
+        help='read the sigmoid on the excess over even, so it starts at a ratio of two to one',
+    )
+    parser.add_argument(
+        '--nucleus-max',
+        type=int,
+        default=None,
+        help='the ceiling a joined vowel pair is charged against',
+    )
+    parser.add_argument(
+        '--nucleus-exponent',
+        type=float,
+        default=None,
+        help='how sharply the price of joining a pair rises as its record falls from unanimous',
+    )
+    parser.add_argument(
+        '--macron-join',
+        type=int,
+        default=None,
+        help='what a printed macron adds to the price of joining the pair',
+    )
+    parser.add_argument(
+        '--lemma-final-charge',
+        type=int,
+        default=0,
+        help="what a reading pays for making a lone lemma's final vowel long, 0 to charge nothing",
+    )
+    parser.add_argument(
+        '--quantities-skip-final',
+        action='store_true',
+        help="leave each word's last syllable unpriced, where position and anceps decide",
+    )
+    parser.add_argument(
+        '--without',
+        default='',
+        help=(
+            'artefacts a run is to ignore, comma separated: counts, names, clusters, nuclei, '
+            'quantities'
+        ),
+    )
     parser.add_argument('--names', type=Path, default=None, help='names artefact directory')
     parser.add_argument(
         '--count-penalty', type=int, default=None, help='what a contradicted count costs a syllable'
@@ -613,6 +749,24 @@ def main(argv: list[str] | None = None) -> int:
         )
     if args.out is None:
         args.out = scan_path(args.work)
+    # Every artefact was built to be read, so a run reads the standard ones and an ablation
+    # has to ask for its absence. The default run is then the best-informed one, and a figure
+    # taken without an artefact is a figure that says so.
+    skipped = {name.strip() for name in args.without.split(',') if name.strip()}
+    defaults = {
+        'counts': Path('artefacts') / f'counts-{slug(args.work)}',
+        'names': Path('artefacts') / f'names-{slug(args.work)}',
+        'clusters': Path('artefacts/clusters-corpus'),
+        'nuclei': Path('artefacts/nuclei-corpus'),
+        'quantities': Path('artefacts/quantities-corpus'),
+    }
+    for name, directory in defaults.items():
+        if name in skipped:
+            setattr(args, name, None)
+        elif getattr(args, name) is None and directory.exists():
+            setattr(args, name, directory)
+    global STRIP_MACRA
+    STRIP_MACRA = not args.keep_macra
     if args.profile is None:
         args.profile = shapes.PROFILE
     # Charging the profile before the metre is expanded is what puts an author's amounts into
@@ -632,6 +786,12 @@ def main(argv: list[str] | None = None) -> int:
         prices.UNSUPPORTED_LONG_COST = args.unsupported_long
     if args.caesura_cost is not None:
         prices.CAESURA_COST = args.caesura_cost
+    if args.nucleus_max is not None:
+        prices.NUCLEUS_MAX_COST = args.nucleus_max
+    if args.nucleus_exponent is not None:
+        prices.NUCLEUS_EXPONENT = args.nucleus_exponent
+    if args.macron_join is not None:
+        prices.MACRON_JOIN_COST = args.macron_join
 
     profiles = OrthographyProfiles(
         latin=load_profile(KB_ROOT / 'orthography' / 'classical.toml'),
@@ -642,12 +802,30 @@ def main(argv: list[str] | None = None) -> int:
         entries.update(Counts.load(args.names / COUNTS_NAME).entries)
     if args.counts is not None:
         entries.update(Counts.load(args.counts / COUNTS_NAME).entries)
+    lexicon: object = Lexicon.load(args.lexicon / 'lexicon.jsonl')
+    if args.lemma_final_charge:
+        lexicon = LemmaFinalLexicon(lexicon, args.lemma_final_charge)
+    if args.quantities is not None:
+        curve = Curve(
+            shape=args.quantities_shape,
+            scale=args.quantities_charge,
+            gate=args.quantities_gate,
+            centre=args.quantities_centre,
+            steepness=args.quantities_steepness,
+            shifted=args.quantities_shifted,
+        )
+        lexicon = StatedLexicon(
+            lexicon, Quantities.load(args.quantities), curve, not args.quantities_skip_final
+        )
     reader = hexameter.Reader(
         profiles,
         load_rules(KB_ROOT / 'syllabify' / 'latin.toml'),
         load_position_rules(KB_ROOT / 'quantity' / 'position.toml'),
-        Lexicon.load(args.lexicon / 'lexicon.jsonl'),
-        Counts(entries=entries) if entries else None,
+        lexicon,
+        StatedDivisions(
+            Counts(entries=entries),
+            Divisions.load(KB_ROOT / 'syllabify' / 'divisions.toml'),
+        ),
         load_clitics(KB_ROOT / 'clitics' / 'latin.toml'),
         load_compressions(KB_ROOT / 'syllabify' / 'compressions.toml'),
         nuclei=hexameter.Nuclei.load(args.nuclei) if args.nuclei is not None else None,
@@ -687,7 +865,6 @@ def report(counts: Counter[str], stream: TextIO) -> None:
         print(f'  {licence:<24} {counts[licence]:6d}', file=stream)
     for label, key in (
         ('line ~ gold', 'sequence_agree'),
-        ('line = gold', 'sequence_strict'),
         ('line = gold length', 'sequence_same_length'),
         ('line ~ pedecerto', 'ped_line_agree'),
         ('line = pedecerto length', 'ped_line_same_length'),

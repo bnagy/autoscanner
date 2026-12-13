@@ -84,7 +84,33 @@ SILENT_WORD_COST = 8
 
 #: The ceiling a joined pair of vowels is charged against, in proportion to the share of the corpus
 #: that divides the pair: nothing for `ae`, the whole of this for a pair never joined.
+#:
+#: Measured 2026-12-11 over the Aeneid: gold joins `ae` in 99% of its 3,635 occurrences, `au` in
+#: 98% of 1,306 and `oe` in 89% of 380, but `ia` in 12 of 1,868 and `iu` in 8 of 743. A single
+#: amount cannot serve both ends of that, which is why the price is drawn from the share.
 NUCLEUS_MAX_COST = 20
+
+#: How sharply the price rises as a pair's record falls away from unanimous. An exponent above one
+#: keeps a pair the corpus uses both ways cheap while making a pair it never joins expensive, which
+#: is what the mixed pairs (`eu` at 59% joined, `ui` at 72%) need if the lopsided ones are to be
+#: outbid.
+NUCLEUS_EXPONENT = 1.0
+
+#: What a printed macron adds to the price of joining a pair of vowels.
+#:
+#: A long vowel does not begin a diphthong, and the corpus uses the macron to say so: `āera` is
+#: three syllables 158 times and `aera` two syllables 89 times, and a long first element stands
+#: inside one syllable 8 times in 85,488 among the true diphthong pairs, measured 2026-12-11. A
+#: price rather than a prohibition, because those 8 exist, and the mark on the second element
+#: counts too: `aēnōs` and `Grȳnēus` are split by the same rule.
+#:
+#: The ladder, measured 2026-12-11 over the Aeneid with the text stripped of its macra and the mark
+#: taken from the lexicon instead: nothing at 0 gives 9,792 lines agreeing with gold, eight gives
+#: 9,797, twelve 9,798, twenty 9,797, and forty collapses to 9,781 as the price starts splitting
+#: pairs the poet joined. The Epodes do not move at any value, so twelve is fitted on the Aeneid
+#: alone, and the eight lines it wins there are `aera`, `aeris` and `aenos`, where a dictionary
+#: marks the vowel the printed text no longer can.
+MACRON_JOIN_COST = 12
 
 #: A coda of two or more consonants the corpus does not close, in proportion to the share of the
 #: corpus that closes it. The ceiling is here rather than in the syllabifier because it is an
@@ -100,3 +126,46 @@ LOOSE_CLOSE_COST = 20
 #: A hexameter whose third foot carries no strong caesura, or a weak one where the corpus prefers a
 #: strong. Provisional, and not yet charged by anything.
 THIRD_FOOT_CAESURA = 8
+
+#: A long element of a metron that two short syllables fill instead of one.
+#:
+#: The licence is attested and never marked: Horace resolves one position in 22 of his 366
+#: iambic-strophe lines, measured 2026-12-10 against the gold corpus, and gold tags none of them.
+#: Fitted 2026-12-12 over both iambic corpora, moving this amount and `RESOLUTION_FIRST` together
+#: because the decoder trades one against the other. The Epodes agree with gold on 321 lines at
+#: forty and at twenty-four, and on 323 at twenty, sixteen and twelve; the corpus's senarii outside
+#: comedy agree on 7,955 lines of 10,826 at forty, 8,149 at twenty, 8,417 at twelve and 8,430 at
+#: sixteen, Seneca alone 6,763 of 8,510, 6,949, 7,204 and 7,216. Sixteen is taken, where the senarii
+#: peak and the Epodes sit at the top of their plateau. Lowering the first element alone instead,
+#: this amount left at forty, drops the Epodes to 310.
+RESOLUTION_LONG = 16
+
+#: The same licence at an anceps element, which is the first foot of a metron: Watson's anapaest,
+#: two shorts in the anceps with a long element after them, which the Epodes use four times in 366
+#: lines, once on `laqueō` at 2.35, measured 2026-12-12 with `spike/scan_iambics.py --shape epode`.
+#: Fitted with `RESOLUTION_LONG`, whose note carries the ladder.
+RESOLUTION_FIRST = 16
+
+#: A word-initial `i` or `u` read as a vowel where the letter usually stands for a consonant.
+#:
+#: `iit` is two syllables and needs it; `uocibus` is `uōcibus` and must not have it. The
+#: consonantal reading is the default, so the vowel reading pays for being the exception.
+#: Provisional: the price only has to make the consonantal reading the cheaper of the two.
+VOWEL_ONSET_COST = 4
+
+#: What a heavy reading at an anceps costs, one amount per position a shape prices.
+#:
+#: The metre admits either weight at an anceps, so a parse that writes the heavy one claims more
+#: than the metre does, and a token charge makes the light reading the cheaper of two otherwise
+#: equal parses while staying visible in the score. The positions are named separately so that a
+#: shape can price one and not another and a profile can tune them one at a time: the Epodes'
+#: dimeter fills its second metron's anceps heavy 166 times in 183, measured 2026-12-12 against
+#: gold, so that position is zero and the light reading is not the likely one there. The hexameter
+#: prices none: its only anceps is the line's last position, where the syllable's own weight stands
+#: and the report does not compare it.
+ANCEPS_HEAVY_FIRST = 1
+ANCEPS_HEAVY_MID = 1
+ANCEPS_HEAVY_REST = 1
+ANCEPS_HEAVY_OPEN = 1
+ANCEPS_HEAVY_DIMETER = 0
+ANCEPS_HEAVY_CLOSE = 1

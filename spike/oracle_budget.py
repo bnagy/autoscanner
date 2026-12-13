@@ -95,8 +95,8 @@ def gold_marks(line: Line) -> str:
 def word_syllables(line: Line, use_gold_division: bool) -> tuple[list, bool]:
     """Return each word's cheapest syllables, and whether the divisions agreed with gold.
 
-    M2 leaves a word's last syllable unweighted because its weight depends on the word that
-    follows, so the line's sequence has to be stitched here: this is the boundary the decoder
+    M2 leaves a word's last syllable unweighted because the onset of the word that follows is not
+    known there, so the line's sequence has to be stitched here: this is the boundary the decoder
     inherits, and the reason the spike exists.
 
     Args:

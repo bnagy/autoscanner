@@ -30,7 +30,15 @@ from lattice import (
 
 from autoscanner import prices
 from autoscanner.model import Weight
-from autoscanner.quantity import PositionRules, Syllable
+
+#: A parse is ranked by what it costs. An anceps is where the metre admits either weight, and the
+#: shape prices the heavy reading itself (`prices.ANCEPS_HEAVY_*`), so the claim a heavy syllable
+#: makes there is in the score rather than in a tie-break: a token amount makes the light reading
+#: the cheaper of two otherwise equal parses, position by position, and a profile can tune it. A
+#: tie-break that preferred the fewer heavy pairs stood here until 2026-12-11 and was removed
+#: rather than fitted.
+Rank = int
+
 
 #: The statuses a line may have, in the order the scanner tries them.
 OK = 'ok'
@@ -51,12 +59,15 @@ class Scan:
     options: tuple[Option, ...]
     marks: str = ''
     feet: tuple[int, ...] = ()
+    metra: tuple[int, ...] = ()
     extra: str = ''
     reached: int = 0
     note: str = ''
     path: bool = True
     licences: tuple[str, ...] = ()
     spondaic: bool = False
+    #: The next-cheapest parses, when the run asked for more than one, cheapest first.
+    others: tuple[Scan, ...] = ()
 
     @property
     def syllables(self) -> int:
@@ -80,52 +91,134 @@ class Scan:
 
 def _solve(
     options: Sequence[Sequence[Option]],
-    terminal: Callable[[meter.State], int | None],
+    terminal: Callable[[meter.State, frozenset[int]], int | None],
 ) -> tuple[int, tuple[Option, ...]] | None:
     """Return the cheapest way to fill the template, or None when there is none.
 
     The search keeps, for each word and each position of the template, only the cheapest way of
     arriving there, which is what makes the cost of a line linear in its words. What the template
-    itself costs is charged once, at the end, on whichever reading of it the parse completed.
+    itself costs is charged once, at the end, on whichever reading of it the parse completed, and
+    with it what that reading owes for the word ends it asks for: the offsets a shape names are
+    carried in the key beside the position, because two paths that reach the same place with word
+    ends in different places do not owe the same.
 
     Args:
         options: One tuple of options per word.
-        terminal: What completing the template costs from a state, or None if it cannot be filled.
+        terminal: What completing the template costs from a state and a set of word ends, or None if
+            it cannot be filled.
 
     Returns:
         The cost of the parse and the option chosen for each word, or None.
     """
     count = len(options)
-    memo: dict[tuple[int, meter.State, Pending], tuple[int, tuple[Option, ...]] | None] = {}
+    memo: dict[
+        tuple[int, meter.State, Pending, Weight | None, frozenset[int]],
+        tuple[Rank, tuple[Option, ...]] | None,
+    ] = {}
 
     def best(
-        index: int, state: meter.State, pending: Pending
-    ) -> tuple[int, tuple[Option, ...]] | None:
+        index: int,
+        state: meter.State,
+        pending: Pending,
+        last: Weight | None,
+        met: frozenset[int],
+    ) -> tuple[Rank, tuple[Option, ...]] | None:
         if index == count:
             if pending != NONE:
                 return None
-            closing = terminal(state)
+            closing = terminal(state, met)
             return None if closing is None else (closing, ())
-        key = (index, state, pending)
+        key = (index, state, pending, last, met)
         if key in memo:
             return memo[key]
-        found: tuple[int, tuple[Option, ...]] | None = None
+        found: tuple[Rank, tuple[Option, ...]] | None = None
         for option in options[index]:
             if not _fits(option, pending):
                 continue
             following = meter.advance(state, option.weights)
             if following is None:
                 continue
-            rest = best(index + 1, following, _pending_for(option))
+            seen = met
+            if option.weights:
+                ends_at = next(iter(following))[1]
+                if ends_at in meter.BREAK_OFFSETS:
+                    seen = met | {ends_at}
+            ends = option.weights[-1] if option.weights else last
+            rest = best(index + 1, following, _pending_for(option), ends, seen)
             if rest is None:
                 continue
-            total = option.cost + rest[0]
-            if found is None or total < found[0]:
-                found = (total, (option, *rest[1]))
+            rank = option.cost + rest[0]
+            if found is None or rank < found[0]:
+                found = (rank, (option, *rest[1]))
         memo[key] = found
         return found
 
-    return best(0, meter.START, NONE)
+    out = best(0, meter.START, NONE, None, frozenset())
+    return None if out is None else (out[0], out[1])
+
+
+def _alternatives(
+    options: Sequence[Sequence[Option]],
+    terminal: Callable[[meter.State, frozenset[int]], int | None],
+    wanted: int,
+) -> list[tuple[Rank, tuple[Option, ...]]]:
+    """Return the cheapest few ways to fill the template, cheapest first.
+
+    The same search as :func:`_solve`, except that each state keeps its *wanted* cheapest
+    continuations instead of only the cheapest. A state that reached the same place owes the same
+    for whatever follows, so the cheapest few at each state are enough for the cheapest few of the
+    line, which is what makes this exact rather than a beam.
+
+    Args:
+        options: One tuple of options per word.
+        terminal: What completing the template costs from a state and a set of word ends, or None if
+            it cannot be filled.
+        wanted: How many parses to keep.
+
+    Returns:
+        The parses, cheapest first; empty when the template cannot be filled.
+    """
+    count = len(options)
+    memo: dict[
+        tuple[int, meter.State, Pending, Weight | None, frozenset[int]],
+        list[tuple[Rank, tuple[Option, ...]]],
+    ] = {}
+
+    def best(
+        index: int,
+        state: meter.State,
+        pending: Pending,
+        last: Weight | None,
+        met: frozenset[int],
+    ) -> list[tuple[Rank, tuple[Option, ...]]]:
+        if index == count:
+            if pending != NONE:
+                return []
+            closing = terminal(state, met)
+            return [] if closing is None else [(closing, ())]
+        key = (index, state, pending, last, met)
+        if key in memo:
+            return memo[key]
+        found: list[tuple[Rank, tuple[Option, ...]]] = []
+        for option in options[index]:
+            if not _fits(option, pending):
+                continue
+            following = meter.advance(state, option.weights)
+            if following is None:
+                continue
+            seen = met
+            if option.weights:
+                ends_at = next(iter(following))[1]
+                if ends_at in meter.BREAK_OFFSETS:
+                    seen = met | {ends_at}
+            ends = option.weights[-1] if option.weights else last
+            for rank, path in best(index + 1, following, _pending_for(option), ends, seen):
+                found.append((option.cost + rank, (option, *path)))
+        found.sort(key=lambda item: item[0])
+        memo[key] = found[:wanted]
+        return memo[key]
+
+    return best(0, meter.START, NONE, None, frozenset())
 
 
 
@@ -172,7 +265,7 @@ def _fragment(options: Sequence[Sequence[Option]]) -> tuple[int, tuple[Option, .
     Returns:
         The cost of the parse and the option chosen for each word, or None when no parse places.
     """
-    whole = _solve(options, fragment_cost)
+    whole = _solve(options, lambda state, _met: fragment_cost(state))
     head, last = options[:-1], options[-1]
     originals: list[Option] = []
     trimmed: list[Option] = []
@@ -184,7 +277,9 @@ def _fragment(options: Sequence[Sequence[Option]]) -> tuple[int, tuple[Option, .
             replace(option, weights=option.weights[:-1], syllables=option.syllables[:-1])
         )
     open_end = (
-        _solve((*head, tuple(trimmed)), lambda state: fragment_cost(state, 1)) if trimmed else None
+        _solve((*head, tuple(trimmed)), lambda state, _met: fragment_cost(state, 1))
+        if trimmed
+        else None
     )
     if open_end is None:
         return whole
@@ -196,38 +291,6 @@ def _fragment(options: Sequence[Sequence[Option]]) -> tuple[int, tuple[Option, .
         if option == path[-1]:
             return cost, (*path[:-1], originals[index])
     return cost, path
-
-
-def _line_end(
-    last: Syllable,
-    before: Sequence[Syllable],
-    options: tuple[tuple[Weight, int, str], ...],
-    rules: PositionRules,
-) -> tuple[tuple[Weight, int, str], ...]:
-    """Return the weights a line's last syllable may carry.
-
-    Nothing follows the line, so a coda consonant cannot open the next syllable: the syllable is
-    closed and heavy whatever the letters after it would have done, and `rit` in `audierit!` is
-    heavy although its `i` is short and every reading of the word states it short. Where the coda is
-    empty the meter still decides, because three light syllables cannot stand in a row — a foot
-    after a dactyl begins with an arsis — so a last syllable with two light syllables before it is
-    heavy as well. Otherwise the weight is left where the reading had it, undecided, because the
-    last position of a verse is an anceps and admits either.
-
-    Args:
-        last: The line's last syllable.
-        before: The syllables of its word that stand before it, in order.
-        options: The weights the reading offered for it.
-        rules: The position rules in force.
-
-    Returns:
-        The weights it may carry, and what each costs.
-    """
-    if rules.closing(last.coda) >= 1:
-        return ((Weight.LONG, 0, 'closed'),)
-    if len(before) >= 2 and all(syllable.weight is Weight.SHORT for syllable in before[-2:]):
-        return ((Weight.LONG, 0, 'three-lights'),)
-    return options
 
 
 def _prune(option: Option) -> Option | None:
@@ -290,8 +353,35 @@ def _feet(state: meter.State, count: int) -> tuple[int, ...]:
     return ()
 
 
+def _metra(state: meter.State, weights: str) -> tuple[int, ...]:
+    """Return the syllable each metron of the filled template ends at.
+
+    A shape is written as its metra, so the offsets at which its components end are the counts a
+    line's metra run to, and the scan reports them rather than leaving a reader to recover them from
+    the weights. A resolution lengthens a metron, which is why the counts are syllables and not
+    positions.
+
+    Args:
+        state: The state left after the last word.
+        weights: The line's weights, one character per syllable that fills the template.
+
+    Returns:
+        One entry per metron, the count of syllables it ends after; empty when no reading of the
+        template holds exactly that weight sequence, which is every line the template does not fill.
+    """
+    found = [
+        meter.BOUNDARIES[variant]
+        for variant, offset in state
+        if offset == len(meter.VARIANTS[variant]) and meter.VARIANTS[variant] == weights
+    ]
+    return min(found) if found else ()
+
+
 def _spondaic(state: meter.State) -> bool:
     """Return whether a filled template ends in a spondaic fifth foot.
+
+    The fifth foot is the hexameter's, and it is the only shape whose components are feet: a shape
+    that states fewer than five has none to be spondaic, since its components end elsewhere.
 
     Args:
         state: The state left after the last word.
@@ -302,6 +392,8 @@ def _spondaic(state: meter.State) -> bool:
     for variant, offset in state:
         if offset == len(meter.VARIANTS[variant]):
             boundaries = meter.BOUNDARIES[variant]
+            if len(boundaries) < 5:
+                return False
             return boundaries[4] - boundaries[3] == 2
     return False
 
@@ -353,6 +445,7 @@ def _result(found: tuple[int, tuple[Option, ...]], status: str) -> Scan:
     )
     state = _state_of(options)
     count = sum(len(option.weights) for option in options)
+    weights = marks.replace('.', '')
     filled = status in (OK, HYPERMETRIC) and state is not None
     return Scan(
         status=status,
@@ -360,6 +453,7 @@ def _result(found: tuple[int, tuple[Option, ...]], status: str) -> Scan:
         options=options,
         marks=marks + '|',
         feet=_feet(state, count) if filled and state is not None else (),
+        metra=_metra(state, weights) if filled and state is not None else (),
         spondaic=_spondaic(state) if filled and state is not None else False,
         extra=''.join(option.extra for option in options),
         reached=meter.feet_filled(state) if state is not None else 0,

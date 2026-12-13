@@ -2,10 +2,12 @@
 #
 # A shape is an expression over components, whitespace separated: adjacency concatenates, `|`
 # alternates, `name*n` repeats, `name@price` says an alternative is legal but charged, `#` is a
-# word end the meter wants, `~` one it does not, and `;` ends a line.
+# word end the meter wants and `~` one it does not, each taking a price written after it as
+# `#caesura` does, and `;` ends a line.
 #
-# Only the hexameter is read by the scanner today. The pentameter and the couplet are here because
-# they are written and measured, not because anything consumes them yet.
+# The hexameter is read by the scanner, and so are the two lines of the iambic strophe. The
+# pentameter and the couplet are here because they are written and measured, not because anything
+# consumes them yet.
 
 [shape]
 dactyl       = "Sww"
@@ -18,3 +20,81 @@ half_closed  = "dactyl dactyl x | foot foot x@loose_close"
 hexameter    = "foot*4 fifth close"
 pentameter   = "half_open # half_closed"
 elegy        = "hexameter ; pentameter"
+
+# The iambic metron, and the two lines of Horace's iambic strophe. A metron is four positions, its
+# first element anceps, so a spondee fills an odd foot and an iamb an even one. Either kind of long
+# element may be filled by two short syllables, which the corpus attests and never marks, so a
+# resolution is priced rather than forbidden; a profile written for one poet can cheapen it.
+#
+# The strophe is `ia3 ; ia2`, one line of each, and the line separator is not read yet: a run
+# chooses between the two by the line's place in its poem.
+short_pair    = "w w"
+first_element = "x | short_pair@resolution_first"
+long_element  = "S | short_pair@resolution_long"
+iambic_metron = "first_element long_element w long_element"
+ia2           = "iambic_metron*2"
+ia3           = "iambic_metron*3"
+
+# The iambic senarius as Seneca writes it, which is the same metron three times with one licence
+# withheld. Laid over twelve positions, his 1,650 lines in the corpus scanned 2026-12-11 give: 280
+# resolutions of the first element of the first metron, 137 of its long element, 203 of the second
+# metron's, 4 of its first element, 239 of the third metron's long element, 73 of the second
+# metron's last long element, 360 of the third metron's first element, and 1 of the last long
+# element before the close. The short element is never resolved, in 4,944 positions, and the long
+# element is never light, in 8,240. So the metron is `x S w S` exactly as above, the resolution is
+# licensed on the anceps and the long element and nowhere else, and the only position whose licence
+# is withheld here is the tenth, which takes a resolution once in 1,648 lines. The fourth and fifth
+# positions are licensed in the corpus 4 and 1 times; they keep the price they have, because a
+# licence that rare is a licence still.
+iambic_metron_close = "first_element long_element w S"
+senarius            = "iambic_metron iambic_metron iambic_metron_close"
+
+# The strophe as Watson's commentary on the Epodes states it. The base foot is the iambus; `R` is a
+# long element that two shorts may fill; the anceps is one syllable carrying either weight, and the
+# first foot of a metron may take an anapaest, two shorts in the anceps and a long element after
+# them. The commentary names one on Epodes 2.35, where `laqueō` supplies the third metron's first
+# foot, and the corpus shows it twice in Epodes 2. The anapaest is written as a pair in the anceps
+# followed by the heavy element, because a component ends where its own weights end and no
+# component can claim two positions. The `#caesura` marks are word ends the meter prefers, after the
+# fifth and the seventh positions of the trimeter, and a parse with no word end there pays the
+# profile's `caesura` amount: the commentary's pipes are preferences and not requirements, which is
+# why they are priced.
+#
+# Each line is written as its metra, because the metron is the unit the line is counted in and the
+# scan reports where each one ends. Every metron's first foot takes the anapaest, and every long
+# element may be filled by two shorts, the trimeter's and the dimeter's alike: the corpus resolves
+# the dimeter's fourth position at Epodes 2.62, where `vidēre properantīs` needs it. The dimeter has
+# no caesura and so no `#` at all. The last position of a verse is an anceps, as the hexameter's
+# `close` states it, so the metron that ends a line ends on one and the syllable's own weight stands
+# there rather than being made heavy because the line has stopped.
+#
+# An anceps admits either weight, and the heavy reading claims more than the metre does, so each
+# position names the amount that reading pays: the components are written as `S@anceps_heavy_* | w`
+# rather than `x`, which makes the light reading the cheaper of two parses that are otherwise equal
+# and leaves the claim visible in the score. The names are separate per position, so a profile can
+# tune one without the others. The dimeter's second metron is zero because gold fills that anceps
+# heavy 166 times in 183, measured 2026-12-12; the others are a token and are what the Epodes gain
+# the seven lines from. The plain `ia` shapes, and so the senarius, price nothing: Seneca fills the
+# metron's first element with a spondee often enough that the same preference would cost 553 of
+# 8,510 lines.
+watson_first_first = "S@anceps_heavy_first | w | short_pair@resolution_first"
+watson_first_mid   = "S@anceps_heavy_mid | w | short_pair@resolution_first"
+watson_first_rest  = "S@anceps_heavy_rest | w | short_pair@resolution_first"
+watson_first_open  = "S@anceps_heavy_open | w | short_pair@resolution_first"
+watson_first_five  = "S@anceps_heavy_dimeter | w | short_pair@resolution_first"
+watson_long  = "S | short_pair@resolution_long"
+watson_close = "S w S@anceps_heavy_close | S w w"
+epode_metron_first = "watson_first_first watson_long w watson_long"
+epode_metron_open  = "watson_first_open watson_long w watson_long"
+epode_metron_mid   = "watson_first_mid #caesura watson_long w #caesura S"
+epode_metron_rest  = "watson_first_rest watson_close"
+epode_metron_end   = "watson_first_five watson_close"
+epode_ia3    = "epode_metron_first epode_metron_mid epode_metron_rest"
+epode_ia2    = "epode_metron_open epode_metron_end"
+
+# The senarius is named for what it is. A shape whose name began `ia` once got a tie-break that
+# preferred the fewer heavy pairs between parses of equal cost; that tie-break was worth 23 lines of
+# Horace's strophe out of 366 and cost 118 lines of Seneca's senarii out of 8,510, measured
+# 2026-12-11, and it was removed rather than fitted because no principle was found behind either
+# number. Nothing in the decoder breaks a tie now: a shape that wants the light anceps prices the
+# heavy one, and a shape that does not, as the senarius does not, leaves the position free.

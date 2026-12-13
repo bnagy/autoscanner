@@ -147,6 +147,11 @@ def test_a_synizesis_the_oracle_did_not_make_is_forgiven() -> None:
     assert forgiven(pair(('Sw', 'tro|ia', 'Sww'), ('S', 'ma', 'S')))
 
 
+def test_a_pair_printed_with_a_role_does_not_hide_the_vowel() -> None:
+    """A record spells a consonantal `i` or `u` `j` or `v`, and the pair reads as a vowel pair."""
+    assert forgiven(pair(('Sw', 'tro|ja', 'Sww'), ('S', 'ma', 'S')))
+
+
 def test_a_diphthong_the_language_insists_on_is_not_forgiven() -> None:
     """`ae` is one syllable, so dividing it is an error rather than a variant."""
     assert not forgiven(pair(('Sw', 'si|lae', 'Sww'), ('S', 'ma', 'S')))

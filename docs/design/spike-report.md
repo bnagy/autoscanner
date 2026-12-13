@@ -357,15 +357,15 @@ however many sounds it stands for, and `a|xis` is light. The division follows th
 vowels heads the syllable after it unless something pays for the coda.
 
 A break is then the same argument one step further: no combination of consonants at a word-initial
-position lengthens the syllable before it any further than a single consonant would, so the run that
-opens the next word counts one at most. A single consonant still counts, because a coda consonant
-needs one after it to stay in the coda, and without it the consonant moves and the syllable is open,
-which is `nōmen iit`. `pōnite spēs` (11.309) was the line that asked for this: it had no parse at all
-while `sp` counted two, and it now scans with gold's marks and pedecerto's. One line is lost with it,
-`Leucaspim` (6.334), where the lighter `ca` before `sp` leaves the scanner taking `eu` apart to fill
-the line, and the count of agreement is unchanged: 3.270 and 8.14 fix, 11.309 fixes, and `gāza`
-(2.763), `omnīs exit` (5.492), `āvēxēre` (2.179) and `Leucaspim` (6.334) are lost, each a place where
-the doubled letter or the cluster had been standing in for a length the lexicon states wrongly or a
+position counts for more than a single consonant would, so the run that opens the next word counts
+one at most. A word-final consonant is a coda of one, so a following consonant can make the syllable
+heavy, and where position does not apply the vowel's length decides, which is `nōmen iit`.
+`pōnite spēs` (11.309) was the line that asked for this: it had no parse at all while `sp` counted
+two, and it now scans with gold's marks and pedecerto's. One line is lost with it, `Leucaspim`
+(6.334), where the lighter `ca` before `sp` leaves the scanner taking `eu` apart to fill the line,
+and the count of agreement is unchanged: 3.270 and 8.14 fix, 11.309 fixes, and `gāza` (2.763),
+`omnīs exit` (5.492), `āvēxēre` (2.179) and `Leucaspim` (6.334) are lost, each a place where the
+doubled letter or the cluster had been standing in for a length the lexicon states wrongly or a
 division we price wrongly. `spike/mine_doubles.py` measures both letters and breaks over the whole
 corpus.
 

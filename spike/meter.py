@@ -35,15 +35,21 @@ State = frozenset[tuple[int, int]]
 
 def _build(
     name: str,
-) -> tuple[tuple[Variant, ...], tuple[str, ...], tuple[int, ...], tuple[int, ...]]:
-    """Return the readings of one shape, and the three tables a matcher indexes by position.
+) -> tuple[
+    tuple[Variant, ...],
+    tuple[str, ...],
+    tuple[int, ...],
+    tuple[tuple[int, ...], ...],
+    tuple[tuple[tuple[int, bool, int], ...], ...],
+]:
+    """Return the readings of one shape, and the four tables a matcher indexes by position.
 
     Args:
         name: The shape to expand, as `knowledge/meters/latin.toml` names it.
 
     Returns:
-        The readings, the weight sequences, their costs, and the offsets at which each template's
-        feet end.
+        The readings, the weight sequences, their costs, the offsets at which each template's feet
+        end, and the word ends each of them asks for.
     """
     readings_of = readings(name, load(SHAPES))
     return (
@@ -51,6 +57,7 @@ def _build(
         tuple(reading.weights for reading in readings_of),
         tuple(reading.cost for reading in readings_of),
         tuple(reading.bounds for reading in readings_of),
+        tuple(reading.breaks for reading in readings_of),
     )
 
 
@@ -59,25 +66,51 @@ VARIANTS: tuple[str, ...] = ()
 VARIANT_COST: tuple[int, ...] = ()
 BOUNDARIES: tuple[tuple[int, ...], ...] = ()
 
+#: The word ends each variant asks for, and every offset any of them names.
+BREAKS: tuple[tuple[tuple[int, bool, int], ...], ...] = ()
+BREAK_OFFSETS: frozenset[int] = frozenset()
+
 #: Every state the matcher can begin in: each variant at its first position.
 START: State = frozenset()
 
+#: One expanded template: its variants, their weights, their costs, their foot bounds and their
+#: break preferences.
+Template = tuple[
+    tuple[Variant, ...],
+    tuple[str, ...],
+    tuple[int, ...],
+    tuple[tuple[int, ...], ...],
+    tuple[tuple[tuple[int, bool, int], ...], ...],
+]
 
-def build(profile: Path | None = None) -> None:
+#: The templates already expanded, so that a run alternating between two shapes reads the file once.
+_TEMPLATES: dict[str, Template] = {}
+
+
+def build(profile: Path | None = None, name: str = 'hexameter') -> None:
     """Expand the metre from the shape file, charging a named profile first.
 
     The template is rebuilt rather than fixed at import, because the amounts a shape names are the
     profile's and not the file's: expansion resolves `@spondaic` when it runs, so applying a profile
-    beforehand is what makes an author's amounts reach the metre. The decoder reads these four names
+    beforehand is what makes an author's amounts reach the metre. The decoder reads these names
     through this module, which is why rebuilding them here reaches it.
 
     Args:
         profile: The profile to charge, or None to leave the price table as it stands.
+        name: The shape to expand, as `knowledge/meters/latin.toml` names it. A run that scans more
+            than one line shape rebuilds this module per line and calls again with the shape it
+            wants.
     """
-    global READINGS, VARIANTS, VARIANT_COST, BOUNDARIES, START
+    global READINGS, VARIANTS, VARIANT_COST, BOUNDARIES, BREAKS, BREAK_OFFSETS, START
     if profile is not None:
         profiles.apply(profiles.load(profile))
-    READINGS, VARIANTS, VARIANT_COST, BOUNDARIES = _build('hexameter')
+        _TEMPLATES.clear()
+    if name not in _TEMPLATES:
+        _TEMPLATES[name] = _build(name)
+    READINGS, VARIANTS, VARIANT_COST, BOUNDARIES, BREAKS = _TEMPLATES[name]
+    BREAK_OFFSETS = frozenset(
+        offset for breaks in BREAKS for offset, _, _ in breaks
+    )
     START = frozenset((index, 0) for index in range(len(VARIANTS)))
 
 
@@ -117,17 +150,36 @@ def complete(state: State) -> bool:
     return any(offset == len(VARIANTS[variant]) for variant, offset in state)
 
 
-def completion_cost(state: State) -> int | None:
+def break_charge(variant: int, met: frozenset[int]) -> int:
+    """Return what one reading of the template owes for the word ends it asks for.
+
+    A shape may want a word end at a position, or want none there, and the parse pays for each of
+    those it gets wrong: a wanted break that the parse has no word end at costs what the shape
+    named, and a refused one costs the same when a word end does fall there.
+
+    Args:
+        variant: The reading of the template the parse completed on.
+        met: The offsets at which the parse has a word end.
+
+    Returns:
+        The sum of the charges for the breaks the parse got wrong.
+    """
+    return sum(cost for offset, wanted, cost in BREAKS[variant] if (offset in met) != wanted)
+
+
+def completion_cost(state: State, met: frozenset[int] = frozenset()) -> int | None:
     """Return what the cheapest template in *state* costs, or None if none is complete.
 
     Args:
         state: The positions the matcher has reached.
+        met: The offsets at which the parse has a word end, which decide what its breaks owe.
 
     Returns:
-        The price of the cheapest completed variant, or None when the line is not filled.
+        The price of the cheapest completed variant together with what its breaks cost, or None
+        when the line is not filled.
     """
     costs = [
-        VARIANT_COST[variant]
+        VARIANT_COST[variant] + break_charge(variant, met)
         for variant, offset in state
         if offset == len(VARIANTS[variant])
     ]

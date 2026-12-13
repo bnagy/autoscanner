@@ -1,0 +1,41 @@
+# Divisions the project states outright.
+#
+# The letters of a word usually settle how many syllables it has, and the lattice settles where the
+# boundaries fall. A few words have more than one reading of each, and then the line's price decides,
+# because nothing in the spelling does. This file names the handful where the project has a fact
+# rather than a preference: the corpus divides the form one way everywhere, or a verse cannot be read
+# unless it does, and the tables the scanner normally reads are silent about it.
+#
+# An entry is a statement about the word, not about a line. It has to name the count it rests on,
+# because a division with no evidence behind it is a guess wearing a citation, and it replaces any
+# count the scanner would otherwise have found rather than joining it, so that the form has one
+# reading and not two.
+#
+# `cānidia` is here because the lexicon states four lengths for it and the lattice is free to join
+# the last two vowels, which gives `ca|nid|ia` at three syllables; the reading the corpus uses is
+# `Cā|ni|di|a` at four, and the difference decides the first metron of Epode 5.15 and 5.48, where
+# gold resolves `ni|di` across one position. The name is Horace's alone in this corpus, so no table
+# mined from the work under test can hold it.
+#
+# `tacuit` and `Īōnius` have two readings each, a syllable apart, because the `u` of the first and
+# the `i` of the second before a vowel may be a glide or a nucleus. The corpus divides both one way
+# everywhere, and neither is in the counts table mined with the Epodes excluded: the miner keeps a
+# form once the corpus shows it twenty times, and `tacuit` is at eleven.
+
+[[division]]
+letters = "canidia"
+division = "ca|ni|di|a"
+tokens = 6
+source = "gold divides Cānidia Cā|ni|di|a in Epode 5.15 and 5.48; the names pass records the same division over 6 tokens, share 1.0, mined 2026-12-11"
+
+[[division]]
+letters = "tacuit"
+division = "ta|cu|it"
+tokens = 11
+source = "gold divides tacuit ta|cu|it in all 11 tokens, 10 of them outside the Epodes (Ovid, Metamorphoses; Seneca, Agamemnon and Medea; Statius, Achilleid and Silvae; Appendix Vergiliana), share 1.0, mined 2026-12-12"
+
+[[division]]
+letters = "ionius"
+division = "i|o|ni|us"
+tokens = 3
+source = "gold divides Īōnius Ī|o|ni|us in Horace, Epodes 19, Seneca, Phaedra 1024 and Valerius Flaccus, Argonautica 7.83, share 1.0, mined 2026-12-12"

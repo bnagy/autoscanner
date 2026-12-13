@@ -1429,9 +1429,9 @@ source = "gold shares ttr as 1+2 in 73 of 73 cases, 2026-11-29"
 
 [[cluster]]
 letters = "x"
-coda = 0
-also = 1
-source = "gold shares x as 0+1 in 8940 of 12271 cases, 2026-11-29"
+coda = 1
+also = 0
+source = "x stands for cs, two consonants of which the first closes the syllable before (Allen, Vox Latina, 2nd edn, p. 45), so the letter is placed in the leftmost syllable; gold's division tool heads it in 8,940 of 12,271 cases, a spelling convention the weights do not follow, since 8,822 of 8,851 syllables before an internal x are heavy"
 
 [[cluster]]
 letters = "xc"
@@ -1516,5 +1516,6 @@ source = "gold shares xtr as 1+2 in 1550 of 1550 cases, 2026-11-29"
 
 [[cluster]]
 letters = "z"
-coda = 0
-source = "gold shares z as 0+1 in 149 of 149 cases, 2026-11-29"
+coda = 1
+also = 0
+source = "z stands for two consonants in the Greek words that use it (Allen, Vox Latina, 2nd edn, p. 45), so it is placed in the leftmost syllable as x is; gold's division tool heads it in all 149 cases, which is the same spelling convention"

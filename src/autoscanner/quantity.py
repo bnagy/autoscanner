@@ -10,8 +10,9 @@ never from the weight of the syllable it sits in. And no weight is stated withou
 induces it, because the division decides which consonants close the syllable: `pat|ris` is heavy and
 `pa|tris` is light, on the same short vowel.
 
-The last syllable of a word is left unweighted. Its weight depends on the first consonant of the
-word that follows, which this module cannot see; the lattice and `phonology` settle it at M3.
+The last syllable of a word is left unweighted, because the onset of the word that follows is not
+known here: a consonant there can make the syllable heavy, and where position does not apply the
+vowel's length decides. The lattice and `phonology` settle it at M3.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from __future__ import annotations
 import json
 import tomllib
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from itertools import pairwise, product
 from pathlib import Path
@@ -33,7 +34,7 @@ from autoscanner.text import VOWELS, decompose, is_greek_letter
 #: The letters that count as consonants when a syllable is closed or a class is tested.
 CONSONANTS = frozenset('bcdfghjklmnpqrstvwxz')
 
-#: Consonants that close a syllable before a following consonant opens the next one.
+#: The stops, with the liquids below, whose group Allen leaves open (p. 64 n. 1).
 STOPS = frozenset('bcdfgpt')
 LIQUIDS = frozenset('lr')
 
@@ -264,6 +265,8 @@ class Reading:
     source: str = ''
     evidence: str = ''
     provisional: bool = False
+    #: What this reading pays beyond its source's rank, for a caller that has a reason.
+    cost: int = 0
 
 
 class NucleusKind(StrEnum):
@@ -771,9 +774,9 @@ def weight_options(
 
     A diphthong is long by nature, so where a long nucleus licenses a heavy syllable the tag names
     the diphthong rather than a vowel length. A syllable is heavy by position when the consonants
-    that close it and those that open the next amount to two between them: one consonant in the coda
-    and nothing after it leaves the vowel short, which is what `adhūc` shows, since `h` neither
-    closes a syllable nor counts towards position.
+    that close it and those that open the next amount to two between them: a coda of one with no
+    consonant after it does not make position and the vowel's length decides, which is what `adhūc`
+    shows, since `h` neither closes a syllable nor counts towards position.
 
     The coda is counted by its sounds and the onset that follows by its letters: a doubled letter
     closes the syllable it stands in and heads the next one, where it is one consonant and reaches
@@ -781,11 +784,11 @@ def weight_options(
     `nemorōsa` on its `a` before the `Z` of `Zacynthos`.
 
     *break_after* says that the run which follows begins the next word, and then it is one consonant
-    at most however many stand there: no combination at a word-initial position lengthens the
-    syllable before it any further than a single consonant would, so `pōnite spēs` is light on `te`
-    before the two of `sp`, and a word-final short vowel is never made heavy by a word-initial
-    cluster. The one consonant still counts, because a coda consonant needs one after it to stay in
-    the coda, and without it the consonant moves and the syllable is open.
+    at most however many stand there: no combination at a word-initial position counts for more than
+    a single consonant would, so `pōnite spēs` is light on `te` before the two of `sp`, and a
+    word-final short vowel is never made heavy by a word-initial cluster. The one consonant still
+    counts, because a coda of one and an onset of one amount to two; where position does not apply,
+    the vowel's length decides.
 
     Args:
         nucleus: The syllable's nucleus, with its length.
@@ -837,7 +840,8 @@ def weightings(
     A vowel's length comes from the lexicon, then from the morphology, then from one of Allen's
     classes, then from the Greek script, then from a printed macron, and otherwise it is unknown.
     Each assignment becomes a weighting, and every syllable's weight follows from its vowel and its
-    letters. The last syllable is left unweighted, since its weight depends on what follows.
+    letters. The last syllable is left unweighted, since the word alone does not say what onset
+    follows it in the line.
 
     Args:
         word: The normalised word.
@@ -855,9 +859,18 @@ def weightings(
     vowels = _vowel_letters(letters, consonants)
     if not vowels:
         return ()
+    # A word beginning with `i` or `u` before another vowel may have that letter settled as a
+    # consonant by its caller, and then the first slot a reading states is not a vowel at all.
+    opens_consonantally = (
+        len(letters) > 1 and letters[:1] in ('i', 'u') and letters[1] in VOWELS
+    )
+    skip = 1 if opens_consonantally and 0 in consonants else 0
     candidates: list[tuple[tuple[tuple[Length, str, int], ...], int, tuple[str, ...]]] = []
     for reading in lexicon.readings(letters):
-        built = _reading_lengths(reading, len(vowels), rank_of(reading))
+        stated = reading
+        if skip and len(reading.lengths) == len(vowels) + skip:
+            stated = replace(reading, lengths=reading.lengths[skip:])
+        built = _reading_lengths(stated, len(vowels), rank_of(reading) + reading.cost)
         if built is not None:
             candidates.append((built[0], 0, built[1]))
     if morphology is not None:

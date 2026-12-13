@@ -105,7 +105,13 @@ def test_a_three_syllable_reading_is_always_available(
 def test_the_spelling_does_not_change_the_lattice(
     spelling: str, profile: OrthographyProfile, rules: SyllableRules
 ) -> None:
-    """Two spellings of one word yield the same divisions, costs and order."""
+    """Two spellings of one word yield the same divisions, costs and order.
+
+    The corpus prints `v` for a consonantal `u` and `j` for a consonantal `i`, and a division may
+    still read the letter as a nucleus — gold divides `silvae` `si|lu|ae` at Epodes 13.2 — so the
+    lattice offers both readings whatever the spelling, and the printed letter settles only what a
+    word begins with, which is where an elision stands.
+    """
     other = 'siluae' if spelling == 'silvae' else 'silvae'
     one = divisions(normalise(spelling, profile), profile, rules)
     two = divisions(normalise(other, profile), profile, rules)
@@ -226,21 +232,20 @@ def test_gold_closes_a_greek_syllable_with_the_digraph(
     assert (('eph', 'el', 'ce', 'tai'), 1) in readings
 
 
-def test_a_letter_standing_for_two_consonants_divides_by_the_corpus_shares(
+def test_a_letter_standing_for_two_consonants_goes_left(
     profile: OrthographyProfile, rules: SyllableRules
 ) -> None:
-    """`x` heads the syllable it opens by the corpus's count, and closes it at a price.
+    """`x` stands for two consonants, so the letter closes the syllable before it.
 
-    The two sounds of the letter close the syllable they stand in and head the syllable after it;
-    they reach no further back than that. Gold heads a syllable with `x` in 8,940 tokens of 12,271
-    and closes one with it in the rest, so both readings stay in the lattice at a cost, and `z` is
-    heads alone, 149 tokens to none.
+    The first of its two consonants closes the syllable before (Allen p. 45), so `axis` is `ax|is`
+    and the `ax` is heavy by position; the reading that heads the `x`, which the corpus's division
+    tool uses, stays in the lattice at a cost.
     """
     lattice = divisions(normalise('axis', profile), profile, rules)
     readings = [(syllables(lattice.word, d), d.cost) for d in lattice.divisions]
-    assert readings[0] == (('a', 'xis'), 0)
-    assert (('ax', 'is'), 1) in readings
-    assert spans(lattice.word, lattice.divisions[0]) == ((0, 1), (1, 4))
+    assert readings[0] == (('ax', 'is'), 0)
+    assert (('a', 'xis'), 1) in readings
+    assert spans(lattice.word, lattice.divisions[0]) == ((0, 2), (2, 4))
     """`u` and `i` before a vowel are open; everything else is settled."""
     assert roles(normalise('siluae', profile)) == (
         'consonant',

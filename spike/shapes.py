@@ -14,7 +14,7 @@ and this is the half that has to exist before the decoder can be told where a me
 from __future__ import annotations
 
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import product
 from pathlib import Path
 
@@ -29,6 +29,15 @@ NAMED: dict[str, str] = {
     'spondaic': 'SPONDAIC_COST',
     'loose_close': 'LOOSE_CLOSE_COST',
     'third_foot_caesura': 'THIRD_FOOT_CAESURA',
+    'caesura': 'CAESURA_COST',
+    'resolution_long': 'RESOLUTION_LONG',
+    'resolution_first': 'RESOLUTION_FIRST',
+    'anceps_heavy_first': 'ANCEPS_HEAVY_FIRST',
+    'anceps_heavy_mid': 'ANCEPS_HEAVY_MID',
+    'anceps_heavy_rest': 'ANCEPS_HEAVY_REST',
+    'anceps_heavy_open': 'ANCEPS_HEAVY_OPEN',
+    'anceps_heavy_dimeter': 'ANCEPS_HEAVY_DIMETER',
+    'anceps_heavy_close': 'ANCEPS_HEAVY_CLOSE',
 }
 
 
@@ -46,17 +55,28 @@ def price_of(name: str) -> int:
     """
     return int(getattr(prices, NAMED[name]))
 
-#: Tokens that state a break or a line end rather than a weight.
+#: Tokens that state a break or a line end rather than a weight. `#` wants a word end where it
+#: stands and `~` wants none; `;` ends a line and is not read yet.
 STRUCTURE = frozenset({'#', '~', ';'})
+
+#: What a break token's first character says about the word end it names.
+BREAKS: dict[str, bool] = {'#': True, '~': False}
 
 
 @dataclass(frozen=True, slots=True)
 class Variant:
-    """One concrete weight sequence a shape admits."""
+    """One concrete weight sequence a shape admits.
+
+    ``bounds`` are the offsets at which the shape's components end, which is where a foot begins.
+    ``breaks`` are the word ends the shape asks for or refuses, as the offset the break falls at, a
+    flag saying whether it is wanted, and what missing it costs; a foot at `#caesura` pays the
+    profile's `caesura` amount when the parse has no word end there.
+    """
 
     weights: str
     cost: int
     bounds: tuple[int, ...]
+    breaks: tuple[tuple[int, bool, int], ...] = ()
 
 
 def load(path: Path) -> dict[str, tuple[tuple[str, int], ...]]:
@@ -144,6 +164,23 @@ def _expand(
     """
     partial: list[Variant] = [Variant(weights='', cost=0, bounds=())]
     for token in expression.split():
+        if token[:1] in BREAKS:
+            # A break stands between two positions, so its offset is the syllables counted so far.
+            partial = [
+                replace(
+                    head,
+                    breaks=(
+                        *head.breaks,
+                        (
+                            len(head.weights),
+                            BREAKS[token[0]],
+                            price_of(token[1:]) if token[1:] else prices.CAESURA_COST,
+                        ),
+                    ),
+                )
+                for head in partial
+            ]
+            continue
         if token in STRUCTURE:
             continue
         repeat = 1
@@ -154,18 +191,34 @@ def _expand(
             grown: list[Variant] = []
             for head in partial:
                 for tail in _piece(token, table, seen):
+                    # A token is one component, so it contributes one bound, its own end: the
+                    # positions inside a component are not boundaries of the shape, and a metron
+                    # written as several positions still ends once. Its breaks are carried out with
+                    # it, shifted into the coordinates of the whole expression.
+                    at = len(head.weights)
+                    end = (at + tail.bounds[-1],) if tail.bounds else ()
                     grown.append(
                         Variant(
                             weights=head.weights + tail.weights,
                             cost=head.cost + tail.cost,
-                            bounds=(*head.bounds, *(
-                                len(head.weights) + bound for bound in tail.bounds
-                            )),
+                            bounds=(*head.bounds, *end),
+                            breaks=(
+                                *head.breaks,
+                                *(
+                                    (at + offset, wanted, price)
+                                    for offset, wanted, price in tail.breaks
+                                ),
+                            ),
                         )
                     )
             partial = grown
     return tuple(
-        Variant(weights=item.weights, cost=item.cost + cost, bounds=item.bounds)
+        Variant(
+            weights=item.weights,
+            cost=item.cost + cost,
+            bounds=item.bounds,
+            breaks=item.breaks,
+        )
         for item in partial
     )
 
