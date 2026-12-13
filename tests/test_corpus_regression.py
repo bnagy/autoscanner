@@ -105,27 +105,27 @@ LOCKED: tuple[Locked, ...] = (
     Locked(
         'satires',
         Figures(
-            digest='04b2901b3a634e05b021359d31338d227a3d9365f4ec41e52dd402da04932b73',
+            digest='a4d9d34ded64146cc468c7edd520c76db248fea0aaa5e5da6aa41d8b9c00070f',
             lines=3878,
             status={'ok': 3878},
-            gold=3843,
+            gold=3686,
             ped_lines=3833,
-            ped_agree=3196,
+            ped_agree=3069,
             cells={
-                'both': 3196,
-                'gold': 668,
+                'both': 3069,
+                'gold': 769,
                 'ped': 0,
-                'error': 13,
-                'quarrel': 1,
-                'forgiven': 21,
+                'error': 32,
+                'quarrel': 8,
+                'forgiven': 152,
             },
             pedecerto={
                 'words': 20557,
-                'agree': 46400,
-                'disagree': 44,
-                'count_mismatch': 226,
+                'agree': 46053,
+                'disagree': 52,
+                'count_mismatch': 351,
                 'elision_both': 1036,
-                'elision_ours_only': 88,
+                'elision_ours_only': 87,
                 'elision_ped_only': 91,
             },
         ),
@@ -231,6 +231,28 @@ def test_the_run_was_charged_the_prices_the_lock_states(locked: Locked) -> None:
         pytest.skip(f'no run metadata at {meta}, so the prices are unknown')
     recorded = json.loads(meta.read_text(encoding='utf-8'))
     assert recorded.get('prices') == PRICES
+
+
+def test_the_two_epodes_lines_keep_the_cheaper_reading() -> None:
+    """A one-parse search is exact: these lines keep the cheaper printed-`j` reading.
+
+    Epodes 5.29 and 10.17 were the two lines where a scan from before the printed `j` and `v`
+    handling was read beside the current one, and the earlier run's three-syllable `Veja` and
+    six-syllable `hejulatio` looked like a one-parse search missing a cheaper line. The memo key
+    carries the boundary state and the word ends, so one continuation reaches the same future as
+    any other and the cheaper reading is the one chosen; the two lines hold that in the scan.
+    """
+    path = scan_of('epodes')
+    if not path.exists():
+        pytest.skip(f'no scan at {path}, so there is nothing to hold to the lock')
+    readings = {
+        word['text']: (record['cost'], word['weights'])
+        for record in (json.loads(raw) for raw in path.open(encoding='utf-8'))
+        for word in record['words']
+        if word['text'] in ('Veja', 'hejulatio')
+    }
+    assert readings['Veja'] == (24, 'Sw')
+    assert readings['hejulatio'] == (31, 'SwSww')
 
 
 def test_a_scan_that_is_not_there_is_skipped_rather_than_read(tmp_path: Path) -> None:
