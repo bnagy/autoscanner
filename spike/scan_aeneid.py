@@ -16,6 +16,10 @@ pedecerto stems its filenames by its own author abbreviations rather than by the
 
 The artefacts it reads are rebuilt with `autoscanner build-gold` and `autoscanner build-lexicon`;
 `docs/handoff.md` records the commands and the digests.
+
+It also builds the reader both drivers scan with. The hexameter and iambic runs wrap the same
+lexicon in the same chain of priced tables and differ only in which of them they ask for, so
+`reader` takes the whole chain as one settings object rather than each driver assembling it.
 """
 
 from __future__ import annotations
@@ -26,15 +30,20 @@ import json
 import sys
 from collections import Counter
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TextIO
 
 import hexameter
 import meter
 import shapes
+from corrections import CorrectedLexicon, Corrections
 from divisions import Divisions, StatedDivisions
+from finals import Finals, FinalsLexicon
+from grammar import Cases, Informed
 from lattice import load_compressions, token_of
 from lemma_final import LemmaFinalLexicon
+from lexicon_rules import LexiconRules
 from quantities import CENTRE, CHARGE, GATE, STEEPNESS, Curve, Quantities, Shape, StatedLexicon
 
 from autoscanner import prices
@@ -582,6 +591,109 @@ def read_lines(
     return out
 
 
+@dataclass(frozen=True)
+class ReaderSettings:
+    """What a run reads, and which priced tables the reader carries.
+
+    Every field names either an artefact to read or a price some wrapper charges. A driver sets
+    the ones its measurement uses and leaves the rest, so the chain is assembled once here and
+    a run that turns a table on or off says so in its settings rather than in its own copy of the
+    code. `counts` and `names` are merged in that order, because a form's count is taken from the
+    work's own table where one exists and from the corpus table otherwise.
+    """
+
+    lexicon: Path
+    counts: Path | None = None
+    names: Path | None = None
+    clusters: Path | None = None
+    nuclei: Path | None = None
+    finals: Path | None = None
+    quantities: Path | None = None
+    charge: float = CHARGE
+    gate: float = GATE
+    final: bool = True
+    shape: Shape = Shape.RAMP
+    centre: float = CENTRE
+    steepness: float = STEEPNESS
+    shifted: bool = False
+    rules: bool = False
+    corrections: bool = False
+    cases: Cases | None = None
+    case_charge: int = 0
+    lemma_charge: int = 0
+    lemma_final_charge: int = 0
+
+
+def reader(settings: ReaderSettings) -> tuple[hexameter.Reader, Informed | None]:
+    """Return the reader a run scans with, and the wrapper that reads the syntax, if any.
+
+    Args:
+        settings: The artefacts to read and the tables and prices to carry.
+
+    Returns:
+        The reader, with the corpus's clusters and nuclei where the run names them, and the
+        wrapper that prices a reading against the syntax when one was asked for.
+    """
+    profiles = OrthographyProfiles(
+        latin=load_profile(KB_ROOT / 'orthography' / 'classical.toml'),
+        greek=load_profile(KB_ROOT / 'orthography' / 'greek.toml'),
+    )
+    entries: dict[str, Count] = {}
+    if settings.names is not None:
+        entries.update(Counts.load(settings.names / COUNTS_NAME).entries)
+    if settings.counts is not None:
+        entries.update(Counts.load(settings.counts / COUNTS_NAME).entries)
+    settled: object = Lexicon.load(settings.lexicon / 'lexicon.jsonl')
+    if settings.rules:
+        settled = LexiconRules(settled)
+    if settings.lemma_final_charge:
+        settled = LemmaFinalLexicon(settled, settings.lemma_final_charge)
+    if settings.quantities is not None:
+        curve = Curve(
+            shape=settings.shape,
+            scale=settings.charge,
+            gate=settings.gate,
+            centre=settings.centre,
+            steepness=settings.steepness,
+            shifted=settings.shifted,
+        )
+        settled = StatedLexicon(
+            settled, Quantities.load(settings.quantities), curve, settings.final
+        )
+    known: object = settled
+    if settings.corrections:
+        known = CorrectedLexicon(
+            settled,
+            Corrections.load(KB_ROOT / 'quantity' / 'corrections.toml'),
+        )
+    if settings.finals is not None:
+        known = FinalsLexicon(known, Finals.load(settings.finals))
+    informed = None
+    if settings.cases is not None:
+        informed = Informed(
+            inner=known, cases=settings.cases, charge=settings.case_charge,
+            lemma_charge=settings.lemma_charge,
+        )
+        known = informed
+    scan_reader = hexameter.Reader(
+        profiles,
+        load_rules(KB_ROOT / 'syllabify' / 'latin.toml'),
+        load_position_rules(KB_ROOT / 'quantity' / 'position.toml'),
+        known,
+        StatedDivisions(
+            Counts(entries=entries),
+            Divisions.load(KB_ROOT / 'syllabify' / 'divisions.toml'),
+        ),
+        load_clitics(KB_ROOT / 'clitics' / 'latin.toml'),
+        load_compressions(KB_ROOT / 'syllabify' / 'compressions.toml'),
+        nuclei=hexameter.Nuclei.load(settings.nuclei) if settings.nuclei is not None else None,
+        clusters=(
+            hexameter.Clusters.load(settings.clusters) if settings.clusters is not None else None
+        ),
+    )
+    return scan_reader, informed
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the experiment and print what it measured.
 
@@ -797,46 +909,30 @@ def main(argv: list[str] | None = None) -> int:
         latin=load_profile(KB_ROOT / 'orthography' / 'classical.toml'),
         greek=load_profile(KB_ROOT / 'orthography' / 'greek.toml'),
     )
-    entries: dict[str, Count] = {}
-    if args.names is not None:
-        entries.update(Counts.load(args.names / COUNTS_NAME).entries)
-    if args.counts is not None:
-        entries.update(Counts.load(args.counts / COUNTS_NAME).entries)
-    lexicon: object = Lexicon.load(args.lexicon / 'lexicon.jsonl')
-    if args.lemma_final_charge:
-        lexicon = LemmaFinalLexicon(lexicon, args.lemma_final_charge)
-    if args.quantities is not None:
-        curve = Curve(
-            shape=args.quantities_shape,
-            scale=args.quantities_charge,
+    scan_reader, _ = reader(
+        ReaderSettings(
+            lexicon=args.lexicon,
+            counts=args.counts,
+            names=args.names,
+            clusters=args.clusters,
+            nuclei=args.nuclei,
+            quantities=args.quantities,
+            charge=args.quantities_charge,
             gate=args.quantities_gate,
+            final=not args.quantities_skip_final,
+            shape=args.quantities_shape,
             centre=args.quantities_centre,
             steepness=args.quantities_steepness,
             shifted=args.quantities_shifted,
+            lemma_final_charge=args.lemma_final_charge,
         )
-        lexicon = StatedLexicon(
-            lexicon, Quantities.load(args.quantities), curve, not args.quantities_skip_final
-        )
-    reader = hexameter.Reader(
-        profiles,
-        load_rules(KB_ROOT / 'syllabify' / 'latin.toml'),
-        load_position_rules(KB_ROOT / 'quantity' / 'position.toml'),
-        lexicon,
-        StatedDivisions(
-            Counts(entries=entries),
-            Divisions.load(KB_ROOT / 'syllabify' / 'divisions.toml'),
-        ),
-        load_clitics(KB_ROOT / 'clitics' / 'latin.toml'),
-        load_compressions(KB_ROOT / 'syllabify' / 'compressions.toml'),
-        nuclei=hexameter.Nuclei.load(args.nuclei) if args.nuclei is not None else None,
-        clusters=hexameter.Clusters.load(args.clusters) if args.clusters is not None else None,
     )
     if not args.pedecerto.exists():
         parser.error(f'no pedecerto file at {args.pedecerto}, which is the second oracle')
     pedecerto = load_pedecerto(args.pedecerto, profiles)
     lines = read_lines(args.artefact, args.limit, args.book, args.author, args.work)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    counts = measure(lines, reader, pedecerto, args.out, run_meta(args))
+    counts = measure(lines, scan_reader, pedecerto, args.out, run_meta(args))
     report(counts, sys.stdout)
     print(f'records: {args.out}  meta: {args.out.with_suffix(".meta.json")}')
     return 0

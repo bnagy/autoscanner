@@ -30,7 +30,6 @@ import audit
 import hexameter
 import meter
 import scan_aeneid as sa
-import scan_iambics as si
 import shapes
 
 from autoscanner.marks import marks_of
@@ -211,13 +210,16 @@ def main(argv: list[str] | None = None) -> int:
 
     meters = tuple(args.meter) if args.meter else DEFAULT
     meter.build(shapes.PROFILE)
-    scan_reader, _ = si.reader(
-        args.lexicon,
-        Path('artefacts/counts-epodes'),
-        Path('artefacts/clusters-corpus'),
-        Path('artefacts/nuclei-corpus'),
-        None,
-        Path('artefacts/quantities-corpus'),
+    scan_reader, _ = sa.reader(
+        sa.ReaderSettings(
+            lexicon=args.lexicon,
+            counts=Path('artefacts/counts-epodes'),
+            clusters=Path('artefacts/clusters-corpus'),
+            nuclei=Path('artefacts/nuclei-corpus'),
+            quantities=Path('artefacts/quantities-corpus'),
+            rules=True,
+            corrections=True,
+        )
     )
     report(scan(collect(args.artefact, meters), scan_reader), sys.stdout)
     return 0

@@ -27,22 +27,12 @@ import hints as grammar_hints
 import meter
 import scan_aeneid as sa
 import shapes
-from corrections import CorrectedLexicon, Corrections
-from divisions import Divisions, StatedDivisions
-from finals import Finals, FinalsLexicon
 from grammar import Cases, Informed
-from lemma_final import LemmaFinalLexicon
-from lexicon_rules import LexiconRules
-from quantities import CENTRE, CHARGE, GATE, STEEPNESS, Curve, Quantities, Shape, StatedLexicon
+from quantities import CENTRE, CHARGE, GATE, STEEPNESS, Shape
 
 from autoscanner import prices
-from autoscanner.clitics import load_clitics
-from autoscanner.counts import COUNTS_NAME, Counts
 from autoscanner.marks import marks_of
 from autoscanner.oracles import agree
-from autoscanner.orthography import KB_ROOT, OrthographyProfiles, load_profile
-from autoscanner.quantity import Lexicon, load_position_rules
-from autoscanner.syllabify import Clusters, load_rules
 
 #: Which shape a line takes, by its index within the poem. The iambic strophe is a trimeter
 #: followed by a dimeter, so an even index is the first line of the pair.
@@ -59,96 +49,6 @@ SHAPES: dict[str, dict[int, str]] = {
 #: How many positions each line shape has before any resolution.
 POSITIONS: dict[str, int] = {'ia3': 12, 'ia2': 8, 'epode_ia3': 12, 'epode_ia2': 8}
 
-
-def reader(
-    lexicon: Path,
-    counts: Path | None,
-    clusters: Path | None,
-    nuclei: Path | None,
-    finals: Path | None = None,
-    quantities: Path | None = None,
-    charge: int = CHARGE,
-    gate: float = GATE,
-    final: bool = True,
-    shape: Shape = Shape.RAMP,
-    centre: float = CENTRE,
-    steepness: float = STEEPNESS,
-    shifted: bool = False,
-    cases: Cases | None = None,
-    case_charge: int = 0,
-    lemma_charge: int = 0,
-    lemma_final_charge: int = 0,
-) -> tuple[hexameter.Reader, Informed | None]:
-    """Return the reader a run scans with, and the wrapper that reads the syntax, if any.
-
-    Args:
-        lexicon: The directory holding the quantity lexicon artefact.
-        counts: The directory holding a counts artefact, or None to read without one.
-        clusters: The directory holding a clusters artefact, or None.
-        nuclei: The directory holding a nuclei artefact, or None.
-        finals: The directory holding a final-syllable artefact, or None.
-        quantities: The directory holding a quantity record, or None.
-        charge: What a reading pays for contradicting a unanimous record of its syllables.
-        gate: The minority share above which a quantity record is too mixed to price.
-        final: Whether a word's last syllable is priced too.
-        shape: Which curve turns a record into a charge, the ramp or the sigmoid.
-        centre: Where the sigmoid's inflection sits.
-        steepness: How sharply the sigmoid turns at its centre.
-        shifted: Whether the sigmoid is read on the excess over even rather than on the share.
-        cases: The length of a word's last vowel by what the syntax says the word is, or None.
-        case_charge: What a reading pays for contradicting that table.
-        lemma_charge: What a reading pays for stating a lemma the parse contradicts.
-        lemma_final_charge: What a reading pays for making a lone lemma's final vowel long, or 0.
-
-    Returns:
-        The reader, with the corpus's clusters and nuclei where the run names them, and the wrapper
-        that prices a reading against the syntax when one was asked for.
-    """
-    profiles = OrthographyProfiles(
-        latin=load_profile(KB_ROOT / 'orthography' / 'classical.toml'),
-        greek=load_profile(KB_ROOT / 'orthography' / 'greek.toml'),
-    )
-    entries = Counts.load(counts / COUNTS_NAME).entries if counts is not None else {}
-    settled: object = LexiconRules(Lexicon.load(lexicon / 'lexicon.jsonl'))
-    if lemma_final_charge:
-        settled = LemmaFinalLexicon(settled, lemma_final_charge)
-    if quantities is not None:
-        curve = Curve(
-            shape=shape,
-            scale=charge,
-            gate=gate,
-            centre=centre,
-            steepness=steepness,
-            shifted=shifted,
-        )
-        settled = StatedLexicon(settled, Quantities.load(quantities), curve, final)
-    known: object = CorrectedLexicon(
-        settled,
-        Corrections.load(KB_ROOT / 'quantity' / 'corrections.toml'),
-    )
-    if finals is not None:
-        known = FinalsLexicon(known, Finals.load(finals))
-    informed = None
-    if cases is not None:
-        informed = Informed(
-            inner=known, cases=cases, charge=case_charge, lemma_charge=lemma_charge
-        )
-        known = informed
-    scan_reader = hexameter.Reader(
-        profiles,
-        load_rules(KB_ROOT / 'syllabify' / 'latin.toml'),
-        load_position_rules(KB_ROOT / 'quantity' / 'position.toml'),
-        known,
-        StatedDivisions(
-            Counts(entries=entries),
-            Divisions.load(KB_ROOT / 'syllabify' / 'divisions.toml'),
-        ),
-        load_clitics(KB_ROOT / 'clitics' / 'latin.toml'),
-        sa.load_compressions(KB_ROOT / 'syllabify' / 'compressions.toml'),
-        nuclei=hexameter.Nuclei.load(nuclei) if nuclei is not None else None,
-        clusters=Clusters.load(clusters) if clusters is not None else None,
-    )
-    return scan_reader, informed
 
 def measure(
     lines: list[tuple[str, object]],
@@ -372,24 +272,28 @@ def main(argv: list[str] | None = None) -> int:
     sa.STRIP_MACRA = not args.keep_macra
     meter.build(args.profile or shapes.PROFILE)
     cases = Cases.load(args.case) if args.case is not None else None
-    scan_reader, informed = reader(
-        args.lexicon,
-        args.counts,
-        args.clusters,
-        args.nuclei,
-        args.finals,
-        args.quantities,
-        args.quantities_charge,
-        args.quantities_gate,
-        not args.quantities_skip_final,
-        args.quantities_shape,
-        args.quantities_centre,
-        args.quantities_steepness,
-        args.quantities_shifted,
-        cases,
-        args.case_charge,
-        args.lemma_charge,
-        args.lemma_final_charge,
+    scan_reader, informed = sa.reader(
+        sa.ReaderSettings(
+            lexicon=args.lexicon,
+            counts=args.counts,
+            clusters=args.clusters,
+            nuclei=args.nuclei,
+            finals=args.finals,
+            quantities=args.quantities,
+            charge=args.quantities_charge,
+            gate=args.quantities_gate,
+            final=not args.quantities_skip_final,
+            shape=args.quantities_shape,
+            centre=args.quantities_centre,
+            steepness=args.quantities_steepness,
+            shifted=args.quantities_shifted,
+            rules=True,
+            corrections=True,
+            cases=cases,
+            case_charge=args.case_charge,
+            lemma_charge=args.lemma_charge,
+            lemma_final_charge=args.lemma_final_charge,
+        )
     )
     every = sa.read_lines(args.artefact, 0, None, args.author, args.work)
     told = (
