@@ -68,8 +68,8 @@ function render() {
   $('count').textContent = `${gaps.length} shown / ${state.gaps.length} lines`;
   $('gaps').innerHTML = gaps.map((gap) => `
     <article class="gap ${gap.mark ? 'marked-' + gap.mark : ''}" data-key="${escapeHtml(gap.key)}">
-      <div class="head"><span class="key">${escapeHtml(gap.key)}</span>
-        <span class="kind">${escapeHtml(gap.kind)}</span>${badge(gap)}</div>
+      <div class="head"><span class="key">${escapeHtml(gap.title)}</span>
+        <span class="kind">${escapeHtml(gap.key)} · ${escapeHtml(gap.kind)}</span>${badge(gap)}</div>
       <pre>${escapeHtml(gap.block)}</pre>
       <div class="actions">
         <button data-mark="grammar-only" class="${gap.mark === 'grammar-only' ? 'on grammar-only' : ''}">Grammar-only</button>

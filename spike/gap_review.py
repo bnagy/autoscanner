@@ -30,12 +30,17 @@ from gap_marks import Marks, marks_path
 from autoscanner.model import Line
 from autoscanner.orthography import KB_ROOT, OrthographyProfiles, load_profile
 
+#: What the corpus calls a work, and what a reader calls it. The Catullus file is titled `Poems`
+#: and its poems are the `Carmina`; the other works are already named as they are cited.
+WORK_TITLES: dict[str, str] = {'Poems': 'Carmina'}
+
 
 @dataclass(frozen=True, slots=True)
 class Gap:
     """One line of a gap report, as the page and the report show it."""
 
     key: str
+    title: str
     text: str
     kind: str
     block: str
@@ -51,11 +56,29 @@ class Gap:
         """
         return {
             'key': self.key,
+            'title': self.title,
             'text': self.text,
             'kind': self.kind,
             'block': self.block,
             'mark': mark,
         }
+
+
+def title_of(work: str, poem: str, line: str) -> str:
+    """Return the citation a reader knows a line by.
+
+    The corpus's work name is mapped to the title a reader cites, and the poem and line are
+    appended in the order a classical citation uses.
+
+    Args:
+        work: The work's name in the corpus.
+        poem: The poem's number within the work.
+        line: The line's number within the poem.
+
+    Returns:
+        A title such as ``Carmina 64.15``.
+    """
+    return f'{WORK_TITLES.get(work, work)} {poem}.{line}'
 
 
 def collect_iambic(
@@ -96,6 +119,7 @@ def collect_iambic(
         out.append(
             Gap(
                 key=f'{work} {poem}.{record["line"]}',
+                title=title_of(work, poem, record['line']),
                 text=' '.join(word.text for word in line.words),
                 kind=kind,
                 block='\n'.join(block),
@@ -168,6 +192,7 @@ def collect_hexameter(
                 chosen.append(record)
     wanted_keys = {(str(record['book']), str(record['line'])) for record in chosen}
     gold_lines: dict[tuple[str, str], Line] = {}
+    titles: dict[tuple[str, str], str] = {}
     with (artefact / 'gold.jsonl').open(encoding='utf-8') as handle:
         for raw in handle:
             record = json.loads(raw)
@@ -177,6 +202,9 @@ def collect_hexameter(
             key = (sa.book_of(poem), str(record['line']['number']))
             if key in wanted_keys:
                 gold_lines[key] = Line.from_dict(record['line'])
+                titles[key] = title_of(
+                    str(poem.get('work')), str(poem.get('number')), key[1]
+                )
     out: list[Gap] = []
     for record in chosen:
         key = (str(record['book']), str(record['line']))
@@ -199,6 +227,7 @@ def collect_hexameter(
         out.append(
             Gap(
                 key=f'{key[0]}.{key[1]}',
+                title=titles.get(key, f'{key[0]}.{key[1]}'),
                 text=' '.join(str(word['text']) for word in record['words']),
                 kind=str(record['status']),
                 block='\n'.join(block),
