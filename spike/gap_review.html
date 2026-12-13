@@ -36,8 +36,8 @@
   <h1>Gap review</h1>
   <span class="source" id="source"></span>
   <select id="filter" title="which lines to show">
+    <option value="unmarked" selected>unmarked</option>
     <option value="all">all lines</option>
-    <option value="unmarked">unmarked</option>
     <option value="grammar-only">grammar-only</option>
     <option value="gold-error">gold-error</option>
   </select>
@@ -45,7 +45,7 @@
 </header>
 <main id="gaps"></main>
 <script>
-const state = { gaps: [], filter: 'all' };
+const state = { gaps: [], filter: 'unmarked' };
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (text) => text.replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
