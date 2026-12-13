@@ -22,9 +22,12 @@ it.
 The table is opt-in, not the price a run is charged by default. Measured 2026-12-13, with both
 roles priced in the search the Epodes lose four lines of gold agreement (336 to 332) and the Aeneid
 forty-nine (9,799 to 9,750), while Seneca's `ia6g` gains nine (1,431 to 1,440); pricing only the
-consonantal role loses one Epodes line and six senarii. The likely reason is that the capital
-spelling does not mark the role, since `I` prints both the vowel and the consonant, so the counts
-that decide the price have to come from the corpus's division rather than the printed letter.
+consonantal role loses one Epodes line and six senarii. A retry that read the role from the gold
+division rather than the spelling did not produce a usable table: the division gives syllable
+boundaries, and a consonantal `u` or `i` printed as a vowel can share its syllable with the vowel
+after it, so the division cannot tell the glide from a diphthong. The spelling remains the only
+direct evidence, and the capital `I`, which prints both the vowel and the consonant, is where it is
+weakest.
 """
 
 from __future__ import annotations
