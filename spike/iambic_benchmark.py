@@ -148,9 +148,13 @@ def scan(
             if rerank:
                 found = hexameter.scan_line(tokens, scan_reader, alternatives=3)
                 if scan_reader.nuclei is not None:
-                    found = audit.rerank(found, tokens, scan_reader.nuclei)
+                    found = audit.rerank(
+                        found, tokens, scan_reader.nuclei, scan_reader.roles
+                    )
             else:
-                found = hexameter.scan_line(tokens, scan_reader, boundary=audit.advance)
+                found = hexameter.scan_line(
+                    tokens, scan_reader, boundary=audit.boundary(scan_reader.roles)
+                )
             ours = marks_of([weight for option in found.options for weight in option.weights])
             theirs = sa.gold_marks(line)
             resolved = len(ours) > POSITIONS[shape]
@@ -218,6 +222,12 @@ def main(argv: list[str] | None = None) -> int:
         action='store_true',
         help="keep the three cheapest parses and re-rank them, instead of pricing inline",
     )
+    parser.add_argument(
+        '--roles',
+        type=Path,
+        default=None,
+        help='the roles artefact, which prices an i or u by the role the corpus gives it',
+    )
     args = parser.parse_args(argv)
 
     meters = tuple(args.meter) if args.meter else DEFAULT
@@ -228,6 +238,7 @@ def main(argv: list[str] | None = None) -> int:
             counts=Path('artefacts/counts-epodes'),
             clusters=Path('artefacts/clusters-corpus'),
             nuclei=Path('artefacts/nuclei-corpus'),
+            roles=args.roles,
             quantities=Path('artefacts/quantities-corpus'),
             rules=True,
             corrections=True,

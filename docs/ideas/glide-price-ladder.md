@@ -37,6 +37,18 @@ two runs can be compared without guessing what differed.
    price where evidence exists. This is a larger change and would leave the flat price for the forms
    the artefacts do not hold, which is exactly the population that produced the current errors.
 
+## What was tried
+
+Option 3 above was built on 2026-12-13: `spike/mine_roles.py` counts how often the spelling prints
+each `i` or `u` as a consonant at the head of a word and inside it, and `autoscanner.roles` turns
+the share into a price on the same curve as the pair table. With the table loaded, the Epodes lose
+four lines of gold agreement (336 to 332) and the Aeneid forty-nine (9,799 to 9,750), while Seneca's
+`ia6g` gains nine (1,431 to 1,440); pricing only the consonantal role loses the Epodes one and the
+senarii six. The table is therefore off by default and available with `--roles`. The likeliest
+reason it loses is the capital spelling, which prints `I` for both the vowel and the consonant, so
+the counts should be read from the gold division rather than the printed letter before the price is
+tried again.
+
 ## What would settle it
 
 A table of agreement against price, one column per glide price, on held-out lines. The lines used to

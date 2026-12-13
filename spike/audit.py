@@ -43,10 +43,11 @@ from autoscanner.text import VOWELS
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from decoder import Before, Scan
+    from decoder import Before, Boundary, Scan
     from hexameter import Option, Token
 
     from autoscanner.nuclei import Nuclei
+    from autoscanner.roles import Roles
 
 #: What a parse pays for a consonant it printed that should have closed the syllable before it.
 #: Measured over the corpus 2026-12-12: a light syllable whose coda holds one, before a word the
@@ -151,7 +152,7 @@ def _coda(text: str) -> str:
     return spelt[tail:]
 
 
-def advance(before: Before, option: Option) -> tuple[int, Before]:
+def advance(before: Before, option: Option, failed: int = FAILED) -> tuple[int, Before]:
     """Return the charge one word's left boundary owes, and the state the word leaves.
 
     A `v` or `j` at the start of a word is an onset of one consonant, and a light syllable before it
@@ -166,6 +167,7 @@ def advance(before: Before, option: Option) -> tuple[int, Before]:
         before: What the words before have left: whether a live word was seen, whether its last
             syllable is light with a coda, and the onsets silent words have left in between.
         option: The word's reading about to be placed.
+        failed: What the configuration pays when the lengthening is not taken.
 
     Returns:
         The charge, and the state the option leaves.
@@ -175,12 +177,17 @@ def advance(before: Before, option: Option) -> tuple[int, Before]:
         gap = option.elision.onset if option.elision is not None else ''
         return 0, (seen, willing, between + gap if seen else between)
     spelt = _letters(option.syllables[0])[0] if option.syllables else ''
-    charge = FAILED if seen and willing and not between and spelt[:1] in ('v', 'j') else 0
+    charge = failed if seen and willing and not between and spelt[:1] in ('v', 'j') else 0
     last = option.syllables[-1] if option.syllables else ''
     return charge, (True, option.weights[-1] is Weight.SHORT and bool(_coda(last)), '')
 
 
-def score(tokens: Sequence[Token], options: Sequence[Option], nuclei: Nuclei) -> int:
+def score(
+    tokens: Sequence[Token],
+    options: Sequence[Option],
+    nuclei: Nuclei,
+    failed: int = FAILED,
+) -> int:
     """Return everything a parse owes for the weights and roles its structures entail.
 
     This is the walk the re-rank and the inline search share: one pass over the words for the vowel
@@ -190,6 +197,7 @@ def score(tokens: Sequence[Token], options: Sequence[Option], nuclei: Nuclei) ->
         tokens: The line's words, in order.
         options: The reading chosen for each word.
         nuclei: The corpus's record of each pair.
+        failed: What a missing lengthening pays.
 
     Returns:
         The charge, zero when no structure entails a weight the parse did not take.
@@ -200,12 +208,35 @@ def score(tokens: Sequence[Token], options: Sequence[Option], nuclei: Nuclei) ->
     )
     before = START_BEFORE
     for option in options:
-        charge, before = advance(before, option)
+        charge, before = advance(before, option, failed)
         total += charge
     return total
 
 
-def rerank(scan: Scan, tokens: Sequence[Token], nuclei: Nuclei) -> Scan:
+def boundary(roles: Roles | None = None) -> Boundary:
+    """Return the boundary price a run is charged at.
+
+    Args:
+        roles: The role table, whose share prices a missing lengthening, or None for the constant.
+
+    Returns:
+        The callable the decoder asks for the price of moving from one word to the next.
+    """
+    failed = FAILED if roles is None else (roles.entailed() or FAILED)
+
+    def charge(before: Before, option: Option) -> tuple[int, Before]:
+        """Return the charge for one word's left boundary and the state it leaves."""
+        return advance(before, option, failed)
+
+    return charge
+
+
+def rerank(
+    scan: Scan,
+    tokens: Sequence[Token],
+    nuclei: Nuclei,
+    roles: Roles | None = None,
+) -> Scan:
     """Return the parse of *scan* that costs least once its entailments are paid.
 
     The parses are the ones the decoder kept, and each is scored as its own cost plus what its
@@ -216,15 +247,17 @@ def rerank(scan: Scan, tokens: Sequence[Token], nuclei: Nuclei) -> Scan:
         scan: The line as the decoder scanned it, with its alternatives.
         tokens: The line's words, in order.
         nuclei: The corpus's record of each pair.
+        roles: The role table, whose share prices a missing lengthening, or None for the constant.
 
     Returns:
         The scan, re-ranked.
     """
     if not scan.path or not scan.options:
         return scan
+    failed = FAILED if roles is None else (roles.entailed() or FAILED)
     candidates = [scan, *scan.others]
     scored = [
-        (item.cost + score(tokens, item.options, nuclei), item) for item in candidates
+        (item.cost + score(tokens, item.options, nuclei, failed), item) for item in candidates
     ]
     scored.sort(key=lambda pair: pair[0])
     winner, rest = scored[0], scored[1:]
