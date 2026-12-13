@@ -17,53 +17,22 @@ Run it from the repository root with the project interpreter:
 
 from __future__ import annotations
 
-import argparse
 import collections
-import datetime
 import itertools
 import json
 import sys
 import unicodedata
 from pathlib import Path
 
-#: The vowel letters, without macra, which are stripped before a syllable is read.
-VOWELS = frozenset('aeiouy')
+import mining
+
+from autoscanner.text import VOWELS
 
 #: A next word beginning with one of these supplies no consonant to the syllable before it.
 OPENING = frozenset('aeiouyh')
 
 #: Two letters of an ending, so that a form the corpus shows twice has something behind it.
 ENDING = 2
-
-
-def letters(text: str) -> str:
-    """Return the letters of a printed word, lowercased and without macra.
-
-    Args:
-        text: The word or syllable as the corpus prints it.
-
-    Returns:
-        The plain letters, with punctuation, case and macra set aside.
-    """
-    flat = unicodedata.normalize('NFD', text.lower())
-    return ''.join(char for char in flat if char.isalpha() and not unicodedata.combining(char))
-
-
-def coda(text: str) -> int:
-    """Return how many consonants end a syllable.
-
-    Args:
-        text: The syllable as the corpus prints it.
-
-    Returns:
-        The length of the run of consonants that closes it.
-    """
-    count = 0
-    for char in reversed(letters(text)):
-        if char in VOWELS:
-            break
-        count += 1
-    return count
 
 
 def vowels(text: str) -> int:
@@ -75,7 +44,7 @@ def vowels(text: str) -> int:
     Returns:
         The count, which is two or more for a diphthong or a pair read as one syllable.
     """
-    return sum(1 for char in letters(text) if char in VOWELS)
+    return sum(1 for char in mining.letters(text) if char in VOWELS)
 
 
 def marked(text: str) -> bool:
@@ -113,11 +82,15 @@ def mine(artefact: Path) -> tuple[collections.Counter, collections.Counter, int]
                 weight = tail['weight']
                 if weight not in ('long', 'short'):
                     continue
-                if marked(tail['text']) or coda(tail['text']) > 1 or vowels(tail['text']) > 1:
+                if (
+                    marked(tail['text'])
+                    or mining.coda_count(tail['text']) > 1
+                    or vowels(tail['text']) > 1
+                ):
                     continue
-                if letters(head['text'])[:1] not in OPENING:
+                if mining.letters(head['text'])[:1] not in OPENING:
                     continue
-                form = letters(left['text'])
+                form = mining.letters(left['text'])
                 if not form:
                     continue
                 forms[(form, weight)] += 1
@@ -143,7 +116,6 @@ def write(
     Returns:
         The manifest, as written.
     """
-    out.mkdir(parents=True, exist_ok=True)
     rows = []
     for kind, counts in (('form', forms), ('ending', endings)):
         for key in sorted({key for key, _weight in counts}):
@@ -158,21 +130,15 @@ def write(
                     ),
                 }
             )
-    text = ''.join(json.dumps(row, ensure_ascii=False) + '\n' for row in rows)
-    (out / 'finals.jsonl').write_text(text, encoding='utf-8')
-    manifest: dict[str, object] = {
-        'generator': 'spike/mine_finals.py',
-        'schema': 1,
-        'written': datetime.datetime.now(tz=datetime.UTC).isoformat(timespec='seconds'),
-        'artefact': {'name': 'finals.jsonl', 'bytes': len(text.encode('utf-8'))},
-        'forms': len({key for key, _weight in forms}),
-        'endings': len({key for key, _weight in endings}),
-        'tokens': tokens,
-    }
-    (out / 'manifest.json').write_text(
-        json.dumps(manifest, indent=2, ensure_ascii=False) + '\n', encoding='utf-8'
+    return mining.write(
+        out,
+        'finals.jsonl',
+        rows,
+        generator='spike/mine_finals.py',
+        forms=len({key for key, _weight in forms}),
+        endings=len({key for key, _weight in endings}),
+        tokens=tokens,
     )
-    return manifest
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -184,11 +150,10 @@ def main(argv: list[str] | None = None) -> int:
     Returns:
         The process exit status.
     """
-    parser = argparse.ArgumentParser(
-        description='Record the quantity of each final syllable where position cannot decide it.'
+    parser = mining.base_parser(
+        description='Record the quantity of each final syllable where position cannot decide it.',
+        out=Path('artefacts/finals-corpus'),
     )
-    parser.add_argument('--artefact', type=Path, default=Path('artefacts/gold'))
-    parser.add_argument('--out', type=Path, default=Path('artefacts/finals-corpus'))
     args = parser.parse_args(argv)
 
     forms, endings, tokens = mine(args.artefact)

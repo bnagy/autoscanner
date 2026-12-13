@@ -17,17 +17,17 @@ language rather than a memory of the answers.
 
 from __future__ import annotations
 
-import argparse
 import collections
-import datetime
 import difflib
 import json
 from pathlib import Path
 
 import hints
+import mining
 import scan_aeneid as sa
 
 from autoscanner.model import Line, Weight
+from autoscanner.text import VOWELS
 
 #: The features a key is made of, in the order they are joined.
 KEYED: tuple[str, ...] = ('pos', 'Case', 'Number', 'Gender', 'InflClass', 'Degree')
@@ -121,9 +121,6 @@ def token_of(line: Line, tokens: list[hints.Token]) -> dict[int, hints.Token]:
     return out
 
 
-VOWELS = frozenset('aeiouy')
-
-
 def clean_one(syllables: list[str], ordinal: int, following: str) -> bool:
     """Return whether one syllable's weight is its vowel's length rather than its position.
 
@@ -144,24 +141,7 @@ def clean_one(syllables: list[str], ordinal: int, following: str) -> bool:
     after = syllables[ordinal + 1] if ordinal + 1 < len(syllables) else following
     if not after:
         return False
-    return _onset(after) <= 1
-
-
-def _onset(text: str) -> int:
-    """Return how many consonants begin a syllable.
-
-    Args:
-        text: The syllable as the corpus prints it.
-
-    Returns:
-        The length of the run of consonants that opens it.
-    """
-    count = 0
-    for char in hints.letters(text):
-        if char in VOWELS:
-            break
-        count += 1
-    return count
+    return mining.onset_count(after) <= 1
 
 
 def mine(
@@ -242,22 +222,15 @@ def write(counts: collections.Counter, kept: int, reached: int, out: Path) -> di
                 'source': 'the corpus outside the work under test, last syllables with no coda',
             }
         )
-    text = ''.join(json.dumps(row, ensure_ascii=False) + '\n' for row in rows)
-    out.mkdir(parents=True, exist_ok=True)
-    (out / 'case.jsonl').write_text(text, encoding='utf-8')
-    manifest: dict[str, object] = {
-        'generator': 'spike/mine_case.py',
-        'schema': 1,
-        'written': datetime.datetime.now(tz=datetime.UTC).isoformat(timespec='seconds'),
-        'artefact': {'name': 'case.jsonl', 'bytes': len(text.encode('utf-8'))},
-        'keys': len(rows),
-        'occurrences': kept,
-        'words_aligned': reached,
-    }
-    (out / 'manifest.json').write_text(
-        json.dumps(manifest, indent=2, ensure_ascii=False) + '\n', encoding='utf-8'
+    return mining.write(
+        out,
+        'case.jsonl',
+        rows,
+        generator='spike/mine_case.py',
+        keys=len(rows),
+        occurrences=kept,
+        words_aligned=reached,
     )
-    return manifest
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -269,12 +242,10 @@ def main(argv: list[str] | None = None) -> int:
     Returns:
         The process exit status.
     """
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--artefact', type=Path, default=Path('artefacts/gold'))
+    parser = mining.base_parser(__doc__, out=Path('artefacts/case-aeneid'))
     parser.add_argument('--cache', type=Path, default=hints.CACHE)
     parser.add_argument('--author', default='Vergil')
     parser.add_argument('--work', default='Aeneid')
-    parser.add_argument('--out', type=Path, default=Path('artefacts/case-aeneid'))
     args = parser.parse_args(argv)
 
     counts, kept, reached = mine(args.artefact, args.cache, args.author, args.work)

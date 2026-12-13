@@ -19,54 +19,14 @@ restatement of the work being scanned.
 
 from __future__ import annotations
 
-import argparse
-import datetime
 import json
 import sys
-import unicodedata
 from collections import Counter
 from pathlib import Path
 
+import mining
+
 from autoscanner.text import VOWELS
-
-#: The works whose evidence is left out, so that the table can be measured against them.
-EXCLUDED: frozenset[tuple[str, str]] = frozenset({('Vergil', 'Aeneid')})
-
-
-def _fold(text: str) -> str:
-    """Return a word's letters, normalised and without macra.
-
-    Args:
-        text: The word as printed.
-
-    Returns:
-        Its letters, with `v` folded to `u`, `j` to `i` and every mark dropped.
-    """
-    return _letters(text)[0]
-
-
-def _letters(text: str) -> tuple[str, list[bool]]:
-    """Return a word's letters and which of them were printed as consonants.
-
-    The corpus writes `v` for the consonant and `u` for the vowel, and folding the two together
-    loses that: `vita` reaches the pair table as `uita`, whose `u` is not a vowel at all. The
-    second value marks the letters that stood for a consonant, so a pair count can leave them out.
-
-    Args:
-        text: The word as printed.
-
-    Returns:
-        Its letters, normalised and without macra, and one flag per letter, true where the letter
-        was printed `v` or `j`.
-    """
-    letters: list[str] = []
-    consonants: list[bool] = []
-    for char in unicodedata.normalize('NFD', text.lower()):
-        if unicodedata.combining(char) or not char.isalpha():
-            continue
-        letters.append({'v': 'u', 'j': 'i'}.get(char, char))
-        consonants.append(char in 'vj')
-    return ''.join(letters), consonants
 
 
 def mine(artefact: Path) -> tuple[Counter, Counter, Counter, Counter]:
@@ -92,12 +52,16 @@ def mine(artefact: Path) -> tuple[Counter, Counter, Counter, Counter]:
         for raw in handle:
             record = json.loads(raw)
             poem = record['poem']
-            if (poem['author'], poem['work']) in EXCLUDED:
+            if (poem['author'], poem['work']) in mining.EXCLUDED:
                 continue
             for segment in record['line']['segments']:
                 for word in segment['words']:
-                    letters, consonants = _letters(word['text'])
-                    parts = [part for part in (_fold(s['text']) for s in word['syllables']) if part]
+                    letters, consonants = mining.letters_and_consonants(word['text'])
+                    parts = [
+                        part
+                        for part in (mining.folded(s['text']) for s in word['syllables'])
+                        if part
+                    ]
                     if not parts or ''.join(parts) != letters:
                         continue
                     spans = []
@@ -159,8 +123,6 @@ def write(
     Returns:
         The manifest, as written.
     """
-    out.mkdir(parents=True, exist_ok=True)
-    path = out / 'nuclei.jsonl'
     rows = []
     for key in sorted(set(joined) | set(divided)):
         pair, initial, final, after = key
@@ -178,24 +140,16 @@ def write(
                 'source': 'the corpus outside Vergil/Aeneid, every line',
             }
         )
-    text = ''.join(json.dumps(row, ensure_ascii=False) + '\n' for row in rows)
-    path.write_text(text, encoding='utf-8')
-    manifest = {
-        'generator': 'spike/mine_nuclei.py',
-        'schema': 2,
-        'written': datetime.datetime.now(tz=datetime.UTC).isoformat(timespec='seconds'),
-        'artefact': {
-            'name': 'nuclei.jsonl',
-            'bytes': len(text.encode('utf-8')),
-        },
-        'pairs': len(rows),
-        'tokens': sum(row['tokens'] for row in rows),
-        'weighed': sum(row['heavy'] + row['light'] for row in rows),
-    }
-    (out / 'manifest.json').write_text(
-        json.dumps(manifest, indent=2, ensure_ascii=False) + '\n', encoding='utf-8'
+    return mining.write(
+        out,
+        'nuclei.jsonl',
+        rows,
+        generator='spike/mine_nuclei.py',
+        schema=2,
+        pairs=len(rows),
+        tokens=sum(row['tokens'] for row in rows),
+        weighed=sum(row['heavy'] + row['light'] for row in rows),
     )
-    return manifest
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -207,11 +161,10 @@ def main(argv: list[str] | None = None) -> int:
     Returns:
         The process exit status.
     """
-    parser = argparse.ArgumentParser(
-        description='Record what the corpus does with each pair of adjacent vowel letters.'
+    parser = mining.base_parser(
+        description='Record what the corpus does with each pair of adjacent vowel letters.',
+        out=Path('artefacts/nuclei-corpus'),
     )
-    parser.add_argument('--artefact', type=Path, default=Path('artefacts/gold'))
-    parser.add_argument('--out', type=Path, default=Path('artefacts/nuclei-corpus'))
     args = parser.parse_args(argv)
 
     joined, divided, heavy, light = mine(args.artefact)

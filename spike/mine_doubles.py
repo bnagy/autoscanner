@@ -25,15 +25,14 @@ line that prompted the question is one of them.
 
 from __future__ import annotations
 
-import argparse
-import datetime
 import json
 import sys
-import unicodedata
 from collections import Counter
 from itertools import pairwise
 from pathlib import Path
 from typing import TextIO
+
+import mining
 
 from autoscanner.quantity import Lexicon
 from autoscanner.text import VOWELS
@@ -41,41 +40,8 @@ from autoscanner.text import VOWELS
 #: The letters Allen says stand for two consonants each.
 DOUBLES = frozenset('xz')
 
-#: The works whose evidence is left out, so that the table can be measured against them.
-EXCLUDED: frozenset[tuple[str, str]] = frozenset({('Vergil', 'Aeneid')})
-
 #: The longest onset a Latin word begins with, which is the most of it a break has to record.
 LONGEST_ONSET = 3
-
-
-def _fold(text: str) -> str:
-    """Return a word's letters, normalised and without macra.
-
-    Args:
-        text: The word as printed.
-
-    Returns:
-        Its letters, with `v` folded to `u`, `j` to `i` and every mark dropped.
-    """
-    text = unicodedata.normalize('NFD', text.lower())
-    text = ''.join(char for char in text if not unicodedata.combining(char))
-    return ''.join({'v': 'u', 'j': 'i'}.get(char, char) for char in text if char.isalpha())
-
-
-def _onset(letters: str) -> str:
-    """Return the consonants that open a word.
-
-    Args:
-        letters: The word's normalised letters.
-
-    Returns:
-        Its leading consonants, which are the letters before its first vowel, at most the length of
-        the longest Latin onset.
-    """
-    index = 0
-    while index < len(letters) and letters[index] not in VOWELS:
-        index += 1
-    return letters[:LONGEST_ONSET] if index > LONGEST_ONSET else letters[:index]
 
 
 def _cuts(word: dict[str, object]) -> tuple[str, set[int]]:
@@ -88,10 +54,12 @@ def _cuts(word: dict[str, object]) -> tuple[str, set[int]]:
         The word's letters and the cut offsets, or the letters and no cuts when the division does
         not describe them.
     """
-    letters = _fold(str(word['text']))
+    letters = mining.folded(str(word['text']))
     syllables = word['syllables']
     assert isinstance(syllables, list)
-    parts = [part for part in (_fold(str(syllable['text'])) for syllable in syllables) if part]
+    parts = [
+        part for part in (mining.folded(str(syllable['text'])) for syllable in syllables) if part
+    ]
     if not parts or ''.join(parts) != letters:
         return letters, set()
     cuts = set()
@@ -148,7 +116,7 @@ def _final_length(lexicon: Lexicon, letters: str) -> str:
 def mine(
     artefact: Path,
     lexicon: Lexicon,
-    excluded: frozenset[tuple[str, str]] = EXCLUDED,
+    excluded: frozenset[tuple[str, str]] = mining.EXCLUDED,
 ) -> tuple[Counter, Counter]:
     """Return what the corpus does with a doubled letter inside a word and at a break.
 
@@ -187,10 +155,10 @@ def mine(
                     weight = str(syllables[-1]['weight'])
                     if weight not in ('long', 'short'):
                         continue
-                    letters = _fold(str(left['text']))
+                    letters = mining.folded(str(left['text']))
                     if not letters or letters[-1] not in VOWELS:
                         continue
-                    onset = _onset(_fold(str(right['text'])))
+                    onset = mining.onset_of(mining.folded(str(right['text'])))[:LONGEST_ONSET]
                     if onset:
                         breaks[(onset, weight, _final_length(lexicon, letters))] += 1
     return inside, breaks
@@ -207,8 +175,6 @@ def write(inside: Counter, breaks: Counter, out: Path) -> dict[str, object]:
     Returns:
         The manifest, as written.
     """
-    out.mkdir(parents=True, exist_ok=True)
-    path = out / 'doubles.jsonl'
     rows = []
     for letter in sorted(DOUBLES):
         closes, heads = inside[(letter, True)], inside[(letter, False)]
@@ -241,24 +207,15 @@ def write(inside: Counter, breaks: Counter, out: Path) -> dict[str, object]:
                 'source': 'the corpus outside Vergil/Aeneid, every word break it weights',
             }
         )
-    text = ''.join(json.dumps(row, ensure_ascii=False) + '\n' for row in rows)
-    path.write_text(text, encoding='utf-8')
-    manifest = {
-        'generator': 'spike/mine_doubles.py',
-        'schema': 1,
-        'written': datetime.datetime.now(tz=datetime.UTC).isoformat(timespec='seconds'),
-        'artefact': {
-            'name': 'doubles.jsonl',
-            'bytes': len(text.encode('utf-8')),
-        },
-        'records': len(rows),
-        'letters': sorted(DOUBLES),
-        'tokens': sum(inside.values()) + sum(breaks.values()),
-    }
-    (out / 'manifest.json').write_text(
-        json.dumps(manifest, indent=2, ensure_ascii=False) + '\n', encoding='utf-8'
+    return mining.write(
+        out,
+        'doubles.jsonl',
+        rows,
+        generator='spike/mine_doubles.py',
+        records=len(rows),
+        letters=sorted(DOUBLES),
+        tokens=sum(inside.values()) + sum(breaks.values()),
     )
-    return manifest
 
 
 def _report(inside: Counter, breaks: Counter, stream: TextIO) -> None:
@@ -313,17 +270,16 @@ def main(argv: list[str] | None = None) -> int:
     Returns:
         The process exit status.
     """
-    parser = argparse.ArgumentParser(
-        description='Record what the corpus does with a letter that stands for two consonants.'
+    parser = mining.base_parser(
+        description='Record what the corpus does with a letter that stands for two consonants.',
+        out=Path('artefacts/doubles-corpus'),
     )
-    parser.add_argument('--artefact', type=Path, default=Path('artefacts/gold'))
     parser.add_argument(
         '--lexicon',
         type=Path,
         default=Path('/tmp/autoscan-lexicon-full'),
         help='the lexicon artefact, whose readings state the final vowel length',
     )
-    parser.add_argument('--out', type=Path, default=Path('artefacts/doubles-corpus'))
     args = parser.parse_args(argv)
 
     lexicon = Lexicon.load(args.lexicon / 'lexicon.jsonl')

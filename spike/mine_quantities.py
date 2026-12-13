@@ -16,64 +16,12 @@ Run it from the repository root with the project interpreter:
 
 from __future__ import annotations
 
-import argparse
 import collections
-import datetime
 import json
 import sys
-import unicodedata
 from pathlib import Path
 
-#: The vowel letters, without macra.
-VOWELS = frozenset('aeiouy')
-
-
-def letters(text: str) -> str:
-    """Return the letters of a printed word or syllable.
-
-    Args:
-        text: The text as the corpus prints it.
-
-    Returns:
-        The plain letters, with punctuation, case and macra set aside.
-    """
-    flat = unicodedata.normalize('NFD', text.lower())
-    return ''.join(char for char in flat if char.isalpha() and not unicodedata.combining(char))
-
-
-def coda(text: str) -> int:
-    """Return how many consonants end a syllable.
-
-    Args:
-        text: The syllable as the corpus prints it.
-
-    Returns:
-        The length of the run of consonants that closes it.
-    """
-    count = 0
-    for char in reversed(letters(text)):
-        if char in VOWELS:
-            break
-        count += 1
-    return count
-
-
-def onset(text: str) -> int:
-    """Return how many consonants begin a syllable.
-
-    Args:
-        text: The syllable as the corpus prints it.
-
-    Returns:
-        The length of the run of consonants that opens it.
-    """
-    count = 0
-    for char in letters(text):
-        if char in VOWELS:
-            break
-        count += 1
-    return count
-
+import mining
 
 
 def mine(artefact: Path, exclude: tuple[str, str] | None) -> tuple[collections.Counter, int]:
@@ -100,7 +48,7 @@ def mine(artefact: Path, exclude: tuple[str, str] | None) -> tuple[collections.C
                 continue
             words = [word for segment in record['line']['segments'] for word in segment['words']]
             for index, word in enumerate(words):
-                form = letters(word['text'])
+                form = mining.letters(word['text'])
                 if not form:
                     continue
                 following = words[index + 1]['syllables'] if index + 1 < len(words) else []
@@ -108,12 +56,12 @@ def mine(artefact: Path, exclude: tuple[str, str] | None) -> tuple[collections.C
                     weight = syllable['weight']
                     if weight not in ('long', 'short'):
                         continue
-                    if coda(syllable['text']):
+                    if mining.coda_count(syllable['text']):
                         continue
                     if ordinal + 1 < len(word['syllables']):
-                        after = onset(word['syllables'][ordinal + 1]['text'])
+                        after = mining.onset_count(word['syllables'][ordinal + 1]['text'])
                     elif following:
-                        after = onset(following[0]['text'])
+                        after = mining.onset_count(following[0]['text'])
                     else:
                         continue
                     if after > 1:
@@ -134,7 +82,6 @@ def write(counts: collections.Counter, tokens: int, out: Path) -> dict[str, obje
     Returns:
         The manifest, as written.
     """
-    out.mkdir(parents=True, exist_ok=True)
     rows = []
     for form, ordinal in sorted({(form, ordinal) for form, ordinal, _weight in counts}):
         rows.append(
@@ -146,20 +93,14 @@ def write(counts: collections.Counter, tokens: int, out: Path) -> dict[str, obje
                 'source': 'every corpus line, where the coda is empty and one consonant follows',
             }
         )
-    text = ''.join(json.dumps(row, ensure_ascii=False) + '\n' for row in rows)
-    (out / 'quantities.jsonl').write_text(text, encoding='utf-8')
-    manifest: dict[str, object] = {
-        'generator': 'spike/mine_quantities.py',
-        'schema': 1,
-        'written': datetime.datetime.now(tz=datetime.UTC).isoformat(timespec='seconds'),
-        'artefact': {'name': 'quantities.jsonl', 'bytes': len(text.encode('utf-8'))},
-        'syllables': len(rows),
-        'tokens': tokens,
-    }
-    (out / 'manifest.json').write_text(
-        json.dumps(manifest, indent=2, ensure_ascii=False) + '\n', encoding='utf-8'
+    return mining.write(
+        out,
+        'quantities.jsonl',
+        rows,
+        generator='spike/mine_quantities.py',
+        syllables=len(rows),
+        tokens=tokens,
     )
-    return manifest
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -171,11 +112,9 @@ def main(argv: list[str] | None = None) -> int:
     Returns:
         The process exit status.
     """
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--artefact', type=Path, default=Path('artefacts/gold'))
+    parser = mining.base_parser(__doc__, out=Path('artefacts/quantities-corpus'))
     parser.add_argument('--exclude-author', default=None)
     parser.add_argument('--exclude-work', default=None)
-    parser.add_argument('--out', type=Path, default=Path('artefacts/quantities-corpus'))
     args = parser.parse_args(argv)
 
     exclude = (
