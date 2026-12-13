@@ -109,7 +109,7 @@ Its decisions fell on the line-final anceps and cost strict agreement that is no
 **Curated divisions for `Cānidia`.** The lexicon states four lengths for the name and the lattice was
 free to join its last two vowels, which gives `ca|nid|ia` at three syllables; the corpus divides
 `Cā|ni|di|a` and resolves `ni|di` across one position in the first metron of Epodes 3.8, 5.15 and 5.48.
-`knowledge/syllabify/divisions.toml` now states the division outright with its six tokens and the two
+`knowledge/exceptions.toml` now states the division outright with its six tokens and the two
 lines it rests on, and `spike/divisions.py` reads it through `StatedDivisions`, replacing what the
 mined counts say rather than joining them. It is worth three Epodes lines, and none on its own: with
 the quantity charge off, the entry gains the three `Cānidia` lines and loses eight elsewhere. A
@@ -154,7 +154,7 @@ itself spells them; 165 of the Epodes' 366 records and 5,156 of the Aeneid's 9,8
 glide printed `u` looks like a diphthong: Epodes 5.49's `tac|uit` was charged as a diphthong taken
 light and cost 25 against the honest `ta|cu|it` at 17, which is why the line agreed. With the role
 printed the glide is not a pair and costs 5, and the honest parse loses unless the word's division
-is priced; `tacuit` and `Īōnius` are now stated in `knowledge/syllabify/divisions.toml` (11 tokens
+is priced; `tacuit` and `Īōnius` are now stated in `knowledge/exceptions.toml` (11 tokens
 and 3, both unanimous in the corpus) and the count penalty of 40 for a syllable fewer restores the
 two lines, so the Epodes keep their 323 of 366. The senarii outside comedy fall from 8,481 of 10,826 to
 8,430, and the 51 lines are what the pair charge had been collecting on glides: a price for the role
@@ -187,7 +187,7 @@ and 2.62 agrees, which is the only line the licence moves.
 rules for `i`-spelled words read as a vowel, so the scan offered an elision before the printed `j`
 and the line came out a syllable wrong. What a word begins with now reads the spelling: a word
 printed `j` or `v` begins with a consonant, which removes the elision. The form's quantity is also
-stated in `knowledge/quantity/corrections.toml` from Lewis & Short (`jējūnus`, both `ē` and `ū`
+stated in `knowledge/exceptions.toml` from Lewis & Short (`jējūnus`, both `ē` and `ū`
 long), because the Wiktionary forms the lexicon is built from give the first `ē` short. Epodes 5.23
 agrees, and the senarii net two lines of 8,432, Phaedrus losing eight where its
 own elisions stood before `j`-printed words.
@@ -204,7 +204,7 @@ on the grammar hints that are off by default.
 **`vīs` is long.** The Wiktionary extract holds a spurious verb lemma `uo` whose second person it
 states `ŭĭs`, and a meter that wants a light syllable at that anceps will take it. Lewis & Short has
 `vīs` long, as do Wiktionary's own noun and verb readings, so the form is stated in
-`knowledge/quantity/corrections.toml` and the junk lemma cannot reach it. Epodes 7.13 agrees and the
+`knowledge/exceptions.toml` and the junk lemma cannot reach it. Epodes 7.13 agrees and the
 Epodes reach 336; the Aeneid and the senarii do not move, because `vīs` was already long wherever
 they used it.
 

@@ -1,0 +1,99 @@
+# Every special case the project states rather than mines, in one file.
+#
+# Every other table the scanner reads is mined from a corpus or read from a dictionary. This file is
+# curated: the short list of forms whose quantity or division the sources get wrong, or state twice,
+# where a verse makes the answer plain. A form named here replaces the table's own answer rather than
+# joining it, so the form has one reading and not two.
+#
+# `[[reading]]` states vowel lengths; `[[division]]` states how a form is divided; `[[compression]]`
+# states a reading no division can reach and which is offered only when nothing else scans the line.
+# Every entry carries the count or the verse that supports it.
+
+# --- readings ---------------------------------------------------------------------------------
+
+# `o` as an exclamation is long (Lewis & Short, ō). The lexicon's interjection reading records no
+# length at all, and its other readings are the letter and the exclamations of other words.
+[[reading]]
+letters = "o"
+lengths = ["long"]
+pos = "interjection"
+source = "Lewis & Short, ō; the exclamation, not the letter"
+
+# `vīs` is long in every dictionary (Lewis & Short, vīs), and the Wiktionary noun and verb
+# readings agree. One spurious Wiktionary verb lemma, `uo`, states the form short — with the `i`
+# of `uis` short it is not a Latin word the corpus uses — and a metre that wants a light syllable
+# there will take it. The form is stated here rather than the lemma, because the corpus's `uis` is
+# the noun or the verb and both are long.
+[[reading]]
+letters = "uis"
+lengths = ["unk", "long"]
+pos = "noun"
+source = "Lewis & Short, vīs; the Wiktionary noun and verb readings are long too, and the `uo` lemma that says otherwise is spurious"
+
+# `jējūnus` has its first syllable long (Lewis & Short, jējūnus), and the Wiktionary forms the
+# lexicon is built from state it short, which leaves `jējūnae` scanning `jĕ|jū|nae`; Horace has
+# `jē|jū|nae` at Epodes 5.23. The consonantal `j`s take no length of their own, so their slots are
+# `unk`, and the `ae` is one heavy nucleus whatever its letters say.
+[[reading]]
+letters = "ieiunae"
+lengths = ["unk", "long", "unk", "long", "short", "short"]
+pos = "adj"
+source = "Lewis & Short, jējūnus (ē and ū long); gold scans jē|jū|nae at Epodes 5.23"
+
+# `Thēsei` is the Greek genitive, and Catullus 64.121 scans `Thē|sei` as two heavy syllables. The
+# dictionaries state the three-vowel form, whose split the profile's `ei` price prefers; the lengths
+# here are the verse's, and the division is stated below.
+[[reading]]
+letters = "thesei"
+lengths = ["long", "long", "long"]
+pos = "name"
+source = "Catullus 64.121 scans Thē|sei, the `ei` one long nucleus"
+
+# --- divisions --------------------------------------------------------------------------------
+
+# `cānidia` is here because the lexicon states four lengths for it and the lattice is free to join
+# the last two vowels, which gives `ca|nid|ia` at three syllables; the reading the corpus uses is
+# `Cā|ni|di|a` at four, and the difference decides the first metron of Epode 5.15 and 5.48, where
+# gold resolves `ni|di` across one position. The name is Horace's alone in this corpus, so no table
+# mined from the work under test can hold it.
+[[division]]
+letters = "canidia"
+division = "ca|ni|di|a"
+tokens = 6
+source = "gold divides Cānidia Cā|ni|di|a in Epode 5.15 and 5.48; the names pass records the same division over 6 tokens, share 1.0, mined 2026-12-11"
+
+# `tacuit` and `Īōnius` have two readings each, a syllable apart, because the `u` of the first and
+# the `i` of the second before a vowel may be a glide or a nucleus. The corpus divides both one way
+# everywhere, and neither is in the counts table mined with the Epodes excluded: the miner keeps a
+# form once the corpus shows it twenty times, and `tacuit` is at eleven.
+[[division]]
+letters = "tacuit"
+division = "ta|cu|it"
+tokens = 11
+source = "gold divides tacuit ta|cu|it in all 11 tokens, 10 of them outside the Epodes (Ovid, Metamorphoses; Seneca, Agamemnon and Medea; Statius, Achilleid and Silvae; Appendix Vergiliana), share 1.0, mined 2026-12-12"
+
+[[division]]
+letters = "ionius"
+division = "i|o|ni|us"
+tokens = 3
+source = "gold divides Īōnius Ī|o|ni|us in Horace, Epodes 19, Seneca, Phaedra 1024 and Valerius Flaccus, Argonautica 7.83, share 1.0, mined 2026-12-12"
+
+[[division]]
+letters = "thesei"
+division = "The|sei"
+tokens = 1
+source = "Catullus 64.121 scans Thē|sei, two heavy syllables; the profile's `ei` price otherwise prefers the split"
+
+# --- compressions -----------------------------------------------------------------------------
+
+# A compression is a way the corpus shortens a word that the ordinary rules cannot reach: `dehinc`
+# is written with two vowels and scanned with one, the `e` and `i` merging across the `h`, and no
+# division the lattice produces says so. Such a reading is knowledge rather than inference, so it
+# is recorded here with the count that supports it and kept out of the evidence ladder. It enters a
+# line only after every ordinary reading has failed to fill the meter, and every line it rescues
+# names the word and the licence that rescued it, so that the tricks stay countable and rare.
+[[compression]]
+letters = "dehinc"
+syllables = ["dehinc"]
+weights = "S"
+source = "gold scans dehinc as one syllable 27 times and as de|hinc 22, 2026-12-01"

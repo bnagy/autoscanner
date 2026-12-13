@@ -313,7 +313,7 @@ def reader(settings: ReaderSettings) -> tuple[Reader, Informed | None]:
     if settings.corrections:
         known = CorrectedLexicon(
             settled,
-            Corrections.load(KB_ROOT / 'quantity' / 'corrections.toml'),
+            Corrections.load(KB_ROOT / 'exceptions.toml'),
         )
     if settings.finals is not None:
         known = FinalsLexicon(known, Finals.load(settings.finals))
@@ -331,10 +331,10 @@ def reader(settings: ReaderSettings) -> tuple[Reader, Informed | None]:
         known,
         StatedDivisions(
             Counts(entries=entries),
-            Divisions.load(KB_ROOT / 'syllabify' / 'divisions.toml'),
+            Divisions.load(KB_ROOT / 'exceptions.toml'),
         ),
         load_clitics(KB_ROOT / 'clitics' / 'latin.toml'),
-        load_compressions(KB_ROOT / 'syllabify' / 'compressions.toml'),
+        load_compressions(KB_ROOT / 'exceptions.toml'),
         nuclei=Nuclei.load(settings.nuclei) if settings.nuclei is not None else None,
         clusters=(
             Clusters.load(settings.clusters) if settings.clusters is not None else None
