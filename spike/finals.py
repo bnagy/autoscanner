@@ -16,7 +16,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from autoscanner.quantity import Length, Lexicon, Reading
+from wrappers import LexiconView
+
+from autoscanner.quantity import Length, Reading
 
 #: How many observations a key needs before it may settle a length on its own.
 ENOUGH = 3
@@ -143,20 +145,10 @@ def _slots(letters: str) -> int:
 
 
 @dataclass(frozen=True, slots=True)
-class FinalsLexicon:
+class FinalsLexicon(LexiconView):
     """A lexicon that also answers with the corpus's evidence about a word's final vowel."""
 
-    lexicon: Lexicon
     finals: Finals
-
-    @property
-    def entries(self) -> Mapping[str, tuple[Reading, ...]]:
-        """Return the lexicon's own entries, for the enclitic index.
-
-        Returns:
-            The lexicon's entries, unchanged.
-        """
-        return self.lexicon.entries
 
     def readings(self, key: str) -> tuple[Reading, ...]:
         """Return the lexicon's readings and the ones the final-syllable table licenses.
@@ -168,7 +160,7 @@ class FinalsLexicon:
             The lexicon's own readings, and a reading built from the final-syllable table when
             the lexicon has nothing for the word at all.
         """
-        base = self.lexicon.readings(key)
+        base = self.inner.readings(key)
         if base:
             return base
         lengths = self.finals.lengths(key, endings=False)

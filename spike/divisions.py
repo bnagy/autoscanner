@@ -18,7 +18,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from autoscanner.counts import Count, Counts, cuts_of
+from wrappers import CountsView
+
+from autoscanner.counts import Count, cuts_of
 
 
 class DivisionsError(Exception):
@@ -105,20 +107,10 @@ class Divisions:
 
 
 @dataclass(frozen=True, slots=True)
-class StatedDivisions:
+class StatedDivisions(CountsView):
     """A counts record that answers with the project's own statement for the forms it names."""
 
-    counts: Counts
     divisions: Divisions
-
-    @property
-    def entries(self) -> Mapping[str, Count]:
-        """Return the counts record's own entries, for a caller that wants what was mined.
-
-        Returns:
-            The entries the counts artefact holds, unchanged.
-        """
-        return self.counts.entries
 
     def of(self, key: str) -> Count | None:
         """Return the count a form is read with.

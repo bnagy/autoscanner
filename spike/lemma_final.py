@@ -36,10 +36,11 @@ line. Measured 2026-12-12 with `spike/scan_iambics.py --lemma-final-charge N`.
 from __future__ import annotations
 
 import unicodedata
-from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
-from autoscanner.quantity import Length, Lexicon, Reading
+from wrappers import LexiconView
+
+from autoscanner.quantity import Length, Reading
 
 #: Endings whose last two letters are one nucleus, so the last slot is not the syllable's length.
 DIPHTHONGS = ('ae', 'au', 'ei', 'eu', 'oe', 'ui')
@@ -110,20 +111,10 @@ def _heads(readings: tuple[Reading, ...], key: str) -> set[str]:
 
 
 @dataclass(frozen=True, slots=True)
-class LemmaFinalLexicon:
+class LemmaFinalLexicon(LexiconView):
     """A lexicon that charges a lone lemma's long final vowel and leaves the short one free."""
 
-    inner: Lexicon
     charge: int
-
-    @property
-    def entries(self) -> Mapping[str, tuple[Reading, ...]]:
-        """Return the lexicon's own entries, for the enclitic index.
-
-        Returns:
-            The entries, unchanged: the index wants every form a word may hide in.
-        """
-        return self.inner.entries
 
     def readings(self, key: str) -> tuple[Reading, ...]:
         """Return the readings, with the long final vowel charged where one lemma stands behind it.
