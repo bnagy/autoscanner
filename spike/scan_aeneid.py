@@ -340,7 +340,7 @@ def measure(
         for book, line in lines:
             counts['lines'] += 1
             tokens = [token_of(input_text(word.text), reader.profiles) for word in line.words]
-            scan = hexameter.scan_line(tokens, reader, boundary=boundary)
+            scan = hexameter.scan_line(tokens, reader, alternatives=3, boundary=boundary)
             counts[f'status:{scan.status}'] += 1
             if scan.licences:
                 counts['licence:lines'] += 1
