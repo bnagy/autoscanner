@@ -22,6 +22,8 @@ jobs:
         run: ruff check .
       - name: Types
         run: mypy
+      - name: Boundaries
+        run: lint-imports
       - name: Docstrings
         run: pydoclint src
       - name: Tests

@@ -127,10 +127,11 @@ takes the length at its ordinal from `lengths`, which the caller built either fr
 from the rule path, and keeps that source's evidence string.
 
 **Derive the weight.** `weight_of` applies the table in [`m2-quantity.md`](m2-quantity.md) §6: a
-nucleus whose syllable is closed is heavy, one followed by two or more consonants is heavy, a long
-nucleus with nothing closing it is heavy, a short one is light, an unknown one offers both at a cost,
-and the word's last syllable is unweighted. A diphthong's nucleus is long, so it takes the long row and
-the tag names the diphthong rather than the vowel.
+nucleus whose coda and following onset amount to two consonants between them is heavy and tagged
+`closed`, one with an empty coda and two consonants after it is heavy and tagged `position`, a long
+nucleus with nothing closing it is heavy, a short one with at most one consonant following is light,
+an unknown one offers both at a cost, and the word's last syllable is unweighted. A diphthong's
+nucleus is long, so it takes the long row and the tag names the diphthong rather than the vowel.
 
 **Assemble the weighting.** A weighting is the tuple of syllables for one division under one assignment
 of lengths, with the costs summed and the tags collected, and it is what the lattice and the decoder
@@ -147,7 +148,7 @@ consume at M3.
 | a nucleus holds two vowels that are not adjacent | the division is malformed; counted as `split_nucleus` and rejected |
 | the word is Greek and the vowel is dichronous | `UNKNOWN`, as the profile states |
 | the syllable is the word's last | `UNKNOWN` weight with the tag `final-syllable` |
-| a diphthong in a closed syllable | heavy by both routes, tagged `closed`, since position is the stronger statement |
+| a diphthong whose coda and following onset amount to two consonants | heavy by both routes, tagged `closed`, since position is the stronger statement |
 
 ## 6. Test plan
 
@@ -165,10 +166,11 @@ Unit tests, one per rule, each stating its own evidence:
   those lengths on their nuclei while `Letter.long` stays false;
 - **a macron is evidence**: `rōsa` yields a long first nucleus through the text evidence at its cost,
   and no nucleus takes a length from a weight;
-- **the weight table**: closed is heavy, two consonants following is heavy, a long nucleus open is
-  heavy, a short one open is light, an unknown one offers both at a cost, and the last syllable is
-  unweighted;
-- **position beats quantity**: a diphthong in a closed syllable is heavy and the tag says `closed`;
+- **the weight table**: a coda and a following onset amounting to two consonants is heavy, an
+  empty coda with two consonants after it is heavy, a long nucleus open is heavy, a short one open
+  is light, an unknown one offers both at a cost, and the last syllable is unweighted;
+- **position beats quantity**: a diphthong whose coda and following onset amount to two
+  consonants is heavy and the tag says `closed`;
 - **the nullable ends**: a word of one syllable has an onset and a coda, either of which may be empty,
   and no syllable is returned without a nucleus;
 - **the miner agrees**: `mine._onset` is gone and the mined onsets are read from the syllable type, with

@@ -32,6 +32,8 @@ from typing import Any, TextIO
 import hexameter
 import meter
 import shapes
+from corrections import CorrectedLexicon, Corrections
+from divisions import Divisions, StatedDivisions
 from lattice import load_compressions, token_of
 
 from autoscanner import prices
@@ -642,12 +644,20 @@ def main(argv: list[str] | None = None) -> int:
         entries.update(Counts.load(args.names / COUNTS_NAME).entries)
     if args.counts is not None:
         entries.update(Counts.load(args.counts / COUNTS_NAME).entries)
+    known = CorrectedLexicon(
+        Lexicon.load(args.lexicon / 'lexicon.jsonl'),
+        Corrections.load(KB_ROOT / 'quantity' / 'corrections.toml'),
+    )
+    counted = StatedDivisions(
+        Counts(entries=entries),
+        Divisions.load(KB_ROOT / 'syllabify' / 'divisions.toml'),
+    )
     reader = hexameter.Reader(
         profiles,
         load_rules(KB_ROOT / 'syllabify' / 'latin.toml'),
         load_position_rules(KB_ROOT / 'quantity' / 'position.toml'),
-        Lexicon.load(args.lexicon / 'lexicon.jsonl'),
-        Counts(entries=entries) if entries else None,
+        known,
+        counted,
         load_clitics(KB_ROOT / 'clitics' / 'latin.toml'),
         load_compressions(KB_ROOT / 'syllabify' / 'compressions.toml'),
         nuclei=hexameter.Nuclei.load(args.nuclei) if args.nuclei is not None else None,

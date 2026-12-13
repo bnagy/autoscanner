@@ -1,0 +1,37 @@
+# Readings the project states where the dictionaries the lexicon is built from are silent or say
+# something no verse uses. A form named here is read with these lengths and not with the lexicon's
+# own, so an entry has to be a fact about the word rather than a preference about a line.
+#
+# `non` used to be here, because the lexicon held a short reading for it carried over from a
+# cross-reference to `nonae`. The rules in `spike/lexicon_rules.py` drop alternative-only readings,
+# which removes that one, so the headword entries the dictionaries already hold are enough.
+#
+# `o` as an exclamation is long (Lewis & Short, ō). The lexicon's interjection reading records no
+# length at all, and its other readings are the letter and the exclamations of other words.
+
+[[reading]]
+letters = "o"
+lengths = ["long"]
+pos = "interjection"
+source = "Lewis & Short, ō; the exclamation, not the letter"
+
+# `vīs` is long in every dictionary (Lewis & Short, vīs), and the Wiktionary noun and verb
+# readings agree. One spurious Wiktionary verb lemma, `uo`, states the form short — with the `i`
+# of `uis` short it is not a Latin word the corpus uses — and a metre that wants a light syllable
+# there will take it. The form is stated here rather than the lemma, because the corpus's `uis` is
+# the noun or the verb and both are long.
+[[reading]]
+letters = "uis"
+lengths = ["unk", "long"]
+pos = "noun"
+source = "Lewis & Short, vīs; the Wiktionary noun and verb readings are long too, and the `uo` lemma that says otherwise is spurious"
+
+# `jējūnus` has its first syllable long (Lewis & Short, jējūnus), and the Wiktionary forms the
+# lexicon is built from state it short, which leaves `jējūnae` scanning `jĕ|jū|nae`; Horace has
+# `jē|jū|nae` at Epodes 5.23. The consonantal `j`s take no length of their own, so their slots are
+# `unk`, and the `ae` is one heavy nucleus whatever its letters say.
+[[reading]]
+letters = "ieiunae"
+lengths = ["unk", "long", "unk", "long", "short", "short"]
+pos = "adj"
+source = "Lewis & Short, jējūnus (ē and ū long); gold scans jē|jū|nae at Epodes 5.23"

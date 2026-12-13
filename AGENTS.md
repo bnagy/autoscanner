@@ -1,9 +1,9 @@
 # Working notes for this repository
 
 This file records how work is done here: the environment, the gates that every change passes,
-the rules that govern data, and the conventions for the prose in project documents. It is
-written for whoever picks the repository up next, human or agent, and it assumes no knowledge
-of any earlier discussion.
+the rules that govern data, the definitions and their sources, and the conventions for the
+prose in project documents. It is written for whoever picks the repository up next, human or
+agent, and it assumes no knowledge of any earlier discussion.
 
 ## Environment
 
@@ -13,19 +13,24 @@ PATH is a conda base environment that lacks the scientific stack, so a bare `pyt
 development dependencies from that interpreter with
 `python -m pip install -e ".[dev]"`.
 
-Four gates must pass before anything is committed:
+Five gates must pass before anything is committed:
 
 ```
 ruff check .
 mypy
 pydoclint src
+lint-imports
 pytest
 ```
 
 Linting uses a broad rule set at a line length of 100, and static typing is
 `mypy --strict`. `pydoclint` enforces the docstring rule below: it checks that every
 documented argument exists in the signature, that no argument is left undocumented, and
-that a function which returns a value has a `Returns` section. Tests run against `src`
+that a function which returns a value has a `Returns` section. `lint-imports` checks the
+contracts in `pyproject.toml`: the library never imports a spike, nothing imports the CLI,
+the model, the character layer and the price table are leaves, the corpus readers do not
+depend on the scanners, and the library is a layered DAG from the CLI down to the model. A
+change that needs a new edge changes the contract, deliberately. Tests run against `src`
 through `pythonpath = ["src"]` in the project configuration, so no installation step is
 needed to run them.
 
@@ -56,8 +61,54 @@ its date, the options, what would settle the question and what done would look l
 means moving it to a design note and an ADR and deleting the idea, so that the directory stays a list
 of open observations rather than a second plan.
 
+An experimental branch is cleaned before it is merged. The cleanup removes what was written twice,
+and the duplication report is how the pass finds it:
+`/Users/ben/venv/py314/bin/python -m pylint --disable=all --enable=duplicate-code --score=n src spike`
+prints each block of similar lines and the places it repeats. The report is a step in the cleanup
+rather than a gate, because two functions can be parallel without being one function; each block is
+either shared or left with the reason it stands.
+
 Contact with the maintainers and data providers is the project lead's to raise. Do not propose
 reaching out to them, and do not draft correspondence to them.
+
+## Architecture: language and meter
+
+General Latin linguistic knowledge and its processing form one layer: the divisions, vowel lengths,
+position rules, phonotactics and the tables that state them are the same for every meter. The meter
+is the other layer: its template, its licences and its prices may differ. A change that makes one
+meter read the language differently belongs in the meter layer and states why; it is never a new
+general rule. `spike/reader.py` holds the language layer, `spike/scanner.py` composes its options
+with the template, and the drivers choose the meter and write the record.
+
+## Definitions and sources
+
+The rule for project documents — that every claim a reader might want to check names its
+source — holds for code, comments, docstrings and test names as well, and it holds first
+for the terms the tool is built out of. Metrical and phonological vocabulary has more than
+one formulation in the literature, and the general version is often not the one this tool
+implements. The definition in force is the one the repository states, read from the file that
+states it rather than recalled. Position is the case to check hardest, because the usual
+phrasing of it is easy to get wrong: a syllable is heavy by position when its coda and the
+onset of the syllable after it amount to two consonants between them, so a word-final
+consonant standing before a vowel closes nothing, and a final `-m` is a case of its own. That
+formulation belongs to `knowledge/quantity/position.toml`, which cites Allen pp. 64–65 and
+p. 89 for it; `autoscanner.quantity.weight_options` implements it;
+`docs/design/m1-orthography-syllabification.md`, under "What length by position actually
+requires", argues it; and `docs/design/m2-quantity.md` §9 tests it. A docstring that restates
+a rule is a claim about the language, and it is read against those before it is written.
+
+A claim about the language needs a source the project already holds: a page of Allen, a
+section of Allen and Greenough, a dictionary entry, or a design note with its citation. Where
+no such source exists, the claim is either a measurement of the corpus, reported with the
+command that produced it and the date it was taken, or it is not written. "The standard
+rule" names no source and cannot stand in for one, and a citation that has not been opened is
+worse than none, because the next reader takes it as evidence.
+
+Compression is where these errors enter. A sentence that shortens "a coda and an onset amount
+to two consonants between them" to "a closed syllable is heavy" states a different rule, and
+a bullet in a design note or a line in a docstring is read with the same trust as the
+paragraph it summarises. Where a statement in code, a comment, a docstring or a test disagrees
+with the knowledge base, the knowledge base governs and the code is what changes.
 
 ## Data
 
@@ -116,7 +167,7 @@ where the answer is numbers to compare.
 ## Conventions
 
 - The study of verse rhythm, and every pattern belonging to it, is spelled **meter** and never
-  "meter", in code, docstrings, tests and prose alike. Source field names that use the other
+  "metre", in code, docstrings, tests and prose alike. Source field names that use the other
   spelling are quoted verbatim where they must be read, and normalised on ingestion.
 - A **vowel** is long or short; a **syllable** is heavy or light. A macron marks a vowel whose
   length is known to be long, never a syllable that is heavy only by position, and never a vowel

@@ -56,14 +56,14 @@ the macronised syllables:
 
 Only the first row can be evidence about a vowel, and even that row needs §6's corrections for
 `h` and final `-m`. The other three rows, 305,550 syllables, say only that the syllable scanned
-heavy, which for a closed syllable is what the letters already say and for a final one is the
-meter's choice.
+heavy, which for a syllable heavy by position is the coda and the next onset doing the work and for
+a final one is the meter's choice.
 
 **The quantity the lexicon has to supply is the hidden kind.** 121,432 syllables are open, unmarked
 and long. Where such a syllable is followed by nothing but a single consonant, Allen's rule (p. 64)
 makes its vowel long by nature and the source has not said so: those are the cases the lexicon exists
-for. A closed syllable's vowel length is invisible to the meter, which is why a long vowel there is
-called hidden.
+for. A syllable that is heavy by position hides its vowel's length, which is why a long vowel there
+is called hidden.
 
 **What the evidence outside the corpus can reach.** The Wiktionary index built from the kaikki.org
 Latin extract holds 2,770,939 forms over 849,856 lemmas. Matched against the corpus vocabulary of
@@ -261,11 +261,19 @@ letters around it:
 
 | condition | weight |
 |---|---|
-| the syllable is closed by two or more consonants, `x` or `z` counting as two | heavy |
-| one consonant follows, whether in the coda or at the head of the next word | heavy |
+| the coda holds a consonant and the coda and the next onset amount to two between them, `x` and `z` counting as two | heavy, tagged `closed` |
+| the coda is empty and two or more consonants open the next syllable | heavy, tagged `position` |
+| the coda is empty and a stop with a liquid opens the next syllable | both, the light reading first |
 | the vowel is long and nothing closes the syllable | heavy |
-| the vowel is short and nothing closes the syllable | light |
+| the vowel is short and the coda and the next onset amount to at most one consonant between them | light |
 | the vowel is unknown and nothing closes the syllable | both, at a cost |
+
+Position applies to a syllable when its coda and the onset of the syllable after it amount to two
+consonants. What follows can add to that count and can never take away from it, so a following
+consonant can make a syllable heavy, and where the count stays below two the vowel's length decides.
+At a word break the run that follows counts one consonant at most, however many stand at the head of
+the next word, so no word-initial cluster counts for more than a single consonant would
+(`knowledge/quantity/position.toml`, Allen pp. 64–65).
 
 **Costs.** Cost ranks the evidence and never removes a reading. A length taken from the lexicon
 costs 0, one derived by morphology costs 1, one taken from an Allen rule costs 1, and one inferred
@@ -280,11 +288,12 @@ which is what keeps `mēnsa` and `mēnsā` apart while collapsing the six readin
 
 ## 7. Scope: the word, and the boundary it cannot see
 
-Weight is a property of a syllable in a line, and one of its determinants crosses the word boundary:
-the consonant that opens the next word closes this one. M2 therefore computes weightings **per
-division of a word, for every syllable but the last**. The final syllable's weight depends on what
-follows it, and deciding that is the business of `lattice` and `phonology` at M3, along with elision
-and prodelision, which remove the syllable entirely rather than weighting it.
+Weight is a property of a syllable in a line, and the count that decides position includes the onset
+of the syllable after it, which at a word break belongs to the next word and supplies at most one
+consonant. M2 therefore computes weightings **per division of a word, for every syllable but the
+last**. The final syllable is the one the word cannot settle, because the onset that follows it is
+not known until the line is, and deciding it is the business of `lattice` and `phonology` at M3,
+along with elision and prodelision, which remove the syllable entirely rather than weighting it.
 
 This is the same boundary M1 §7 drew, and it is what makes the ruling in §3 coherent: gold's
 line-final macra are the meter's choice, and M2 neither reads them nor produces anything like them.
@@ -318,7 +327,7 @@ Each is a named outcome, reported and counted, never a silent guess.
 | readings disagree on a vowel (`populus`, `mēnsa`) | both lengths kept as candidates, ambiguity counted |
 | index entry carries both marks (`hī̆rsūta`) | treated as no reading, not as either length |
 | printed macron disagrees with the lexicon | the lexicon wins, the disagreement is recorded with the word and counted, since the source's marks record weight rather than length |
-| syllable closed by position, vowel unknown | heavy regardless; the vowel stays unknown |
+| syllable heavy by position, vowel unknown | heavy regardless; the vowel stays unknown |
 | word whose M1 lattice is empty | no weightings; the M1 note carries it |
 | text merging two words | no key, no readings; M1's stratum carries it |
 | Greek vowel other than η or ω, no other evidence | unknown; η and ω arrive long from the profile's normalisation |
@@ -342,9 +351,10 @@ the count:
   and an irregular one is not invented;
 - **Allen's classes**: each of `ns`/`nf`, `nct`/`nx`, `x`/`ps`, `sc`, `gn`, `r` plus consonant, final
   `-m` lengthens its vowel, and the test names the page;
-- **position**: a closed syllable is heavy, a single consonant between vowels leaves it light, `h`
-  makes no position, `qu` and `gu` count once, `x` and `z` count twice, and a final `-m` closes
-  before a consonant and does not before a vowel;
+- **position**: a coda and the next onset amounting to two consonants make the syllable heavy, a
+  coda of one needs a consonant after it to make position, a word break counts one consonant at
+  most, `h` makes no position, `qu` and `gu` count once, `x` and `z` count twice, and a final `-m`
+  closes before a consonant and does not before a vowel;
 - **the asymmetric stop plus liquid**: a light syllable licenses short in both genres, a heavy one
   licenses long in comedy and nothing in hexameter;
 - **the restricted gold rule**: a line-final syllable yields no evidence, an open non-final one does,

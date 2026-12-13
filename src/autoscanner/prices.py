@@ -86,6 +86,24 @@ SILENT_WORD_COST = 8
 #: that divides the pair: nothing for `ae`, the whole of this for a pair never joined.
 NUCLEUS_MAX_COST = 20
 
+#: What a printed macron adds to the price of joining a pair of vowels.
+#:
+#: A long vowel does not begin a diphthong, and the corpus uses the macron to say so: `āera` is
+#: three syllables 158 times and `aera` two syllables 89 times, and a long first element stands
+#: inside one syllable 8 times in 85,488 among the true diphthong pairs, measured 2026-12-11. A
+#: price rather than a prohibition, because those 8 exist, and the mark on the second element
+#: counts too: `aēnōs` and `Grȳnēus` are split by the same rule.
+#:
+#: The ladder, measured 2026-12-11 over the Aeneid with the text stripped of its macra and the mark
+#: taken from the lexicon instead: nothing at 0 gives 9,792 lines agreeing with gold, eight gives
+#: 9,797, twelve 9,798, twenty 9,797, and forty collapses to 9,781 as the price starts splitting
+#: pairs the poet joined. The Epodes do not move at any value, so twelve is fitted on the Aeneid
+#: alone, and the eight lines it wins there are `aera`, `aeris` and `aenos`, where a dictionary
+#: marks the vowel the printed text no longer can. Re-measured against the current lock,
+#: 2026-12-13: 9,793 at nothing and 9,799 at twelve, so the surcharge is worth six lines; Seneca's
+#: `ia6g` loses two without it and the Epodes do not move.
+MACRON_JOIN_COST = 12
+
 #: A coda of two or more consonants the corpus does not close, in proportion to the share of the
 #: corpus that closes it. The ceiling is here rather than in the syllabifier because it is an
 #: amount a profile may move.
