@@ -14,10 +14,11 @@ view is where they live, so that a scan can be measured with and without them.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 
-from autoscanner.quantity import Lexicon, Reading
+from wrappers import LexiconView
+
+from autoscanner.quantity import Reading
 
 
 def _is_word(lemma: str) -> bool:
@@ -34,19 +35,8 @@ def _is_word(lemma: str) -> bool:
 
 
 @dataclass(frozen=True, slots=True)
-class LexiconRules:
+class LexiconRules(LexiconView):
     """A lexicon that hides readings which are not words, and variants a headword outranks."""
-
-    inner: Lexicon
-
-    @property
-    def entries(self) -> Mapping[str, tuple[Reading, ...]]:
-        """Return the lexicon's own entries, for the enclitic index.
-
-        Returns:
-            The entries, unchanged: the index wants every form a word may hide in.
-        """
-        return self.inner.entries
 
     def readings(self, key: str) -> tuple[Reading, ...]:
         """Return the readings that survive the two rules.

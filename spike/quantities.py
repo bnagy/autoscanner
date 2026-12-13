@@ -35,7 +35,9 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
 
-from autoscanner.quantity import Length, Lexicon, Reading
+from wrappers import LexiconView
+
+from autoscanner.quantity import Length, Reading
 
 #: How many clean occurrences a syllable needs before its record may decide anything.
 ENOUGH = 5
@@ -279,22 +281,12 @@ class Quantities:
 
 
 @dataclass(frozen=True, slots=True)
-class StatedLexicon:
+class StatedLexicon(LexiconView):
     """A lexicon that charges a reading for contradicting the corpus's record of its syllables."""
 
-    inner: Lexicon
     quantities: Quantities
     curve: Curve = DEFAULT_CURVE
     final: bool = True
-
-    @property
-    def entries(self) -> Mapping[str, tuple[Reading, ...]]:
-        """Return the lexicon's own entries, for the enclitic index.
-
-        Returns:
-            The entries, unchanged.
-        """
-        return self.inner.entries
 
     def readings(self, key: str) -> tuple[Reading, ...]:
         """Return the readings, each charged where it contradicts the corpus.

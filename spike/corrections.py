@@ -18,7 +18,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from autoscanner.quantity import Length, Lexicon, Reading
+from wrappers import LexiconView
+
+from autoscanner.quantity import Length, Reading
 
 
 class CorrectionsError(Exception):
@@ -86,20 +88,10 @@ class Corrections:
 
 
 @dataclass(frozen=True, slots=True)
-class CorrectedLexicon:
+class CorrectedLexicon(LexiconView):
     """A lexicon that answers with the project's own statement for the forms it names."""
 
-    lexicon: Lexicon
     corrections: Corrections
-
-    @property
-    def entries(self) -> Mapping[str, tuple[Reading, ...]]:
-        """Return the lexicon's own entries, for the enclitic index.
-
-        Returns:
-            The lexicon's entries, unchanged.
-        """
-        return self.lexicon.entries
 
     def readings(self, key: str) -> tuple[Reading, ...]:
         """Return the readings that apply to a form.
@@ -113,7 +105,7 @@ class CorrectedLexicon:
         """
         correction = self.corrections.of(key)
         if correction is None:
-            return self.lexicon.readings(key)
+            return self.inner.readings(key)
         return (
             Reading(
                 lemma=key,
