@@ -24,7 +24,7 @@ from autoscanner import prices
 PROFILE = Path(__file__).resolve().parent.parent / 'knowledge' / 'profile' / 'default.toml'
 
 #: The amounts an `@name` in a shape may mean, read at the moment a shape is expanded, because a
-#: run applies its profile before the metre is built rather than after.
+#: run applies its profile before the meter is built rather than after.
 NAMED: dict[str, str] = {
     'spondaic': 'SPONDAIC_COST',
     'loose_close': 'LOOSE_CLOSE_COST',

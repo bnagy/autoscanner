@@ -161,8 +161,8 @@ VOWEL_ONSET_COST = 4
 
 #: What a heavy reading at an anceps costs, one amount per position a shape prices.
 #:
-#: The metre admits either weight at an anceps, so a parse that writes the heavy one claims more
-#: than the metre does, and a token charge makes the light reading the cheaper of two otherwise
+#: The meter admits either weight at an anceps, so a parse that writes the heavy one claims more
+#: than the meter does, and a token charge makes the light reading the cheaper of two otherwise
 #: equal parses while staying visible in the score. The positions are named separately so that a
 #: shape can price one and not another and a profile can tune them one at a time: the Epodes'
 #: dimeter fills its second metron's anceps heavy 166 times in 183, measured 2026-12-12 against

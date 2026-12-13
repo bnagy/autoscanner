@@ -15,13 +15,14 @@ eight-PR series with its dependencies. Read that first.
 The branch is twenty-seven commits ahead of `main` and the working tree holds the rest of the work,
 so the backport begins by committing what is there on a fresh branch, after the simplification pass
 the plan's §2 lists. The five gates are green at the head: `ruff check .`, `mypy`, `pydoclint src`,
-`lint-imports` and `pytest`, which runs 280 tests.
+`lint-imports` and `pytest`, which runs 292 tests.
 
-The figures to preserve, each with the last position of the verse free: the Epodes agree on 336
-lines of 366 (91.80%, with 27 wrong on a weight and 3 on a count); the Aeneid on 9,799 of 9,896
-(99.01%), digest `e9c9a3dc…`; the senarii outside comedy on 8,558 of 10,826 (79.05%), of which
-Seneca's 8,510 lines give 7,329 (86.12%). Part of the suite is the inference module's tests and the
-Aeneid lock, which is re-blessed in each PR that moves it, in the same commit.
+The figures to preserve, each with the last position of the verse free: the Epodes agree on 338
+lines of 366 (92.35%; the gap report's own counter is 337, with 28 wrong on a weight and 1 on a
+count); the Aeneid on 9,809 of 9,896 (99.12%), digest `1a490828…`; the senarii outside comedy on
+8,901 of 10,826 (82.22%), of which Seneca's 8,510 lines give 7,620 (89.54%). Part of the suite is
+the inference module's tests and the Aeneid lock, which is re-blessed in each PR that moves it, in
+the same commit.
 
 Before the audit's PR, write its design note. It states the entailment principle, the price a failed
 lengthening pays and why the senarius shapes are not priced. Two ADRs are owed, one for the printed
@@ -113,7 +114,7 @@ lines it rests on, and `spike/divisions.py` reads it through `StatedDivisions`, 
 mined counts say rather than joining them. It is worth three Epodes lines, and none on its own: with
 the quantity charge off, the entry gains the three `Cānidia` lines and loses eight elsewhere. A
 compression entry, the `dehinc` mechanism, cannot reach these lines, because a compression fires only
-after every ordinary reading has failed to fill the metre and these lines scan, wrongly.
+after every ordinary reading has failed to fill the meter and these lines scan, wrongly.
 
 **Macra taken from the lexicon, and the join price.** `NUCLEUS_EXPONENT` (1.0) and
 `MACRON_JOIN_COST` (12) are new amounts in `prices.py`. The exponent sharpens
@@ -201,7 +202,7 @@ follow it. Epodes 6.1 keeps its other error, the quantity of `inmerentīs` and `
 on the grammar hints that are off by default.
 
 **`vīs` is long.** The Wiktionary extract holds a spurious verb lemma `uo` whose second person it
-states `ŭĭs`, and a metre that wants a light syllable at that anceps will take it. Lewis & Short has
+states `ŭĭs`, and a meter that wants a light syllable at that anceps will take it. Lewis & Short has
 `vīs` long, as do Wiktionary's own noun and verb readings, so the form is stated in
 `knowledge/quantity/corrections.toml` and the junk lemma cannot reach it. Epodes 7.13 agrees and the
 Epodes reach 336; the Aeneid and the senarii do not move, because `vīs` was already long wherever
@@ -251,14 +252,14 @@ rather than a result: the scansion should get further before it knows the lemma 
 - **The regression lock holds a scan taken with macra.** `artefacts/aeneid-scan.jsonl` and the locked
   figures in `tests/test_corpus_regression.py` predate the contract, and the next default run will
   move the digest. Re-blessing it on a stripped scan is the first housekeeping task.
-- **Two counters disagree by one line.** The iambic driver reported 307 agreeing lines and
-  `iambic_gaps.py`, reading the same records, 306, because the gap report reconstructs cells from the
-  record's display string while the driver uses the option weights. The two agree at 336 after the
-  resolution amounts moved, and the line where they differed has not been identified.
+- **Two counters disagree by one line.** The iambic driver reports 338 agreeing lines and
+  `iambic_gaps.py`, reading the same records, 337, because the gap report reconstructs cells from the
+  record's display string while the driver uses the option weights. The line where they differ has
+  not been identified; the gap report's 337 is 28 on a weight and 1 on a count.
 
 ## Where the errors are
 
-**The Epodes.** Thirty lines are wrong: three on the syllable count and twenty-seven on a weight.
+**The Epodes.** Twenty-eight lines are wrong: one on the syllable count and twenty-seven on a weight.
 The anceps is the class the iambic measure does not forgive, because the corpus's own iambic final
 syllables are not anceps; the earlier classification at 319 lines found nine on a word's final `-a`,
 which is the class the case table settles, and five on the `i`/`u` glide.
@@ -299,7 +300,7 @@ the scanner obeys. Behind that come the synizesis and glide words, `aurea`, `huj
 
 Five gates before any commit: `ruff check .`, `mypy`, `pydoclint src`, `lint-imports` and `pytest`.
 The middle three see `src` only, so the spikes are not type-checked and their docstrings are not
-checked. All five pass at the head, and `pytest` runs 280 tests.
+checked. All five pass at the head, and `pytest` runs 292 tests.
 
 Every figure in this note was taken with the corpus stripped of its macra, which both drivers now do
 by default. `--keep-macra` on either driver restores the printed marks for the ablation, and

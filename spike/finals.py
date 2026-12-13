@@ -6,7 +6,7 @@ is read in the order the table was written: the form's own counts first, and the
 them for a form the corpus barely shows.
 
 A form with enough observations and a clear majority settles the vowel; a form that the corpus shows
-both ways leaves both lengths standing, so the metre chooses and nothing is invented.
+both ways leaves both lengths standing, so the meter chooses and nothing is invented.
 """
 
 from __future__ import annotations

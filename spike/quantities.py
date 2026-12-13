@@ -6,7 +6,7 @@ about one line's arrangement. It does not need to know which lemma a token is: `
 its first syllable 364 times and light never, whatever the text means by it.
 
 The price is deliberately small. It is there to lose a tie against the ordinary word, not to
-overturn a reading the dictionaries and the metre agree on, and it only applies where a form's
+overturn a reading the dictionaries and the meter agree on, and it only applies where a form's
 record is close enough to unanimous to be worth acting on.
 
 It is graded rather than flat. A record that is unanimous pays the whole charge, one that is merely
@@ -301,7 +301,7 @@ class StatedLexicon(LexiconView):
             table states for one thing.
 
             The last syllable of the word is left unpriced when the caller asks for that, because a
-            word's last syllable is the one the metre most often settles by position, and at the end
+            word's last syllable is the one the meter most often settles by position, and at the end
             of a line it is an anceps the corpus writes heavy whatever the vowel is.
         """
         out = []

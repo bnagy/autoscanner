@@ -31,7 +31,7 @@ from lattice import (
 from autoscanner import prices
 from autoscanner.model import Weight
 
-#: A parse is ranked by what it costs. An anceps is where the metre admits either weight, and the
+#: A parse is ranked by what it costs. An anceps is where the meter admits either weight, and the
 #: shape prices the heavy reading itself (`prices.ANCEPS_HEAVY_*`), so the claim a heavy syllable
 #: makes there is in the score rather than in a tie-break: a token amount makes the light reading
 #: the cheaper of two otherwise equal parses, position by position, and a profile can tune it. A

@@ -86,11 +86,11 @@ _TEMPLATES: dict[str, Template] = {}
 
 
 def build(profile: Path | None = None, name: str = 'hexameter') -> None:
-    """Expand the metre from the shape file, charging a named profile first.
+    """Expand the meter from the shape file, charging a named profile first.
 
     The template is rebuilt rather than fixed at import, because the amounts a shape names are the
     profile's and not the file's: expansion resolves `@spondaic` when it runs, so applying a profile
-    beforehand is what makes an author's amounts reach the metre. The decoder reads these names
+    beforehand is what makes an author's amounts reach the meter. The decoder reads these names
     through this module, which is why rebuilding them here reaches it.
 
     Args:

@@ -71,6 +71,15 @@ either shared or left with the reason it stands.
 Contact with the maintainers and data providers is the project lead's to raise. Do not propose
 reaching out to them, and do not draft correspondence to them.
 
+## Architecture: language and meter
+
+General Latin linguistic knowledge and its processing form one layer: the divisions, vowel lengths,
+position rules, phonotactics and the tables that state them are the same for every meter. The meter
+is the other layer: its template, its licences and its prices may differ. A change that makes one
+meter read the language differently belongs in the meter layer and states why; it is never a new
+general rule. `spike/reader.py` holds the language layer, `spike/scanner.py` composes its options
+with the template, and the drivers choose the meter and write the record.
+
 ## Definitions and sources
 
 The rule for project documents — that every claim a reader might want to check names its

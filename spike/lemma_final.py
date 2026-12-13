@@ -3,10 +3,11 @@
 A lexicon row is one spelling with every reading either dictionary gave for it, so a form whose
 endings differ in length carries both: `turpis` as nominative singular and as accusative plural,
 `sēd` the old preposition beside `sĕd` the conjunction, `hīc` the adverb beside the pronoun. The
-row states no preference between them, and at a metron's anceps both fit the template at the same
-so a scan takes whichever reading the artefact lists first. That is why a scan reads `turpis` heavy
-before a vowel-initial word, where the corpus has the nominative, and it is a choice no price in
-this project makes: the anceps admits both weights by design.
+row states no preference between them. At a metron's anceps both fit the template at the same cost,
+so a scan takes whichever reading the artefact lists first unless a price breaks the tie. The
+epode shapes price the heavy reading at each anceps, which is the meter's tiebreak; this view is the
+other kind, a lexical preference for the short ending, and it is off by default because the
+metrical price already settles the choice.
 
 This view charges the long ending where a form's readings disagree only in the length of the final
 vowel. The rule it tests is the one the citation form states: with nothing else to go on, the ending
@@ -25,12 +26,15 @@ to stems that are not their own — `quālis` under `qualus` and `qualum`, `vēr
 `uerum` and `uerus`, `mollis` under `molle` and `mollio`, `minātus` under `mino` and `minor`. The
 second test asks only that the readings agree everywhere but the final slot, which says the same
 thing without the lemma field, and is worth 13. The third asks both and is also worth 13, so it is
-the one left standing.
+the one left standing. Those counts are from the plain `metron` shapes, where no anceps price
+competes.
 
-The charge is a dial, and the iambic driver charges 1 where the hexameter driver charges
-nothing: the rule is kept on the strophe, where it is worth 13 lines at a charge of 1 and the
-alternatives were 12 at 2 and 9 at 6, while on the Aeneid it moves 61 line-final syllables and no
-line. Measured 2026-12-12 with `spike/scan_iambics.py --lemma-final-charge N`.
+The charge is a dial and both drivers default to 0. On the plain `metron` shapes the rule is worth
+13 lines at a charge of 1 (324 against 311) and the alternatives were 12 at 2 and 9 at 6. On the
+epode shapes, whose anceps price is the general tiebreak, a charge of 1 gives 337 against 338 at 0,
+so the view is not used there. On the Aeneid it moves 61 line-final syllables and no line. Measured
+2026-12-13 with `spike/scan_iambics.py --shape epode` and `--shape metron`, and
+`spike/scan_aeneid.py`.
 """
 
 from __future__ import annotations
