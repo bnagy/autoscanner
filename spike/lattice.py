@@ -402,19 +402,21 @@ def _spelt(letters: str) -> str:
 
     A `u` or `i` of an onset or a coda is a consonant by the time a syllable has one, and it is
     printed `v` or `j` so that a record says which reading the word took. The `u` of `qu` is the
-    second half of the digraph that spells the labiovelar rather than a consonant of its own, so
-    it keeps its spelling; a `u` after `g` is a glide of its own and takes the `v`, though the
-    corpus's spelling keeps `sanguis`, because the record says what the division read.
+    second half of the digraph that spells the labiovelar rather than a consonant of its own, and
+    the `u` after `c` is the glide of `cui` and `cuius`: neither is ever written `v`, so both keep
+    their spelling. A `u` after `g` is a glide of its own and takes the `v`, though the corpus's
+    spelling keeps `sanguis`, because the record says what the division read.
 
     Args:
         letters: An onset or a coda, as normalised letters.
 
     Returns:
-        The same letters, with `i` written `j` and `u` written `v`.
+        The same letters, with `i` written `j`, and `u` written `v` unless it is the `u` of `qu`
+        or the glide after `c`.
     """
     out: list[str] = []
     for index, char in enumerate(letters):
-        if char == 'u' and index and letters[index - 1] == 'q':
+        if char == 'u' and index and letters[index - 1] in 'cq':
             out.append('u')
         else:
             out.append('j' if char == 'i' else 'v' if char == 'u' else char)
