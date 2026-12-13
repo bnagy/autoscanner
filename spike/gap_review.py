@@ -353,7 +353,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--names', type=Path, default=None)
     parser.add_argument('--meta', type=Path, default=None)
     parser.add_argument('--marks', type=Path, default=None)
-    parser.add_argument('--port', type=int, default=0)
+    parser.add_argument(
+        '--port',
+        type=int,
+        default=8765,
+        help='the local port, fixed so the page can be refreshed; 0 asks the system for one',
+    )
     parser.add_argument('--open', action='store_true', help='open the page in the browser')
     args = parser.parse_args(argv)
 
