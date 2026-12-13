@@ -346,8 +346,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         '--kind',
         choices=('both', 'gold', 'ped', 'neither'),
-        default='both',
-        help='the hexameter report: which disagreements to review, all of them by default',
+        default='gold',
+        help='the hexameter report: which disagreements to review, every gold disagreement by default',
     )
     parser.add_argument('--counts', type=Path, default=None)
     parser.add_argument('--names', type=Path, default=None)
