@@ -77,35 +77,35 @@ LOCKED: tuple[Locked, ...] = (
     Locked(
         'aeneid',
         Figures(
-            digest='7fcecce61de20892632221ebbaf3c23d98c9ba78160f49ee4f9af5a617eba8ac',
+            digest='f44c74a6363fc87a5d01c28b5b22190983b154c74eb9e3c4ba175ef5b13a5d77',
             lines=9896,
             status={'ok': 9824, 'hypermetric': 15, 'partial': 57},
-            gold=9803,
+            gold=9807,
             ped_lines=9840,
-            ped_agree=9717,
+            ped_agree=9721,
             cells={
-                'both': 9710,
+                'both': 9714,
                 'gold': 132,
                 'ped': 7,
-                'error': 45,
+                'error': 41,
                 'quarrel': 2,
                 'forgiven': 39,
             },
             pedecerto={
                 'words': 63183,
-                'agree': 142995,
-                'disagree': 95,
+                'agree': 143004,
+                'disagree': 84,
                 'count_mismatch': 457,
-                'elision_both': 5148,
-                'elision_ours_only': 102,
-                'elision_ped_only': 135,
+                'elision_both': 5149,
+                'elision_ours_only': 103,
+                'elision_ped_only': 134,
             },
         ),
     ),
     Locked(
         'satires',
         Figures(
-            digest='a4d9d34ded64146cc468c7edd520c76db248fea0aaa5e5da6aa41d8b9c00070f',
+            digest='2da89a4be94f7a430285f9d140cb805deefbdcd3d8683ff62af708825748636a',
             lines=3878,
             status={'ok': 3878},
             gold=3686,
@@ -253,6 +253,18 @@ def test_the_two_epodes_lines_keep_the_cheaper_reading() -> None:
     }
     assert readings['Veja'] == (24, 'Sw')
     assert readings['hejulatio'] == (31, 'SwSww')
+
+
+def test_no_scan_prints_the_impossible_cvi() -> None:
+    """The glide of `cui` is printed `u`, so no record may carry the impossible `cvi`."""
+    paths = [scan_of(name) for name in ('epodes', 'aeneid', 'satires')]
+    present = [path for path in paths if path.exists()]
+    if not present:
+        pytest.skip('no scans under artefacts, so there is nothing to read')
+    for path in present:
+        with path.open(encoding='utf-8') as handle:
+            for raw in handle:
+                assert 'cvi' not in raw, f'{path} prints the impossible cvi'
 
 
 def test_a_scan_that_is_not_there_is_skipped_rather_than_read(tmp_path: Path) -> None:
