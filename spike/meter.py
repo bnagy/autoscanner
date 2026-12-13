@@ -23,7 +23,11 @@ from autoscanner.model import Weight
 #: Where the meter is stated, relative to the repository root rather than to the working directory.
 SHAPES = Path(__file__).resolve().parent.parent / 'knowledge' / 'meters' / 'latin.toml'
 
-#: What each position of a template admits.
+#: What each position of a template admits. This is the streaming matcher's table, so a position
+#: takes exactly one syllable and `R` has no entry: a resolved position is written out as two shorts
+#: in the shape file rather than admitted here. `iambic_gaps.SINGLE` and `infer.ACCEPT` state the
+#: same symbols over a report template and an inferred grouping, where `R` exists because a position
+#: may take two syllables; none of the three can serve as another's table.
 ADMITS: dict[str, tuple[Weight, ...]] = {
     'S': (Weight.LONG,),
     'w': (Weight.SHORT,),
