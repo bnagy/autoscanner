@@ -95,6 +95,7 @@ def _solve(
 ) -> tuple[int, tuple[Option, ...]] | None:
     """Return the cheapest way to fill the template, or None when there is none.
 
+    This is :func:`_alternatives` asked for one parse, so the two searches cannot drift apart.
     The search keeps, for each word and each position of the template, only the cheapest way of
     arriving there, which is what makes the cost of a line linear in its words. What the template
     itself costs is charged once, at the end, on whichever reading of it the parse completed, and
@@ -110,51 +111,8 @@ def _solve(
     Returns:
         The cost of the parse and the option chosen for each word, or None.
     """
-    count = len(options)
-    memo: dict[
-        tuple[int, meter.State, Pending, Weight | None, frozenset[int]],
-        tuple[Rank, tuple[Option, ...]] | None,
-    ] = {}
-
-    def best(
-        index: int,
-        state: meter.State,
-        pending: Pending,
-        last: Weight | None,
-        met: frozenset[int],
-    ) -> tuple[Rank, tuple[Option, ...]] | None:
-        if index == count:
-            if pending != NONE:
-                return None
-            closing = terminal(state, met)
-            return None if closing is None else (closing, ())
-        key = (index, state, pending, last, met)
-        if key in memo:
-            return memo[key]
-        found: tuple[Rank, tuple[Option, ...]] | None = None
-        for option in options[index]:
-            if not _fits(option, pending):
-                continue
-            following = meter.advance(state, option.weights)
-            if following is None:
-                continue
-            seen = met
-            if option.weights:
-                ends_at = next(iter(following))[1]
-                if ends_at in meter.BREAK_OFFSETS:
-                    seen = met | {ends_at}
-            ends = option.weights[-1] if option.weights else last
-            rest = best(index + 1, following, _pending_for(option), ends, seen)
-            if rest is None:
-                continue
-            rank = option.cost + rest[0]
-            if found is None or rank < found[0]:
-                found = (rank, (option, *rest[1]))
-        memo[key] = found
-        return found
-
-    out = best(0, meter.START, NONE, None, frozenset())
-    return None if out is None else (out[0], out[1])
+    found = _alternatives(options, terminal, 1)
+    return found[0] if found else None
 
 
 def _alternatives(
