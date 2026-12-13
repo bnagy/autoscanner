@@ -23,6 +23,7 @@ import pytest
 
 from autoscanner.evaluate import forgiven
 from autoscanner.oracles import agree
+from autoscanner.text import VOWELS
 
 #: Where the runs write, which is gitignored and so absent on a machine that has not scanned.
 ARTEFACTS = Path('artefacts')
@@ -77,46 +78,46 @@ LOCKED: tuple[Locked, ...] = (
     Locked(
         'aeneid',
         Figures(
-            digest='f44c74a6363fc87a5d01c28b5b22190983b154c74eb9e3c4ba175ef5b13a5d77',
+            digest='fc679bdc60321e632a5f7781a3660101a73c1cd965a3984ad4d176b72f054892',
             lines=9896,
             status={'ok': 9824, 'hypermetric': 15, 'partial': 57},
-            gold=9807,
+            gold=9808,
             ped_lines=9840,
-            ped_agree=9721,
+            ped_agree=9722,
             cells={
-                'both': 9714,
-                'gold': 132,
+                'both': 9715,
+                'gold': 130,
                 'ped': 7,
-                'error': 41,
+                'error': 42,
                 'quarrel': 2,
-                'forgiven': 39,
+                'forgiven': 37,
             },
             pedecerto={
                 'words': 63183,
-                'agree': 143004,
-                'disagree': 84,
-                'count_mismatch': 457,
-                'elision_both': 5149,
+                'agree': 143003,
+                'disagree': 91,
+                'count_mismatch': 454,
+                'elision_both': 5152,
                 'elision_ours_only': 103,
-                'elision_ped_only': 134,
+                'elision_ped_only': 131,
             },
         ),
     ),
     Locked(
         'satires',
         Figures(
-            digest='2da89a4be94f7a430285f9d140cb805deefbdcd3d8683ff62af708825748636a',
+            digest='e1ad61e1c6316edcb9940c5fa4da40602f747688563f1c019ad0e361dba57b6d',
             lines=3878,
             status={'ok': 3878},
-            gold=3686,
+            gold=3687,
             ped_lines=3833,
             ped_agree=3069,
             cells={
                 'both': 3069,
-                'gold': 769,
+                'gold': 770,
                 'ped': 0,
                 'error': 32,
-                'quarrel': 8,
+                'quarrel': 7,
                 'forgiven': 152,
             },
             pedecerto={
@@ -255,8 +256,9 @@ def test_the_two_epodes_lines_keep_the_cheaper_reading() -> None:
     assert readings['hejulatio'] == (31, 'SwSww')
 
 
-def test_no_scan_prints_the_impossible_cvi() -> None:
-    """The glide of `cui` is printed `u`, so no record may carry the impossible `cvi`."""
+def test_no_scan_prints_a_consonant_before_a_consonantal_u() -> None:
+    """A `u` after another consonant keeps its spelling, so no syllable prints `cv`, `gv` or
+    `sv`."""
     paths = [scan_of(name) for name in ('epodes', 'aeneid', 'satires')]
     present = [path for path in paths if path.exists()]
     if not present:
@@ -264,7 +266,15 @@ def test_no_scan_prints_the_impossible_cvi() -> None:
     for path in present:
         with path.open(encoding='utf-8') as handle:
             for raw in handle:
-                assert 'cvi' not in raw, f'{path} prints the impossible cvi'
+                record = json.loads(raw)
+                words = list(record['words'])
+                for other in record.get('alternatives', ()):
+                    words.extend(other['words'])
+                for word in words:
+                    for syllable in word['syllables'].split('|'):
+                        for index, char in enumerate(syllable):
+                            if char == 'v' and index and syllable[index - 1] not in VOWELS:
+                                raise AssertionError(f'{path} prints {syllable}')
 
 
 def test_a_scan_that_is_not_there_is_skipped_rather_than_read(tmp_path: Path) -> None:
