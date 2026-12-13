@@ -206,15 +206,17 @@ def price_table() -> dict[str, int]:
     }
 
 
-def run_meta(args: argparse.Namespace) -> dict[str, Any]:
+def run_meta(args: argparse.Namespace, settings: ReaderSettings) -> dict[str, Any]:
     """Return what a run needs recorded beside the records it writes.
 
     The records say what the scanner decided and never what it was charged for deciding, so the
     price table is written once beside them. The evidence directories go with it, because a report
-    built on different artefacts is a different report.
+    built on different artefacts is a different report; they are the directories the reader actually
+    read, after the defaults and the corpus fallbacks were resolved.
 
     Args:
         args: The parsed command line.
+        settings: The settings the reader was built from.
 
     Returns:
         The run's metadata, ready to serialise.
@@ -232,7 +234,7 @@ def run_meta(args: argparse.Namespace) -> dict[str, Any]:
         # The quantity record is priced rather than read as evidence, so a run states the record it
         # consulted and the curve and amounts that turn it into a charge.
         'quantities': {
-            'record': None if args.quantities is None else str(args.quantities),
+            'record': None if settings.quantities is None else str(settings.quantities),
             'shape': str(args.quantities_shape),
             'charge': args.quantities_charge,
             'gate': args.quantities_gate,
@@ -243,13 +245,14 @@ def run_meta(args: argparse.Namespace) -> dict[str, Any]:
         },
         'sources': {
             'artefact': str(args.artefact),
-            'lexicon': str(args.lexicon),
+            'lexicon': str(settings.lexicon),
             'pedecerto': str(args.pedecerto),
-            'counts': None if args.counts is None else str(args.counts),
-            'names': None if args.names is None else str(args.names),
-            'clusters': None if args.clusters is None else str(args.clusters),
-            'nuclei': None if args.nuclei is None else str(args.nuclei),
-            'roles': None if args.roles is None else str(args.roles),
+            'counts': None if settings.counts is None else str(settings.counts),
+            'names': None if settings.names is None else str(settings.names),
+            'clusters': None if settings.clusters is None else str(settings.clusters),
+            'nuclei': None if settings.nuclei is None else str(settings.nuclei),
+            'roles': None if settings.roles is None else str(settings.roles),
+            'finals': None if settings.finals is None else str(settings.finals),
         },
     }
 
@@ -605,8 +608,9 @@ class ReaderSettings:
     Every field names either an artefact to read or a price some wrapper charges. A driver sets
     the ones its measurement uses and leaves the rest, so the chain is assembled once here and
     a run that turns a table on or off says so in its settings rather than in its own copy of the
-    code. `counts` and `names` are merged in that order, because a form's count is taken from the
-    work's own table where one exists and from the corpus table otherwise.
+    code. The standard chain carries the rules and corrections layers; a run that ablates one sets
+    it False. `counts` and `names` are merged in that order, because a form's count is taken from
+    the work's own table where one exists and from the corpus table otherwise.
     """
 
     lexicon: Path
@@ -624,13 +628,130 @@ class ReaderSettings:
     centre: float = CENTRE
     steepness: float = STEEPNESS
     shifted: bool = False
-    rules: bool = False
-    corrections: bool = False
+    rules: bool = True
+    corrections: bool = True
     cases: Cases | None = None
     case_charge: int = 0
     lemma_charge: int = 0
     lemma_final_charge: int = 0
     entails: bool = True
+
+
+#: The corpus table an artefact name falls back to when the work has no table of its own.
+CORPUS_TABLES: dict[str, str] = {
+    'counts': 'counts-aeneid',
+    'names': 'names-aeneid',
+    'clusters': 'clusters-corpus',
+    'nuclei': 'nuclei-corpus',
+    'quantities': 'quantities-corpus',
+}
+
+
+def _table(name: str, work: str | None, chosen: Path | None, skipped: set[str]) -> Path | None:
+    """Return the table a run reads, or None when it is skipped or absent.
+
+    Args:
+        name: The artefact name, as ``CORPUS_TABLES`` keys it.
+        work: The work being scanned, or None for a run over many works.
+        chosen: The table the run named, which stands in for the default when it is not None.
+        skipped: The artefact names the run was told to ignore.
+
+    Returns:
+        The work's own table when it exists, the corpus table otherwise, or None.
+    """
+    if name in skipped:
+        return None
+    if chosen is not None:
+        return chosen
+    if work is not None:
+        own = Path('artefacts') / f'{name}-{slug(work)}'
+        if own.exists():
+            return own
+    corpus = Path('artefacts') / CORPUS_TABLES[name]
+    return corpus if corpus.exists() else None
+
+
+def settings_for(
+    *,
+    lexicon: Path,
+    work: str | None,
+    skipped: set[str],
+    counts: Path | None = None,
+    names: Path | None = None,
+    clusters: Path | None = None,
+    nuclei: Path | None = None,
+    roles: Path | None = None,
+    finals: Path | None = None,
+    quantities: Path | None = None,
+    charge: float = CHARGE,
+    gate: float = GATE,
+    final: bool = True,
+    shape: Shape = Shape.RAMP,
+    centre: float = CENTRE,
+    steepness: float = STEEPNESS,
+    shifted: bool = False,
+    cases: Cases | None = None,
+    case_charge: int = 0,
+    lemma_charge: int = 0,
+    lemma_final_charge: int = 0,
+    entails: bool = True,
+) -> ReaderSettings:
+    """Return the settings every driver hands the shared reader.
+
+    The chain is the same for every meter: the rules and corrections layers are on, the work's own
+    counts and names are read where they exist, and the corpus tables stand in where they do not.
+
+    Args:
+        lexicon: The lexicon artefact.
+        work: The work being scanned, or None for a run over many works.
+        skipped: The artefact names the run was told to ignore.
+        counts: The counts table the run named, or None to resolve the default.
+        names: The names table the run named, or None to resolve the default.
+        clusters: The clusters table the run named, or None to resolve the default.
+        nuclei: The nuclei table the run named, or None to resolve the default.
+        roles: The roles table the run named, or None to leave the role price flat.
+        finals: The finals table the run named, or None to leave the final position unpriced.
+        quantities: The quantity table the run named, or None to resolve the default.
+        charge: What a reading pays for contradicting the quantity record.
+        gate: The minority share above which the quantity ramp prices nothing.
+        final: Whether the quantity table prices a word's last syllable.
+        shape: The curve the quantity price uses.
+        centre: Where the sigmoid's inflection sits.
+        steepness: How sharply the sigmoid turns.
+        shifted: Whether the sigmoid reads the excess over even.
+        cases: The case table the syntax wrapper reads, or None for no wrapper.
+        case_charge: What a reading pays for contradicting the case table.
+        lemma_charge: What a reading pays for stating a lemma the parse contradicts.
+        lemma_final_charge: What a lone lemma's final vowel costs when made long.
+        entails: Whether each reading pays what its structures entail.
+
+    Returns:
+        The settings the shared reader is built from.
+    """
+    return ReaderSettings(
+        lexicon=lexicon,
+        counts=_table('counts', work, counts, skipped),
+        names=_table('names', work, names, skipped),
+        clusters=_table('clusters', work, clusters, skipped),
+        nuclei=_table('nuclei', work, nuclei, skipped),
+        roles=None if 'roles' in skipped else roles,
+        finals=None if 'finals' in skipped else finals,
+        quantities=_table('quantities', work, quantities, skipped),
+        charge=charge,
+        gate=gate,
+        final=final,
+        shape=shape,
+        centre=centre,
+        steepness=steepness,
+        shifted=shifted,
+        rules=True,
+        corrections=True,
+        cases=cases,
+        case_charge=case_charge,
+        lemma_charge=lemma_charge,
+        lemma_final_charge=lemma_final_charge,
+        entails=entails,
+    )
 
 
 def reader(settings: ReaderSettings) -> tuple[hexameter.Reader, Informed | None]:
@@ -836,10 +957,11 @@ def main(argv: list[str] | None = None) -> int:
         default='',
         help=(
             'artefacts a run is to ignore, comma separated: counts, names, clusters, nuclei, '
-            'roles, quantities'
+            'roles, finals, quantities'
         ),
     )
     parser.add_argument('--names', type=Path, default=None, help='names artefact directory')
+    parser.add_argument('--finals', type=Path, default=None, help='finals artefact directory')
     parser.add_argument(
         '--count-penalty', type=int, default=None, help='what a contradicted count costs a syllable'
     )
@@ -898,18 +1020,6 @@ def main(argv: list[str] | None = None) -> int:
     # has to ask for its absence. The default run is then the best-informed one, and a figure
     # taken without an artefact is a figure that says so.
     skipped = {name.strip() for name in args.without.split(',') if name.strip()}
-    defaults = {
-        'counts': Path('artefacts') / f'counts-{slug(args.work)}',
-        'names': Path('artefacts') / f'names-{slug(args.work)}',
-        'clusters': Path('artefacts/clusters-corpus'),
-        'nuclei': Path('artefacts/nuclei-corpus'),
-        'quantities': Path('artefacts/quantities-corpus'),
-    }
-    for name, directory in defaults.items():
-        if name in skipped:
-            setattr(args, name, None)
-        elif getattr(args, name) is None and directory.exists():
-            setattr(args, name, directory)
     global STRIP_MACRA
     STRIP_MACRA = not args.keep_macra
     if args.profile is None:
@@ -944,33 +1054,40 @@ def main(argv: list[str] | None = None) -> int:
         latin=load_profile(KB_ROOT / 'orthography' / 'classical.toml'),
         greek=load_profile(KB_ROOT / 'orthography' / 'greek.toml'),
     )
-    scan_reader, _ = reader(
-        ReaderSettings(
-            lexicon=args.lexicon,
-            counts=args.counts,
-            names=args.names,
-            clusters=args.clusters,
-            nuclei=args.nuclei,
-            roles=args.roles,
-            quantities=args.quantities,
-            charge=args.quantities_charge,
-            gate=args.quantities_gate,
-            final=not args.quantities_skip_final,
-            shape=args.quantities_shape,
-            centre=args.quantities_centre,
-            steepness=args.quantities_steepness,
-            shifted=args.quantities_shifted,
-            lemma_final_charge=args.lemma_final_charge,
-            entails=not args.no_entailments,
-        )
+    settings = settings_for(
+        lexicon=args.lexicon,
+        work=args.work,
+        skipped=skipped,
+        counts=args.counts,
+        names=args.names,
+        clusters=args.clusters,
+        nuclei=args.nuclei,
+        roles=args.roles,
+        finals=args.finals,
+        quantities=args.quantities,
+        charge=args.quantities_charge,
+        gate=args.quantities_gate,
+        final=not args.quantities_skip_final,
+        shape=args.quantities_shape,
+        centre=args.quantities_centre,
+        steepness=args.quantities_steepness,
+        shifted=args.quantities_shifted,
+        lemma_final_charge=args.lemma_final_charge,
+        entails=not args.no_entailments,
     )
+    scan_reader, _ = reader(settings)
     if not args.pedecerto.exists():
         parser.error(f'no pedecerto file at {args.pedecerto}, which is the second oracle')
     pedecerto = load_pedecerto(args.pedecerto, profiles)
     lines = read_lines(args.artefact, args.limit, args.book, args.author, args.work)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     counts = measure(
-        lines, scan_reader, pedecerto, args.out, run_meta(args), entails=not args.no_entailments
+        lines,
+        scan_reader,
+        pedecerto,
+        args.out,
+        run_meta(args, settings),
+        entails=not args.no_entailments,
     )
     report(counts, sys.stdout)
     print(f'records: {args.out}  meta: {args.out.with_suffix(".meta.json")}')
