@@ -51,12 +51,6 @@ Boundary = Callable[[Before, Option], tuple[int, Before]]
 #: The state a boundary price starts from: no live word seen, nothing pending, no gap.
 START_BEFORE: Before = (False, False, '')
 
-#: How many continuations the search keeps per state even when one parse is asked for. The memo key
-#: does not yet capture everything the boundary charge depends on, so a state that keeps only its
-#: best continuation can hide a cheaper line; three was enough to find every such line on the
-#: corpora, measured 2026-12-13. The key is the real fix, and this constant goes when it lands.
-SEARCHED = 3
-
 
 def _no_boundary(before: Before, _option: Option) -> tuple[int, Before]:
     """Return no charge and leave the state unchanged.
@@ -128,6 +122,8 @@ def _solve(
     """Return the cheapest way to fill the template, or None when there is none.
 
     This is :func:`_alternatives` asked for one parse, so the two searches cannot drift apart.
+    One continuation per state is enough for the cheapest line, because everything the boundary
+    charge and the template completion depend on is carried in the key beside the position.
     The search keeps, for each word and each position of the template, only the cheapest way of
     arriving there, which is what makes the cost of a line linear in its words. What the template
     itself costs is charged once, at the end, on whichever reading of it the parse completed, and
@@ -144,7 +140,7 @@ def _solve(
     Returns:
         The cost of the parse and the option chosen for each word, or None.
     """
-    found = _alternatives(options, terminal, SEARCHED, boundary)
+    found = _alternatives(options, terminal, 1, boundary)
     return found[0] if found else None
 
 
