@@ -109,6 +109,9 @@ def groupings(weights: Sequence[str], positions: int) -> tuple[Grouping, ...]:
     A position takes one syllable, or two when both are light: a heavy syllable cannot be half of a
     resolved position, and nothing else is assumed about where a pair may stand.
 
+    The walk is the enumeration `mine_iambic_shape.align` makes over a fixed template; the two stay
+    separate until the inference's position count and the miner's licence cap are one rule.
+
     Args:
         weights: The line's weights, in order.
         positions: How many positions the line must fill.
