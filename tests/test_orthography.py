@@ -21,6 +21,40 @@ MEDIEVAL = KB_ROOT / 'orthography' / 'medieval.toml'
 GREEK = KB_ROOT / 'orthography' / 'greek.toml'
 
 
+def test_a_profile_without_a_profile_table_is_refused(tmp_path: Path) -> None:
+    """A file that does not start with `[profile]` is refused."""
+    path = tmp_path / 'profile.toml'
+    path.write_text('[nucleus]\n', encoding='utf-8')
+    with pytest.raises(ProfileError, match=r'no .profile. table'):
+        load_profile(path)
+
+
+def test_a_nucleus_without_a_join_cost_is_refused(tmp_path: Path) -> None:
+    """A nucleus entry with no `join_cost` is refused."""
+    path = tmp_path / 'profile.toml'
+    path.write_text(
+        '[profile]\nname = "test"\n\n[[nucleus]]\nletters = "ae"\nsource = "x"\n',
+        encoding='utf-8',
+    )
+    with pytest.raises(ProfileError, match=r'no .join_cost.'):
+        load_profile(path)
+
+
+def test_a_ligature_is_counted() -> None:
+    """A ligature is a letter the report counts."""
+    assert detect(['æ']).ligatures == 1
+
+
+def test_a_printed_j_is_consonantal() -> None:
+    """A `j` is a consonant whatever follows it."""
+    assert detect(['j']).consonants_written_i == 1
+
+
+def test_an_i_before_a_vowel_is_consonantal() -> None:
+    """An `i` before another vowel is read as the consonant it may stand for."""
+    assert detect(['iam']).consonants_written_i == 1
+
+
 @pytest.fixture(scope='module')
 def classical() -> OrthographyProfile:
     """Return the classical profile.

@@ -31,6 +31,17 @@ PROFILES = OrthographyProfiles(
 FIXTURE_DIR = Path(__file__).parent / 'fixtures'
 
 
+def test_a_count_without_a_key_is_refused(tmp_path: Path) -> None:
+    """A counts record with no key is an error."""
+    path = tmp_path / 'counts.jsonl'
+    path.write_text(
+        '{"key": "", "syllables": 1, "tokens": 1, "share": 1.0, "division": ""}\n',
+        encoding='utf-8',
+    )
+    with pytest.raises(CountsError, match='has no key'):
+        Counts.load(path)
+
+
 def word(text: str, *syllables: str) -> Word:
     """Build a word whose syllables are the strings given."""
     return Word(

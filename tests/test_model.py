@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from autoscanner.corpus.hypotactic import read_document
-from autoscanner.model import Feature, Line, Weight
+from autoscanner.model import Feature, Line, Poem, Provenance, Weight
 
 FIXTURE = Path(__file__).parent / 'fixtures' / 'author.json'
 
@@ -32,3 +32,15 @@ def test_syllables_carry_weight_and_features() -> None:
     first, second = line.words[0].syllables
     assert (first.weight, second.weight) == (Weight.LONG, Weight.SHORT)
     assert Feature.HIATUS not in first.features
+
+
+def test_a_poem_round_trips() -> None:
+    """A poem survives a round trip through its mapping form."""
+    poem = read_document(FIXTURE).poems[0]
+    assert Poem.from_dict(poem.as_dict()) == poem
+
+
+def test_provenance_round_trips() -> None:
+    """A provenance record survives a round trip through its mapping form."""
+    provenance = read_document(FIXTURE).provenance
+    assert Provenance.from_dict(provenance.as_dict()) == provenance

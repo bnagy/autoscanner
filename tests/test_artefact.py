@@ -34,6 +34,32 @@ def test_manifest_records_source_and_artefact_digests(tmp_path: Path) -> None:
     assert manifest.artefact['sha256'] == sha256_of(tmp_path / ARTEFACT_NAME)
 
 
+def test_an_empty_segment_is_counted(tmp_path: Path) -> None:
+    """A segment with no words is counted rather than dropped."""
+    source = tmp_path / 'source'
+    source.mkdir()
+    (source / 'author.json').write_text(
+        json.dumps(
+            {
+                'A': {
+                    'Work': {
+                        'poems': [
+                            {
+                                'poem number': '1',
+                                'lines': [{'line number': '1', 'segments': [{'words': []}]}],
+                            }
+                        ]
+                    }
+                }
+            }
+        ),
+        encoding='utf-8',
+    )
+    manifest = build_artefact(source, tmp_path / 'out')
+    assert manifest.counts['segments'] == 1
+    assert manifest.counts['empty_segments'] == 1
+
+
 def test_rebuild_is_byte_identical(tmp_path: Path) -> None:
     """Two builds of the same source produce the same artefact bytes."""
     first = tmp_path / 'a'

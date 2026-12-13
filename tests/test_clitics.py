@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import sqlite3
 from dataclasses import fields
+from pathlib import Path
 
 import pytest
 
 from autoscanner.clitics import (
     Analysis,
     Clitic,
+    CliticsError,
     Evidence,
     Kind,
     SetIndex,
+    SqliteIndex,
     analyse,
     load_clitics,
     normalise,
@@ -142,3 +146,50 @@ def test_the_splitter_is_pure(clitics: tuple[Clitic, ...]) -> None:
     """The same token and index give the same analyses twice."""
     index = SetIndex(['abitus', 'damna'])
     assert analyse('abitusque', index, clitics) == analyse('abitusque', index, clitics)
+
+
+def test_a_clitic_without_a_field_is_refused(tmp_path: Path) -> None:
+    """A clitic that states no slot is refused rather than guessed at."""
+    path = tmp_path / 'clitics.toml'
+    path.write_text(
+        '[[clitic]]\ntext = "que"\nsource = "x"\n', encoding='utf-8'
+    )
+    with pytest.raises(CliticsError, match=r'no .slot.'):
+        load_clitics(path)
+
+
+def test_the_sqlite_index_answers_both_questions(tmp_path: Path) -> None:
+    """The index reads forms and lemmas from the two tables and closes cleanly."""
+    path = tmp_path / 'index.sqlite'
+    connection = sqlite3.connect(path)
+    connection.execute('CREATE TABLE forms (key TEXT)')
+    connection.execute('CREATE TABLE lemmas (key TEXT)')
+    connection.execute("INSERT INTO forms VALUES ('abitus')")
+    connection.execute("INSERT INTO lemmas VALUES ('acamas')")
+    connection.commit()
+    connection.close()
+    index = SqliteIndex(path)
+    assert index.is_form('abitus')
+    assert not index.is_form('acamas')
+    assert index.is_lemma('acamas')
+    assert not index.is_lemma('abitus')
+    index.close()
+
+
+def test_prodelision_when_the_whole_token_is_attested(clitics: tuple[Clitic, ...]) -> None:
+    """A token the index knows whole still offers the restored reading, below rank 0."""
+    found = restore('damnast', SetIndex(['damnast']), clitics)
+    assert found[0].words == ('damna', 'est')
+    assert found[0].evidence is Evidence.ATTESTED_WHOLE
+    assert found[0].rank == 1
+
+
+def test_prodelision_from_a_lemma(clitics: tuple[Clitic, ...]) -> None:
+    """A host the index holds only as a lemma is still restored."""
+    found = restore('damnast', SetIndex([], ['damna']), clitics)
+    assert found[0].evidence is Evidence.HOST_LEMMA
+
+
+def test_an_empty_token_has_no_analysis(clitics: tuple[Clitic, ...]) -> None:
+    """A token with no letters is not a word and has no readings."""
+    assert analyse('', SetIndex(['abitus']), clitics) == ()

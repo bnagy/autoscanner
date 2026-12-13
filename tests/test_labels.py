@@ -28,6 +28,12 @@ def test_labels_apply_mechanical_equivalences() -> None:
     assert normalise_label('glycpher') == 'glycpher'
 
 
+def test_an_unknown_resolution_is_refused() -> None:
+    """A resolution value the model does not know is an error."""
+    with pytest.raises(ValueError, match='unknown resolution'):
+        parse_resolution('third')
+
+
 def test_weights_parse_and_unknown_raises() -> None:
     """Every weight token has a member, and an unknown one is an error."""
     assert parse_weight('long') is Weight.LONG

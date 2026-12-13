@@ -3,12 +3,18 @@
 from __future__ import annotations
 
 from itertools import pairwise
+from pathlib import Path
 
 import pytest
 
+from autoscanner import prices
 from autoscanner.orthography import KB_ROOT, OrthographyProfile, load_profile, normalise
 from autoscanner.syllabify import (
     MAX_DIVISIONS,
+    ClusterCut,
+    Clusters,
+    ClustersError,
+    RulesError,
     SyllableRules,
     divisions,
     load_rules,
@@ -261,3 +267,119 @@ def test_a_letter_standing_for_two_consonants_goes_left(
         'vowel',
         'vowel',
     )
+
+
+def _write_rules(tmp_path: Path, body: str) -> Path:
+    """Write a rules file and return its path.
+
+    Args:
+        tmp_path: The directory to write in.
+        body: The TOML body.
+
+    Returns:
+        The path of the file.
+    """
+    path = tmp_path / 'rules.toml'
+    path.write_text(body, encoding='utf-8')
+    return path
+
+
+def test_an_empty_rules_file_is_refused(tmp_path: Path) -> None:
+    """A rules file with nothing in it is an error, not an empty rule set."""
+    with pytest.raises(RulesError, match='is empty'):
+        load_rules(_write_rules(tmp_path, ''))
+
+
+def test_an_onset_without_letters_is_refused(tmp_path: Path) -> None:
+    """An onset entry with no `letters` field is refused."""
+    body = '[[onset]]\nother = "x"\n'
+    with pytest.raises(RulesError, match='an onset has no'):
+        load_rules(_write_rules(tmp_path, body))
+
+
+def test_a_cluster_without_a_coda_is_refused(tmp_path: Path) -> None:
+    """A cluster entry with no `coda` field is refused."""
+    body = '[[cluster]]\nletters = "br"\n'
+    with pytest.raises(RulesError, match='a cluster has no'):
+        load_rules(_write_rules(tmp_path, body))
+
+
+def test_a_cluster_with_a_non_integer_coda_is_refused(tmp_path: Path) -> None:
+    """A cluster coda that is not an integer is refused."""
+    body = '[[cluster]]\nletters = "br"\ncoda = "two"\n'
+    with pytest.raises(RulesError, match='non-integer'):
+        load_rules(_write_rules(tmp_path, body))
+
+
+def test_a_cluster_with_no_tokens_has_no_share() -> None:
+    """A cut the corpus has no tokens for has a share of zero."""
+    cut = ClusterCut(letters='br', coda=2, tokens=0, uses=0)
+    assert cut.share == 0.0
+
+
+def test_a_cluster_the_corpus_never_uses_costs_the_maximum() -> None:
+    """A cut absent from the table is priced at the maximum, not at zero."""
+    clusters = Clusters(entries={})
+    assert clusters.of('br', 2) is None
+    assert clusters.cost('br', 2) == prices.CLUSTER_MAX_COST
+
+
+def test_a_missing_cluster_artefact_is_empty(tmp_path: Path) -> None:
+    """A directory with no `clusters.jsonl` is an empty table."""
+    assert Clusters.load(tmp_path / 'missing').entries == {}
+
+
+def test_a_cluster_artefact_is_read(tmp_path: Path) -> None:
+    """A record is read, its share is computed and its cut is priced."""
+    directory = tmp_path / 'clusters'
+    directory.mkdir()
+    (directory / 'clusters.jsonl').write_text(
+        '{"letters": "br", "coda": 2, "tokens": 100, "uses": 16}\n', encoding='utf-8'
+    )
+    clusters = Clusters.load(directory)
+    cut = clusters.of('br', 2)
+    assert cut is not None
+    assert cut.share == 0.16
+    assert clusters.cost('br', 2) == round(prices.CLUSTER_MAX_COST * 0.84)
+
+
+def test_a_malformed_cluster_record_is_refused(tmp_path: Path) -> None:
+    """A record that is not an object of the right shape is refused."""
+    directory = tmp_path / 'clusters'
+    directory.mkdir()
+    (directory / 'clusters.jsonl').write_text('{}\n', encoding='utf-8')
+    with pytest.raises(ClustersError, match='is malformed'):
+        Clusters.load(directory)
+
+
+def test_a_repeated_cluster_cut_is_refused(tmp_path: Path) -> None:
+    """Two records for the same cut are refused."""
+    directory = tmp_path / 'clusters'
+    directory.mkdir()
+    record = '{"letters": "br", "coda": 2, "tokens": 1, "uses": 1}\n'
+    (directory / 'clusters.jsonl').write_text(record + record, encoding='utf-8')
+    with pytest.raises(ClustersError, match='repeats'):
+        Clusters.load(directory)
+
+
+def test_a_coda_the_corpus_rarely_closes_costs_more(
+    profile: OrthographyProfile, rules: SyllableRules
+) -> None:
+    """A run the corpus leaves in the coda is charged by how rarely it does so."""
+    clusters = Clusters(
+        entries={('br', 2): ClusterCut(letters='br', coda=2, tokens=100, uses=16)}
+    )
+    lattice = divisions(normalise('obruimur', profile), profile, rules, clusters)
+    readings = [
+        (syllables(lattice.word, division), division.cost) for division in lattice.divisions
+    ]
+    obr = next(cost for reading, cost in readings if reading == ('obr', 'ui', 'mur'))
+    assert obr > readings[0][1]
+
+
+def test_a_resolution_with_no_nucleus_is_skipped(
+    profile: OrthographyProfile, rules: SyllableRules
+) -> None:
+    """A glide-only resolution contributes no division, and the nucleus reading survives."""
+    lattice = divisions(normalise('iqu', profile), profile, rules)
+    assert lattice.divisions

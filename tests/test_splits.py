@@ -17,6 +17,18 @@ def _profiles() -> dict[tuple[str, str], Counter[str]]:
     return profiles
 
 
+def test_a_meter_with_one_work_is_not_held_out() -> None:
+    """A meter that only one work carries keeps that work in training."""
+    profiles = {
+        ('Epicus', 'Carmen 0'): Counter({'hexameter': 1000}),
+        ('Epicus', 'Carmen 1'): Counter({'hexameter': 1000}),
+        ('Comicus', 'Fabula 0'): Counter({'ia6': 400}),
+        ('Comicus', 'Fabula 1'): Counter({'tr7': 100}),
+    }
+    split = select_transfer_split(profiles)
+    assert ('Comicus', 'Fabula 1') not in split
+
+
 def test_the_split_is_about_a_tenth_of_the_corpus() -> None:
     """The holdout lands near the requested share by line count."""
     profiles = _profiles()
