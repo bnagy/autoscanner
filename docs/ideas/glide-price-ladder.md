@@ -44,10 +44,16 @@ each `i` or `u` as a consonant at the head of a word and inside it, and `autosca
 the share into a price on the same curve as the pair table. With the table loaded, the Epodes lose
 four lines of gold agreement (336 to 332) and the Aeneid forty-nine (9,799 to 9,750), while Seneca's
 `ia6g` gains nine (1,431 to 1,440); pricing only the consonantal role loses the Epodes one and the
-senarii six. The table is therefore off by default and available with `--roles`. The likeliest
-reason it loses is the capital spelling, which prints `I` for both the vowel and the consonant, so
-the counts should be read from the gold division rather than the printed letter before the price is
-tried again.
+senarii six. The table is therefore off by default and available with `--roles`.
+
+A retry that read the role from the gold division instead of the spelling was tried the same day
+and did not produce a usable table. The division gives syllable boundaries, not the role: a
+consonantal `u` or `i` printed as a vowel can head or share the syllable of the vowel after it, so
+the division cannot tell the glide from a diphthong, and the counts it yields make almost every
+occurrence a vowel. The spelling remains the only direct evidence and is noisy at the capital `I`.
+What is still missing is a role signal in the corpus, or a count conditioned on the readings the
+scanner actually has to choose between, and a ladder over the role price; the raw share is not a
+price.
 
 ## What would settle it
 
