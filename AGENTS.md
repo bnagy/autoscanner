@@ -13,19 +13,24 @@ PATH is a conda base environment that lacks the scientific stack, so a bare `pyt
 development dependencies from that interpreter with
 `python -m pip install -e ".[dev]"`.
 
-Four gates must pass before anything is committed:
+Five gates must pass before anything is committed:
 
 ```
 ruff check .
 mypy
 pydoclint src
+lint-imports
 pytest
 ```
 
 Linting uses a broad rule set at a line length of 100, and static typing is
 `mypy --strict`. `pydoclint` enforces the docstring rule below: it checks that every
 documented argument exists in the signature, that no argument is left undocumented, and
-that a function which returns a value has a `Returns` section. Tests run against `src`
+that a function which returns a value has a `Returns` section. `lint-imports` checks the
+contracts in `pyproject.toml`: the library never imports a spike, nothing imports the CLI,
+the model, the character layer and the price table are leaves, the corpus readers do not
+depend on the scanners, and the library is a layered DAG from the CLI down to the model. A
+change that needs a new edge changes the contract, deliberately. Tests run against `src`
 through `pythonpath = ["src"]` in the project configuration, so no installation step is
 needed to run them.
 
@@ -55,6 +60,13 @@ per idea, once there is a measurement behind them. A note there states the probl
 its date, the options, what would settle the question and what done would look like. Taking one up
 means moving it to a design note and an ADR and deleting the idea, so that the directory stays a list
 of open observations rather than a second plan.
+
+An experimental branch is cleaned before it is merged. The cleanup removes what was written twice,
+and the duplication report is how the pass finds it:
+`/Users/ben/venv/py314/bin/python -m pylint --disable=all --enable=duplicate-code --score=n src spike`
+prints each block of similar lines and the places it repeats. The report is a step in the cleanup
+rather than a gate, because two functions can be parallel without being one function; each block is
+either shared or left with the reason it stands.
 
 Contact with the maintainers and data providers is the project lead's to raise. Do not propose
 reaching out to them, and do not draft correspondence to them.

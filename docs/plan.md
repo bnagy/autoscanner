@@ -296,7 +296,7 @@ named profiles (ADR 0012), and an error taxonomy that names the kind of each div
 that counts toward the gate until it is in `src` with tests, and the gate still wants k-best, the
 label mapping and the lattice comparison. Experiment lives in `spike/` by design: it is where an
 approach is tried and measured, and a milestone counts only what has moved into `src` with tests
-and four green gates.
+and five green gates.
 
 **M4 — review app.** Verse list with the corpus's colour conventions; candidate scansions;
 trace view naming the rule, lexicon entry or licence behind each decision; adjudication
