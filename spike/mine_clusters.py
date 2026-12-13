@@ -18,63 +18,13 @@ restatement of the work being scanned.
 
 from __future__ import annotations
 
-import argparse
-import datetime
 import json
 import sys
-import unicodedata
 from collections import Counter
 from itertools import pairwise
 from pathlib import Path
 
-from autoscanner.text import VOWELS
-
-#: The works whose evidence is left out, so that the table can be measured against them.
-EXCLUDED: frozenset[tuple[str, str]] = frozenset({('Vergil', 'Aeneid')})
-
-
-def _fold(text: str) -> str:
-    """Return a word's letters, normalised and without macra.
-
-    Args:
-        text: The word as printed.
-
-    Returns:
-        Its letters, with `v` folded to `u`, `j` to `i` and every mark dropped.
-    """
-    text = unicodedata.normalize('NFD', text.lower())
-    text = ''.join(char for char in text if not unicodedata.combining(char))
-    return ''.join({'v': 'u', 'j': 'i'}.get(char, char) for char in text if char.isalpha())
-
-
-def _coda(part: str) -> str:
-    """Return the consonants that close a syllable.
-
-    Args:
-        part: One syllable, as normalised letters.
-
-    Returns:
-        Its trailing consonants, which are the letters after its last vowel.
-    """
-    index = len(part)
-    while index and part[index - 1] not in VOWELS:
-        index -= 1
-    return part[index:]
-
-
-def _onset(part: str) -> str:
-    """Return the consonants that open a syllable.
-
-    Args:
-        part: One syllable, as normalised letters.
-
-    Returns:
-        Its leading consonants, which are the letters before its first vowel.
-    """
-    index = 0
-    while index < len(part) and part[index] not in VOWELS:
-        index += 1
-    return part[:index]
+import mining
 
 
 def mine(artefact: Path) -> tuple[Counter, Counter]:
@@ -93,20 +43,24 @@ def mine(artefact: Path) -> tuple[Counter, Counter]:
         for raw in handle:
             record = json.loads(raw)
             poem = record['poem']
-            if (poem['author'], poem['work']) in EXCLUDED:
+            if (poem['author'], poem['work']) in mining.EXCLUDED:
                 continue
             for segment in record['line']['segments']:
                 for word in segment['words']:
-                    letters = _fold(word['text'])
-                    parts = [part for part in (_fold(s['text']) for s in word['syllables']) if part]
+                    letters = mining.folded(word['text'])
+                    parts = [
+                        part
+                        for part in (mining.folded(s['text']) for s in word['syllables'])
+                        if part
+                    ]
                     if not parts or ''.join(parts) != letters or len(parts) < 2:
                         continue
                     for left, right in pairwise(parts):
-                        coda, onset = _coda(left), _onset(right)
-                        run = coda + onset
+                        closed, opened = mining.coda_of(left), mining.onset_of(right)
+                        run = closed + opened
                         if not run:
                             continue
-                        totals[(run, len(coda))] += 1
+                        totals[(run, len(closed))] += 1
                         runs[run] += 1
     return totals, runs
 
@@ -122,8 +76,6 @@ def write(totals: Counter, runs: Counter, out: Path) -> dict[str, object]:
     Returns:
         The manifest, as written.
     """
-    out.mkdir(parents=True, exist_ok=True)
-    path = out / 'clusters.jsonl'
     rows = []
     for key in sorted(totals):
         run, coda = key
@@ -136,24 +88,15 @@ def write(totals: Counter, runs: Counter, out: Path) -> dict[str, object]:
                 'source': 'the corpus outside Vergil/Aeneid, every line',
             }
         )
-    text = ''.join(json.dumps(row, ensure_ascii=False) + '\n' for row in rows)
-    path.write_text(text, encoding='utf-8')
-    manifest = {
-        'generator': 'spike/mine_clusters.py',
-        'schema': 1,
-        'written': datetime.datetime.now(tz=datetime.UTC).isoformat(timespec='seconds'),
-        'artefact': {
-            'name': 'clusters.jsonl',
-            'bytes': len(text.encode('utf-8')),
-        },
-        'runs': len(runs),
-        'cuts': len(rows),
-        'tokens': sum(runs.values()),
-    }
-    (out / 'manifest.json').write_text(
-        json.dumps(manifest, indent=2, ensure_ascii=False) + '\n', encoding='utf-8'
+    return mining.write(
+        out,
+        'clusters.jsonl',
+        rows,
+        generator='spike/mine_clusters.py',
+        runs=len(runs),
+        cuts=len(rows),
+        tokens=sum(runs.values()),
     )
-    return manifest
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -165,11 +108,10 @@ def main(argv: list[str] | None = None) -> int:
     Returns:
         The process exit status.
     """
-    parser = argparse.ArgumentParser(
-        description='Record how the corpus shares each run of consonants between two syllables.'
+    parser = mining.base_parser(
+        description='Record how the corpus shares each run of consonants between two syllables.',
+        out=Path('artefacts/clusters-corpus'),
     )
-    parser.add_argument('--artefact', type=Path, default=Path('artefacts/gold'))
-    parser.add_argument('--out', type=Path, default=Path('artefacts/clusters-corpus'))
     args = parser.parse_args(argv)
 
     totals, runs = mine(args.artefact)
