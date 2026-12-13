@@ -37,6 +37,7 @@ from decoder import START_BEFORE
 
 from autoscanner import prices
 from autoscanner.model import Weight
+from autoscanner.nuclei import NucleusChoice
 from autoscanner.text import VOWELS
 
 if TYPE_CHECKING:
@@ -125,7 +126,8 @@ def pair_cost(token: Token, option: Option, nuclei: Nuclei) -> int:
             if pair[0] == 'u' and absolute and letters[absolute - 1] == 'q':
                 continue
             final = index == last and place + 2 == len(spelt) and option.elision is None
-            total += nuclei.weight_cost(pair, final, weight) or 0
+            chosen = NucleusChoice.HEAVY if weight is Weight.LONG else NucleusChoice.LIGHT
+            total += nuclei.charge(pair, final, chosen) or 0
         offset += len(spelt)
     return total
 

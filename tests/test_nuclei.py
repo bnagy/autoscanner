@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from autoscanner.nuclei import Nuclei, NucleiError, NucleusPair
+from autoscanner.nuclei import Nuclei, NucleiError, NucleusChoice, NucleusPair
 from autoscanner.prices import NUCLEUS_MAX_COST
 
 
@@ -27,19 +27,44 @@ def record(letters: str, final: bool, tokens: int, joined: int) -> dict[str, obj
 def test_a_pair_the_corpus_always_joins_is_free(tmp_path: Path) -> None:
     """A join the corpus makes on every token costs nothing."""
     table = Nuclei.load(write(tmp_path, [record('ae', False, 10, 10)]))
-    assert table.cost('ae', False) == 0
+    assert table.charge('ae', False, NucleusChoice.JOINED) == 0
 
 
 def test_a_pair_the_corpus_never_joins_costs_the_ceiling(tmp_path: Path) -> None:
     """A join the corpus never makes costs the whole of the ceiling."""
     table = Nuclei.load(write(tmp_path, [record('io', False, 10, 0)]))
-    assert table.cost('io', False) == NUCLEUS_MAX_COST
+    assert table.charge('io', False, NucleusChoice.JOINED) == NUCLEUS_MAX_COST
 
 
 def test_a_pair_is_charged_in_proportion_to_the_share_that_divides_it(tmp_path: Path) -> None:
     """Three tokens in four dividing a pair leaves a quarter of the ceiling."""
     table = Nuclei.load(write(tmp_path, [record('ui', False, 4, 1)]))
-    assert table.cost('ui', False) == round(NUCLEUS_MAX_COST * 0.75)
+    assert table.charge('ui', False, NucleusChoice.JOINED) == round(NUCLEUS_MAX_COST * 0.75)
+
+
+def test_a_split_is_charged_in_proportion_to_the_share_that_joins(tmp_path: Path) -> None:
+    """A split at a word's head is charged the share of the corpus that keeps the pair whole."""
+    table = Nuclei.load(
+        write(
+            tmp_path,
+            [{'letters': 'eu', 'final': False, 'tokens': 4, 'joined': 3, 'initial': True}],
+        )
+    )
+    assert table.charge('eu', False, NucleusChoice.SPLIT, initial=True) == round(
+        NUCLEUS_MAX_COST * 0.75
+    )
+
+
+def test_the_weight_a_join_took_is_charged_by_the_share_of_the_other(tmp_path: Path) -> None:
+    """A heavy join pays the share of the light ones, and a light join the share of the heavy."""
+    table = Nuclei.load(
+        write(
+            tmp_path,
+            [record('ui', False, 10, 10) | {'heavy': 8, 'light': 2}],
+        )
+    )
+    assert table.charge('ui', False, NucleusChoice.HEAVY) == round(NUCLEUS_MAX_COST * 0.2)
+    assert table.charge('ui', False, NucleusChoice.LIGHT) == round(NUCLEUS_MAX_COST * 0.8)
 
 
 def test_the_position_asked_for_is_tried_first_and_the_other_stands_in(tmp_path: Path) -> None:
@@ -51,12 +76,12 @@ def test_the_position_asked_for_is_tried_first_and_the_other_stands_in(tmp_path:
 def test_a_pair_the_corpus_never_shows_is_unknown_rather_than_free(tmp_path: Path) -> None:
     """Silence is not a price of nothing, so an absent pair returns None."""
     table = Nuclei.load(write(tmp_path, [record('ae', False, 10, 10)]))
-    assert table.cost('eu', False) is None
+    assert table.charge('eu', False, NucleusChoice.JOINED) is None
 
 
 def test_an_absent_artefact_knows_nothing(tmp_path: Path) -> None:
     """A directory with no nuclei file is an empty table, not an error."""
-    assert Nuclei.load(tmp_path).cost('ae', False) is None
+    assert Nuclei.load(tmp_path).charge('ae', False, NucleusChoice.JOINED) is None
 
 
 def test_a_malformed_record_is_a_load_error(tmp_path: Path) -> None:
