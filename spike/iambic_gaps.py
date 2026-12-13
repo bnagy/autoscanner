@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import TextIO
 
 import scan_aeneid as sa
+from gap_marks import Marks, marks_path
 from mismatches import (
     Cell,
     _alignment,
@@ -602,6 +603,8 @@ def report(stream: TextIO, lines: list[str], counters: Counter[str], work: str) 
         print(f'  {kind:<7} {found:6d}  {found / total:8.4%}', file=stream)
     stated = counters['metra']
     print(f'  {"metra stated":<22} {stated:6d}  {stated / total:8.4%}', file=stream)
+    marked = counters['marked']
+    print(f'  {"marked off":<22} {marked:6d}  {marked / total:8.4%}', file=stream)
     print('meter', file=stream)
     print('  x is either weight, S heavy, w light, | ends a metron', file=stream)
     print('  a dot is the second short of a resolution: two syllables, one position', file=stream)
@@ -662,8 +665,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--meter', default='iambic_strophe')
     parser.add_argument('--limit', type=int, default=0, help='how many disagreements to print')
     parser.add_argument('--all', action='store_true', help='print the lines that agree as well')
+    parser.add_argument(
+        '--marks',
+        type=Path,
+        default=None,
+        help='the review marks beside the scan, `artefacts/<scan>.marks.json` by default',
+    )
+    parser.add_argument(
+        '--grammar',
+        action='store_true',
+        help='read the grammar-only lines again, leaving only the gold errors out',
+    )
     parser.add_argument('--out', type=Path, default=Path('artefacts/epodes-gaps.txt'))
     args = parser.parse_args(argv)
+    marks = Marks.load(args.marks if args.marks is not None else marks_path(args.scan))
 
     records = read_scan(args.scan)
     gold = [
@@ -682,6 +697,10 @@ def main(argv: list[str] | None = None) -> int:
     printed: list[str] = []
     for record, poem, (_book, line) in zip(records, numbers, gold, strict=True):
         counters['lines'] += 1
+        key = f'{args.work} {poem}.{record["line"]}'
+        if marks.excluded(key, args.grammar):
+            counters['marked'] += 1
+            continue
         name = METRA_NAME[line.index % 2]
         block, kind = blocks(record, line, str(record['line']), f'{args.work} {poem}', name)
         counters[kind] += 1

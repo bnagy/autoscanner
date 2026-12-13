@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import scan_aeneid as sa
+from gap_marks import Marks, marks_path
 
 from autoscanner.counts import COUNTS_NAME, Count, Counts
 from autoscanner.evaluate import DIVERGENCES, divergence
@@ -748,6 +749,7 @@ def summary(counters: Counter[str], sources: list[str], work: str) -> list[str]:
     for kind, label in DIVERGENCES:
         out.append(f'    {label:<48} {counters[f"first:{kind}"]:6d}')
     out.append(f'    {"one vowel pair the corpus divides either way":<48} {forgiven:6d}')
+    out.append(f'    {"marked off by the review":<48} {counters["marked"]:6d}')
     out.append('')
     out.append('  what the artefacts hold about the word the first difference falls on')
     for kind, label in (
@@ -822,7 +824,19 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument('--counts', type=Path, default=None, help='counts artefact directory')
     parser.add_argument('--names', type=Path, default=None, help='names artefact directory')
+    parser.add_argument(
+        '--marks',
+        type=Path,
+        default=None,
+        help='the review marks beside the scan, `artefacts/<scan>.marks.json` by default',
+    )
+    parser.add_argument(
+        '--grammar',
+        action='store_true',
+        help='read the grammar-only lines again, leaving only the gold errors out',
+    )
     args = parser.parse_args(argv)
+    marks = Marks.load(args.marks if args.marks is not None else marks_path(args.scan))
 
     if args.scan is None:
         args.scan = sa.scan_path(args.work)
@@ -871,6 +885,9 @@ def main(argv: list[str] | None = None) -> int:
             gold = str(record['gold']['marks'])
             second = ped_seq.get(key, '')
             counters['lines'] += 1
+            if marks.excluded(f'{record["book"]}.{record["line"]}', args.grammar):
+                counters['marked'] += 1
+                continue
             counters[f'status:{record["status"]}'] += 1
             gold_ok = sa.agree(ours, gold)
             ped_ok = bool(second) and sa.agree(ours, second)
