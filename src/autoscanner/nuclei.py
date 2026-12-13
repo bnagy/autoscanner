@@ -15,9 +15,9 @@ choice entails: `ui` is heavy in almost every token where it is one nucleus, so 
 rare reading and costs accordingly.
 
 The table is knowledge about the language rather than a preference about readings, and it is read as
-a price: the charge for a join is the ceiling in proportion to the share of the corpus that divides
-the pair, so a join the corpus never makes costs the whole of it and `ae` costs nothing. It never
-forbids a reading, because a line may need one the corpus does not show.
+a price: each choice is charged the ceiling in proportion to the share of the corpus that made the
+other choice, so a join the corpus never makes costs the whole of it and `ae` costs nothing. It
+never forbids a reading, because a line may need one the corpus does not show.
 """
 
 from __future__ import annotations
@@ -25,10 +25,10 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 
 from autoscanner import prices
-from autoscanner.model import Weight
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +69,20 @@ class NucleiError(Exception):
     """A nuclei artefact omits something the loader refuses to guess."""
 
 
+class NucleusChoice(StrEnum):
+    """What a reading did with a pair of adjacent vowel letters.
+
+    A join puts both letters inside one syllable and a split puts a boundary between them. A joined
+    pair also took a weight, and the two weights are separate choices because the corpus's record of
+    them differs: a diphthong is heavy and a glide leaves the vowel's own length.
+    """
+
+    JOINED = 'joined'
+    SPLIT = 'split'
+    HEAVY = 'heavy'
+    LIGHT = 'light'
+
+
 @dataclass(frozen=True, slots=True)
 class Nuclei:
     """What the corpus does with each pair of adjacent vowels, and what joining one costs."""
@@ -101,69 +115,53 @@ class Nuclei:
                 return self.entries[key]
         return None
 
-    def cost(self, pair: str, final: bool) -> int | None:
-        """Return what joining *pair* costs, or None when the corpus has nothing to say.
+    def charge(
+        self,
+        pair: str,
+        final: bool,
+        choice: NucleusChoice,
+        initial: bool = False,
+        after: str = '',
+    ) -> int | None:
+        """Return what the table charges a reading for the choice it made about a pair.
 
-        Args:
-            pair: The two letters.
-            final: Whether the pair ends its word.
-
-        Returns:
-            The price, in proportion to the share of the corpus that puts a boundary between the
-            two letters.
-        """
-        entry = self.of(pair, final)
-        if entry is None:
-            return None
-        share = float((1 - entry.share) ** prices.NUCLEUS_EXPONENT)
-        return round(prices.NUCLEUS_MAX_COST * share)
-
-
-    def split_cost(self, pair: str, final: bool, after: str = '') -> int | None:
-        """Return what dividing *pair* costs where it opens a word.
-
-        A pair the corpus keeps inside one syllable is one a division should not part, and the
-        price is the share of the corpus that keeps it whole: `eu` before a consonant is one
-        nucleus in every token the corpus has, and `eum` is two syllables in most of them.
-
-        Args:
-            pair: The two letters.
-            final: Whether the pair ends its word.
-            after: The letter that follows the pair, which separates `Eur-` from `eum`.
-
-        Returns:
-            The price, in proportion to the share of the corpus that keeps the pair whole, or
-            None when the corpus has nothing to say.
-        """
-        entry = self.of(pair, final, initial=True, after=after)
-        if entry is None:
-            return None
-        return round(prices.NUCLEUS_MAX_COST * entry.share)
-
-    def weight_cost(self, pair: str, final: bool, weight: Weight) -> int | None:
-        """Return what joining *pair* with *weight* costs.
+        Every choice is charged the same way: the ceiling in proportion to how strongly the corpus
+        supports the choice the reading did not make. The share that divides a pair prices joining
+        it, the share that keeps it whole prices splitting it, and the share of the opposite weight
+        prices the weight a join took. One conversion turns that share into a charge, so the choices
+        cannot drift apart; the exponent sharpens all of them and is 1.0 at the default.
 
         A joined pair is a diphthong when its syllable is heavy and a vowel with a glide before it
         when it is light, and the corpus's own weights say how often each reading is right: `ui` is
         heavy in almost every token where it is one nucleus, so the light reading is the rare one
-        and pays for it. This is the charge a reading owes for the weight its join entails, which
-        is what keeps a glide from being bought merely because it is cheap to make.
+        and pays for it. That is the charge a reading owes for the weight its join entails, which
+        keeps a glide from being bought merely because it is cheap to make.
 
         Args:
             pair: The two letters.
             final: Whether the pair ends its word.
-            weight: The weight the reading gives the syllable.
+            choice: What the reading did: joined, split, joined and heavy, or joined and light.
+            initial: Whether the pair opens its word, which the table records separately and which
+                a split asks for today.
+            after: The letter that follows an initial pair, or an empty string.
 
         Returns:
-            The price, in proportion to the share of the corpus that weighs the joined syllable the
-            other way, or None when the corpus has weighed no such syllable.
+            The charge, or None when the corpus has nothing to say about the pair at that position,
+            or has weighed no joined syllable for a weight that asks for one.
         """
-        entry = self.of(pair, final)
-        if entry is None or not entry.weighed:
+        entry = self.of(pair, final, initial=initial, after=after)
+        if entry is None:
             return None
-        count = entry.heavy if weight is Weight.LONG else entry.light
-        share = count / entry.weighed
-        price: float = prices.NUCLEUS_MAX_COST * (1 - share) ** prices.NUCLEUS_EXPONENT
+        if choice is NucleusChoice.JOINED:
+            support = 1.0 - entry.share
+        elif choice is NucleusChoice.SPLIT:
+            support = entry.share
+        elif not entry.weighed:
+            return None
+        else:
+            taken = entry.heavy if choice is NucleusChoice.HEAVY else entry.light
+            support = 1.0 - taken / entry.weighed
+        price: float = prices.NUCLEUS_MAX_COST * support ** prices.NUCLEUS_EXPONENT
         return round(price)
 
     @classmethod

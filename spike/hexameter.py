@@ -85,7 +85,7 @@ from autoscanner import clitics as enclitics
 from autoscanner import prices
 from autoscanner.counts import Counts, cuts_of
 from autoscanner.model import Weight
-from autoscanner.nuclei import Nuclei
+from autoscanner.nuclei import Nuclei, NucleusChoice
 from autoscanner.orthography import (
     NormalisedWord,
     OrthographyProfile,
@@ -416,7 +416,9 @@ class Reader:
                 price = None
                 if self.nuclei is not None and following in VOWELS:
                     pair = letters[index : index + 2]
-                    price = self.nuclei.cost(pair, letters.endswith(pair))
+                    price = self.nuclei.charge(
+                        pair, letters.endswith(pair), NucleusChoice.JOINED
+                    )
                 if price is not None:
                     # A consonantal i or u before a vowel is the same merge a join prices, read with
                     # the consonant in the onset, so the corpus's share for the pair is the price of
@@ -437,7 +439,11 @@ class Reader:
                 # it anyway costs the Aeneid two lines in a two-thousand-line sample, measured
                 # 2026-12-11, because `oe` at 89% joined is charged two.
                 continue
-            price = self.nuclei.cost(pair, word.normalised.endswith(pair)) if self.nuclei else None
+            price = (
+                self.nuclei.charge(pair, word.normalised.endswith(pair), NucleusChoice.JOINED)
+                if self.nuclei
+                else None
+            )
             joins += prices.JOIN_COST if price is None else price
         letters = word.normalised
         geminates = sum(
@@ -458,7 +464,13 @@ class Reader:
             if pair[0] in VOWELS and pair[1] in VOWELS:
                 # A pair the corpus keeps whole wherever it opens a word is one a division
                 # should not part: `Eur-` is a diphthong and `e-um` is not.
-                price = self.nuclei.split_cost(pair, letters.endswith(pair), letters[2:3])
+                price = self.nuclei.charge(
+                    pair,
+                    letters.endswith(pair),
+                    NucleusChoice.SPLIT,
+                    initial=True,
+                    after=letters[2:3],
+                )
                 if price is not None:
                     opening = price
         return glides + joins + geminates + splits + opening
