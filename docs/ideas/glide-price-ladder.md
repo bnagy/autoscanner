@@ -48,12 +48,14 @@ senarii six. The table is therefore off by default and available with `--roles`.
 
 A retry that read the role from the gold division instead of the spelling was tried the same day
 and did not produce a usable table. The division gives syllable boundaries, not the role: a
-consonantal `u` or `i` printed as a vowel can head or share the syllable of the vowel after it, so
-the division cannot tell the glide from a diphthong, and the counts it yields make almost every
-occurrence a vowel. The spelling remains the only direct evidence and is noisy at the capital `I`.
-What is still missing is a role signal in the corpus, or a count conditioned on the readings the
-scanner actually has to choose between, and a ladder over the role price; the raw share is not a
-price.
+consonantal `u` or `i` can share the syllable of the vowel after it, so the division cannot tell the
+glide from a diphthong. The spelling, by contrast, is reliable: the corpus prints `j` and `v` for
+the consonant at the head of a word, inside it and in names (`Juppiter`, `Jovis`, `Venus`), and the
+only `I` before a vowel is a Greek name or `iit`; lowercase text does the same (`jam`, `vel`). The
+failure is therefore in the price, not the evidence: a share over every occurrence is not the price
+of the choice the scanner faces, and the flat amounts were fitted to the corpora. What is still
+missing is a count conditioned on the readings the scanner actually has to choose between, and a
+ladder over the role price; the raw share is not a price.
 
 ## What would settle it
 
