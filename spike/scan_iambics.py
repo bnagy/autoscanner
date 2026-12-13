@@ -87,9 +87,11 @@ def measure(
         if rerank:
             scan = hexameter.scan_line(tokens, scan_reader, alternatives=3)
             if scan_reader.nuclei is not None:
-                scan = audit.rerank(scan, tokens, scan_reader.nuclei)
+                scan = audit.rerank(scan, tokens, scan_reader.nuclei, scan_reader.roles)
         else:
-            scan = hexameter.scan_line(tokens, scan_reader, boundary=audit.advance)
+            scan = hexameter.scan_line(
+                tokens, scan_reader, boundary=audit.boundary(scan_reader.roles)
+            )
         counts[f'status:{scan.status}'] += 1
         ours = marks_of([weight for option in scan.options for weight in option.weights])
         theirs = sa.gold_marks(line)
@@ -143,6 +145,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--counts', type=Path, default=None)
     parser.add_argument('--clusters', type=Path, default=None)
     parser.add_argument('--nuclei', type=Path, default=None)
+    parser.add_argument('--roles', type=Path, default=None)
     parser.add_argument('--finals', type=Path, default=None)
     parser.add_argument('--quantities', type=Path, default=None)
     parser.add_argument(
@@ -253,7 +256,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         '--without',
         default='',
-        help='artefacts a run is to ignore, comma separated: counts, clusters, nuclei, quantities',
+        help=(
+            'artefacts a run is to ignore, comma separated: counts, clusters, nuclei, roles, '
+            'quantities'
+        ),
     )
     args = parser.parse_args(argv)
     PARITY.clear()
@@ -289,6 +295,7 @@ def main(argv: list[str] | None = None) -> int:
             counts=args.counts,
             clusters=args.clusters,
             nuclei=args.nuclei,
+            roles=args.roles,
             finals=args.finals,
             quantities=args.quantities,
             charge=args.quantities_charge,

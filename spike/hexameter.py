@@ -102,6 +102,7 @@ from autoscanner.quantity import (
 from autoscanner.quantity import (
     Reading as Evidence,
 )
+from autoscanner.roles import Roles
 from autoscanner.syllabify import (
     Clusters,
     Division,
@@ -180,6 +181,7 @@ class Reader:
         nuclei: Nuclei | None = None,
         clusters: Clusters | None = None,
         entails: bool = False,
+        roles: Roles | None = None,
     ) -> None:
         """Store the knowledge a reading is built from.
 
@@ -196,6 +198,8 @@ class Reader:
             clusters: The corpus's record of each run of consonants, which prices a coda.
             entails: Whether each reading pays what its vowel pairs entail as it is built, so that
                 the search optimises the charge rather than a re-rank adding it afterwards.
+            roles: The corpus's record of what an `i` or `u` is at each position, which prices the
+                choice between the two roles, or None to price it with the flat amounts.
         """
         self.profiles = profiles
         self.rules = rules
@@ -207,6 +211,7 @@ class Reader:
         self.nuclei = nuclei
         self.clusters = clusters
         self.entails = entails
+        self.roles = roles
         self._index = enclitics.SetIndex(lexicon.entries)
         self._cache: dict[str, tuple[Reading, ...]] = {}
 
@@ -299,7 +304,13 @@ class Reader:
                         if split
                         else (*weighting.rules, *charged)
                     )
-                    licence = 0 if (0 in hard or not opens) else prices.VOWEL_ONSET_COST
+                    if 0 in hard or not opens:
+                        licence = 0
+                    elif self.roles is not None:
+                        onset = self.roles.charge(word.normalised[:1], True, False)
+                        licence = prices.VOWEL_ONSET_COST if onset is None else onset
+                    else:
+                        licence = prices.VOWEL_ONSET_COST
                     out.append(
                         Reading(
                             syllables=weighting.syllables,
@@ -411,23 +422,32 @@ class Reader:
         letters = word.normalised
         glides = 0
         for index, (before, after) in enumerate(zip(open_roles, division.roles, strict=True)):
-            if before == 'ambiguous' and after == 'consonant':
-                following = letters[index + 1 : index + 2]
-                price = None
-                if self.nuclei is not None and following in VOWELS:
-                    pair = letters[index : index + 2]
-                    price = self.nuclei.charge(
-                        pair, letters.endswith(pair), NucleusChoice.JOINED
-                    )
+            if before != 'ambiguous':
+                continue
+            letter = letters[index]
+            if self.roles is not None:
+                price = self.roles.charge(letter, index == 0, after == 'consonant')
                 if price is not None:
-                    # A consonantal i or u before a vowel is the same merge a join prices, read with
-                    # the consonant in the onset, so the corpus's share for the pair is the price of
-                    # the merge whichever of the two readings takes it.
                     glides += price
-                elif index == 0:
-                    glides += prices.GLIDE_ONSET_COST
-                else:
-                    glides += prices.GLIDE_I_COST if letters[index] == 'i' else prices.GLIDE_U_COST
+                    continue
+            if after != 'consonant':
+                continue
+            following = letters[index + 1 : index + 2]
+            price = None
+            if self.nuclei is not None and following in VOWELS:
+                pair = letters[index : index + 2]
+                price = self.nuclei.charge(
+                    pair, letters.endswith(pair), NucleusChoice.JOINED
+                )
+            if price is not None:
+                # A consonantal i or u before a vowel is the same merge a join prices, read with
+                # the consonant in the onset, so the corpus's share for the pair is the price of
+                # the merge whichever of the two readings takes it.
+                glides += price
+            elif index == 0:
+                glides += prices.GLIDE_ONSET_COST
+            else:
+                glides += prices.GLIDE_I_COST if letter == 'i' else prices.GLIDE_U_COST
         joins = 0
         for rule in division.rules:
             if not rule.startswith('join:'):

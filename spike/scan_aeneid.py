@@ -56,6 +56,7 @@ from autoscanner.model import Line, Weight
 from autoscanner.oracles import PedecertoWord, agree, load_pedecerto
 from autoscanner.orthography import KB_ROOT, OrthographyProfiles, load_profile
 from autoscanner.quantity import Lexicon, load_position_rules
+from autoscanner.roles import Roles
 from autoscanner.syllabify import load_rules
 
 #: The author and work this experiment is about unless the caller names another.
@@ -248,6 +249,7 @@ def run_meta(args: argparse.Namespace) -> dict[str, Any]:
             'names': None if args.names is None else str(args.names),
             'clusters': None if args.clusters is None else str(args.clusters),
             'nuclei': None if args.nuclei is None else str(args.nuclei),
+            'roles': None if args.roles is None else str(args.roles),
         },
     }
 
@@ -333,7 +335,7 @@ def measure(
     """
     counts: Counter[str] = Counter()
     wrong: Counter[str] = Counter()
-    boundary = audit.advance if entails else None
+    boundary = audit.boundary(reader.roles) if entails else None
     with out.open('w', encoding='utf-8') as handle:
         for book, line in lines:
             counts['lines'] += 1
@@ -612,6 +614,7 @@ class ReaderSettings:
     names: Path | None = None
     clusters: Path | None = None
     nuclei: Path | None = None
+    roles: Path | None = None
     finals: Path | None = None
     quantities: Path | None = None
     charge: float = CHARGE
@@ -696,6 +699,7 @@ def reader(settings: ReaderSettings) -> tuple[hexameter.Reader, Informed | None]
         clusters=(
             hexameter.Clusters.load(settings.clusters) if settings.clusters is not None else None
         ),
+        roles=Roles.load(settings.roles) if settings.roles is not None else None,
         entails=settings.entails,
     )
     return scan_reader, informed
@@ -826,7 +830,7 @@ def main(argv: list[str] | None = None) -> int:
         default='',
         help=(
             'artefacts a run is to ignore, comma separated: counts, names, clusters, nuclei, '
-            'quantities'
+            'roles, quantities'
         ),
     )
     parser.add_argument('--names', type=Path, default=None, help='names artefact directory')
@@ -861,6 +865,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         '--nuclei', type=Path, default=None, help='the nuclei artefact, which prices a joined pair'
+    )
+    parser.add_argument(
+        '--roles',
+        type=Path,
+        default=None,
+        help='the roles artefact, which prices an i or u by the role the corpus gives it',
     )
     parser.add_argument(
         '--clusters',
@@ -933,6 +943,7 @@ def main(argv: list[str] | None = None) -> int:
             names=args.names,
             clusters=args.clusters,
             nuclei=args.nuclei,
+            roles=args.roles,
             quantities=args.quantities,
             charge=args.quantities_charge,
             gate=args.quantities_gate,
