@@ -19,7 +19,7 @@ the plan's §2 lists. The five gates are green at the head: `ruff check .`, `myp
 
 The figures to preserve, each with the last position of the verse free: the Epodes agree on 336
 lines of 366 (91.80%, with 27 wrong on a weight and 3 on a count); the Aeneid on 9,799 of 9,896
-(99.01%), digest `7ce9cb56…`; the senarii outside comedy on 8,558 of 10,826 (79.05%), of which
+(99.01%), digest `e9c9a3dc…`; the senarii outside comedy on 8,558 of 10,826 (79.05%), of which
 Seneca's 8,510 lines give 7,329 (86.12%). Part of the suite is the inference module's tests and the
 Aeneid lock, which is re-blessed in each PR that moves it, in the same commit.
 
@@ -141,9 +141,11 @@ that label needs and prints one row per author; `--meter ia4`, the default, give
 each pair of vowel letters inside one syllable the share of the corpus that weighs it the other way,
 and charges a consonant that should have closed the syllable before it: a printed `v` or `j` after a
 light syllable whose own coda holds one leaves the lengthening the position rule states unpaid, and
-the corpus takes that configuration heavy 24,006 times in 24,010 outside comedy. `scan_iambics.py`
-and `iambic_benchmark.py` ask the decoder for three parses and keep the cheapest once those charges
-are paid, and every parse in a record carries its audited score. The walk needs the role of each `u`
+the corpus takes that configuration heavy 24,006 times in 24,010 outside comedy. The charges are
+paid in the search by default: the pair charge when a reading is built and the failed lengthening at
+the boundary where two words meet, so the decoder optimises them rather than re-ranking its top
+three. `--rerank` keeps the old path for comparison, and the same walk scores a parse for the
+report. The walk needs the role of each `u`
 and `i` before a vowel, so a record now prints a consonantal one `v` or `j`, which is how the corpus
 itself spells them; 165 of the Epodes' 366 records and 5,156 of the Aeneid's 9,896 print one.
 

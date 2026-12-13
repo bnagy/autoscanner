@@ -122,13 +122,17 @@ def collect(
 
 
 def scan(
-    works: dict[tuple[str, str], list[Line]], scan_reader: hexameter.Reader
+    works: dict[tuple[str, str], list[Line]],
+    scan_reader: hexameter.Reader,
+    rerank: bool = False,
 ) -> dict[str, Tally]:
     """Read every work and hold the result to gold, by author.
 
     Args:
         works: The lines to read, grouped by author and work.
         scan_reader: The reader that turns a word into readings.
+        rerank: Whether to keep the three cheapest parses and re-rank them afterwards, instead of
+            paying what each reading's structures entail as the search runs.
 
     Returns:
         One tally per author.
@@ -141,9 +145,12 @@ def scan(
             tokens = [
             sa.token_of(sa.input_text(word.text), scan_reader.profiles) for word in line.words
         ]
-            found = hexameter.scan_line(tokens, scan_reader, alternatives=3)
-            if scan_reader.nuclei is not None:
-                found = audit.rerank(found, tokens, scan_reader.nuclei)
+            if rerank:
+                found = hexameter.scan_line(tokens, scan_reader, alternatives=3)
+                if scan_reader.nuclei is not None:
+                    found = audit.rerank(found, tokens, scan_reader.nuclei)
+            else:
+                found = hexameter.scan_line(tokens, scan_reader, boundary=audit.advance)
             ours = marks_of([weight for option in found.options for weight in option.weights])
             theirs = sa.gold_marks(line)
             resolved = len(ours) > POSITIONS[shape]
@@ -206,6 +213,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         '--meter', action='append', default=None, help='a corpus meter label to read, repeatable'
     )
+    parser.add_argument(
+        '--rerank',
+        action='store_true',
+        help="keep the three cheapest parses and re-rank them, instead of pricing inline",
+    )
     args = parser.parse_args(argv)
 
     meters = tuple(args.meter) if args.meter else DEFAULT
@@ -219,9 +231,10 @@ def main(argv: list[str] | None = None) -> int:
             quantities=Path('artefacts/quantities-corpus'),
             rules=True,
             corrections=True,
+            entails=not args.rerank,
         )
     )
-    report(scan(collect(args.artefact, meters), scan_reader), sys.stdout)
+    report(scan(collect(args.artefact, meters), scan_reader, args.rerank), sys.stdout)
     return 0
 
 

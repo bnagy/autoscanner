@@ -39,6 +39,31 @@ from autoscanner.model import Weight
 #: rather than fitted.
 Rank = int
 
+#: What a boundary price needs to know about the words before the one being placed: whether a live
+#: word has been seen, whether its last syllable could demand a lengthening from what follows, and
+#: the onsets the silent words since then have left behind.
+Before = tuple[bool, bool, str]
+
+#: What moving from one word to the next costs, and the state it leaves behind. The decoder knows
+#: nothing of the language, so a caller that wants the boundary priced supplies this.
+Boundary = Callable[[Before, Option], tuple[int, Before]]
+
+#: The state a boundary price starts from: no live word seen, nothing pending, no gap.
+START_BEFORE: Before = (False, False, '')
+
+
+def _no_boundary(before: Before, _option: Option) -> tuple[int, Before]:
+    """Return no charge and leave the state unchanged.
+
+    Args:
+        before: The state as it stood.
+        _option: The option about to be placed, which a run pricing nothing ignores.
+
+    Returns:
+        Zero and the state unchanged.
+    """
+    return 0, before
+
 
 #: The statuses a line may have, in the order the scanner tries them.
 OK = 'ok'
@@ -92,6 +117,7 @@ class Scan:
 def _solve(
     options: Sequence[Sequence[Option]],
     terminal: Callable[[meter.State, frozenset[int]], int | None],
+    boundary: Boundary | None = None,
 ) -> tuple[int, tuple[Option, ...]] | None:
     """Return the cheapest way to fill the template, or None when there is none.
 
@@ -107,11 +133,12 @@ def _solve(
         options: One tuple of options per word.
         terminal: What completing the template costs from a state and a set of word ends, or None if
             it cannot be filled.
+        boundary: What moving from one word to the next costs, or None to price nothing.
 
     Returns:
         The cost of the parse and the option chosen for each word, or None.
     """
-    found = _alternatives(options, terminal, 1)
+    found = _alternatives(options, terminal, 1, boundary)
     return found[0] if found else None
 
 
@@ -119,6 +146,7 @@ def _alternatives(
     options: Sequence[Sequence[Option]],
     terminal: Callable[[meter.State, frozenset[int]], int | None],
     wanted: int,
+    boundary: Boundary | None = None,
 ) -> list[tuple[Rank, tuple[Option, ...]]]:
     """Return the cheapest few ways to fill the template, cheapest first.
 
@@ -132,13 +160,17 @@ def _alternatives(
         terminal: What completing the template costs from a state and a set of word ends, or None if
             it cannot be filled.
         wanted: How many parses to keep.
+        boundary: What moving from one word to the next costs, or None to price nothing. Whatever of
+            the words before a transition the price depends on is carried beside the position, so
+            two paths that reach the same place with different histories are not merged.
 
     Returns:
         The parses, cheapest first; empty when the template cannot be filled.
     """
     count = len(options)
+    edge = boundary or _no_boundary
     memo: dict[
-        tuple[int, meter.State, Pending, Weight | None, frozenset[int]],
+        tuple[int, meter.State, Pending, Weight | None, frozenset[int], Before],
         list[tuple[Rank, tuple[Option, ...]]],
     ] = {}
 
@@ -148,13 +180,14 @@ def _alternatives(
         pending: Pending,
         last: Weight | None,
         met: frozenset[int],
+        before: Before,
     ) -> list[tuple[Rank, tuple[Option, ...]]]:
         if index == count:
             if pending != NONE:
                 return []
             closing = terminal(state, met)
             return [] if closing is None else [(closing, ())]
-        key = (index, state, pending, last, met)
+        key = (index, state, pending, last, met, before)
         if key in memo:
             return memo[key]
         found: list[tuple[Rank, tuple[Option, ...]]] = []
@@ -164,19 +197,21 @@ def _alternatives(
             following = meter.advance(state, option.weights)
             if following is None:
                 continue
+            charge, after = edge(before, option)
             seen = met
             if option.weights:
                 ends_at = next(iter(following))[1]
                 if ends_at in meter.BREAK_OFFSETS:
                     seen = met | {ends_at}
             ends = option.weights[-1] if option.weights else last
-            for rank, path in best(index + 1, following, _pending_for(option), ends, seen):
-                found.append((option.cost + rank, (option, *path)))
+            rest = best(index + 1, following, _pending_for(option), ends, seen, after)
+            for rank, path in rest:
+                found.append((option.cost + charge + rank, (option, *path)))
         found.sort(key=lambda item: item[0])
         memo[key] = found[:wanted]
         return memo[key]
 
-    return best(0, meter.START, NONE, None, frozenset())
+    return best(0, meter.START, NONE, None, frozenset(), START_BEFORE)
 
 
 
@@ -206,7 +241,9 @@ def fragment_cost(state: meter.State, ahead: int = 0) -> int:
     return found
 
 
-def _fragment(options: Sequence[Sequence[Option]]) -> tuple[int, tuple[Option, ...]] | None:
+def _fragment(
+    options: Sequence[Sequence[Option]], boundary: Boundary | None = None
+) -> tuple[int, tuple[Option, ...]] | None:
     """Return the cheapest parse of a line that is a fragment, or None when none places.
 
     A fragment is a verse whose words stop before the template is filled, so its last syllable
@@ -219,11 +256,12 @@ def _fragment(options: Sequence[Sequence[Option]]) -> tuple[int, tuple[Option, .
 
     Args:
         options: One tuple of options per word.
+        boundary: What moving from one word to the next costs, or None to price nothing.
 
     Returns:
         The cost of the parse and the option chosen for each word, or None when no parse places.
     """
-    whole = _solve(options, lambda state, _met: fragment_cost(state))
+    whole = _solve(options, lambda state, _met: fragment_cost(state), boundary)
     head, last = options[:-1], options[-1]
     originals: list[Option] = []
     trimmed: list[Option] = []
@@ -235,7 +273,7 @@ def _fragment(options: Sequence[Sequence[Option]]) -> tuple[int, tuple[Option, .
             replace(option, weights=option.weights[:-1], syllables=option.syllables[:-1])
         )
     open_end = (
-        _solve((*head, tuple(trimmed)), lambda state, _met: fragment_cost(state, 1))
+        _solve((*head, tuple(trimmed)), lambda state, _met: fragment_cost(state, 1), boundary)
         if trimmed
         else None
     )

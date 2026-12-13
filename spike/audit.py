@@ -11,10 +11,17 @@ position, so a parse that printed the consonant and not the lengthening owes `FA
 The walk reads the roles off the record, where a `u` or `i` the division read as a consonant is
 printed `v` or `j`. A pair that prints one of those is not a pair of vowels and pays nothing.
 
-It is a walk over an assembled parse rather than over a word, because the problem exists only once
-the words are laid against positions.
+The failure exists once a reading is chosen and the words are laid beside one another, not once they
+are laid against positions, so the checks are paid where those choices are made. The walk below
+scores an assembled parse, which is what the re-rank and a report read.
 
 The same walk is the measurement: run it over gold and the share of each weight is the price.
+
+The charges are paid in the search by default, the pair charge when a reading is built and the
+boundary charge when two readings meet, so the decoder optimises them. Measured 2026-12-13, that
+chooses the same weights as re-ranking the three cheapest parses over the Epodes and the Aeneid, and
+the same tallies over Seneca's `ia6g`, so the re-rank is kept as a comparison rather than as the
+runtime.
 
     /Users/ben/venv/py314/bin/python spike/scan_iambics.py --shape epode
 
@@ -26,6 +33,8 @@ import unicodedata
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
+from decoder import START_BEFORE
+
 from autoscanner import prices
 from autoscanner.model import Weight
 from autoscanner.text import VOWELS
@@ -33,7 +42,7 @@ from autoscanner.text import VOWELS
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from decoder import Scan
+    from decoder import Before, Scan
     from hexameter import Option, Token
 
     from autoscanner.nuclei import Nuclei
@@ -76,8 +85,8 @@ def _fold(text: str) -> str:
     return _letters(text)[1]
 
 
-def entail(tokens: Sequence[Token], options: Sequence[Option], nuclei: Nuclei) -> int:
-    """Return what a parse owes for the weights its vowel pairs took.
+def pair_cost(token: Token, option: Option, nuclei: Nuclei) -> int:
+    """Return what one word's reading owes for the weights its vowel pairs took.
 
     Each syllable is walked for an adjacent pair of printed vowel letters that sits inside it, and
     the pair's weight is charged against the share of the corpus that weighs it the other way. A
@@ -86,38 +95,38 @@ def entail(tokens: Sequence[Token], options: Sequence[Option], nuclei: Nuclei) -
     rule; the `u` of `qu` keeps its spelling and is skipped by the letter before it.
 
     Args:
-        tokens: The line's words, in order.
-        options: The reading chosen for each word.
+        token: The word as printed.
+        option: The reading chosen for it.
         nuclei: The corpus's record of each pair.
 
     Returns:
-        The charge, zero when no pair takes a weight the corpus rarely gives it.
+        The charge, zero when no pair takes a weight the corpus rarely gives it, and zero when the
+        reading no longer spells the word because one of its syllables elided.
     """
+    letters = _fold(token.text)
+    printed = [_letters(text)[0] for text in option.syllables]
+    folded = [_fold(text) for text in option.syllables]
+    if ''.join(folded) != letters:
+        # An elided syllable leaves letters the option no longer prints, so the pair positions
+        # cannot be read off the spelling; the word goes uncharged rather than misread.
+        return 0
     total = 0
-    for token, option in zip(tokens, options, strict=True):
-        letters = _fold(token.text)
-        printed = [_letters(text)[0] for text in option.syllables]
-        folded = [_fold(text) for text in option.syllables]
-        if ''.join(folded) != letters:
-            # An elided syllable leaves letters the option no longer prints, so the pair positions
-            # cannot be read off the spelling; the word goes uncharged rather than misread.
-            continue
-        offset = 0
-        last = len(printed) - 1
-        for index, (spelt, weight) in enumerate(zip(printed, option.weights, strict=True)):
-            if weight is Weight.UNKNOWN:
-                offset += len(spelt)
-                continue
-            for place in range(len(spelt) - 1):
-                pair = spelt[place : place + 2]
-                if pair[0] not in VOWELS or pair[1] not in VOWELS:
-                    continue
-                absolute = offset + place
-                if pair[0] == 'u' and absolute and letters[absolute - 1] == 'q':
-                    continue
-                final = index == last and place + 2 == len(spelt) and option.elision is None
-                total += nuclei.weight_cost(pair, final, weight) or 0
+    offset = 0
+    last = len(printed) - 1
+    for index, (spelt, weight) in enumerate(zip(printed, option.weights, strict=True)):
+        if weight is Weight.UNKNOWN:
             offset += len(spelt)
+            continue
+        for place in range(len(spelt) - 1):
+            pair = spelt[place : place + 2]
+            if pair[0] not in VOWELS or pair[1] not in VOWELS:
+                continue
+            absolute = offset + place
+            if pair[0] == 'u' and absolute and letters[absolute - 1] == 'q':
+                continue
+            final = index == last and place + 2 == len(spelt) and option.elision is None
+            total += nuclei.weight_cost(pair, final, weight) or 0
+        offset += len(spelt)
     return total
 
 
@@ -140,39 +149,57 @@ def _coda(text: str) -> str:
     return spelt[tail:]
 
 
-def failed(options: Sequence[Option]) -> int:
-    """Return what a parse owes for consonants it printed that should have closed a syllable.
+def advance(before: Before, option: Option) -> tuple[int, Before]:
+    """Return the charge one word's left boundary owes, and the state the word leaves.
 
-    A `v` or `j` at the start of a word is an onset of one consonant, and a light syllable before
-    it whose own coda holds one is heavy by position once the two are counted: the structure the
-    parse printed entails a heavy weight and the parse took a light one. A coda of none leaves a
-    single consonant between the vowels, which closes nothing, so that reading owes nothing.
-
-    A word that leaves no syllable behind between the two is passed over, because its own onset
-    would stand between them; where it has none, as when a vowel-initial word elides away, the
-    printed consonant is adjacent and is counted.
+    A `v` or `j` at the start of a word is an onset of one consonant, and a light syllable before it
+    whose own coda holds one is heavy by position once the two are counted: the structure the parse
+    printed entails a heavy weight and the parse took a light one. A coda of none leaves a single
+    consonant between the vowels, which closes nothing, so that reading owes nothing. A word that
+    leaves no syllable behind is passed over, because its own onset would stand between them; where
+    it has none, as when a vowel-initial word elides away, the printed consonant is adjacent and is
+    counted.
 
     Args:
-        options: The reading chosen for each word.
+        before: What the words before have left: whether a live word was seen, whether its last
+            syllable is light with a coda, and the onsets silent words have left in between.
+        option: The word's reading about to be placed.
 
     Returns:
-        The charge, `FAILED` for each light syllable a printed consonant should have closed.
+        The charge, and the state the option leaves.
     """
-    total = 0
-    before: Option | None = None
-    between = ''
+    seen, willing, between = before
+    if not option.weights:
+        gap = option.elision.onset if option.elision is not None else ''
+        return 0, (seen, willing, between + gap if seen else between)
+    spelt = _letters(option.syllables[0])[0] if option.syllables else ''
+    charge = FAILED if seen and willing and not between and spelt[:1] in ('v', 'j') else 0
+    last = option.syllables[-1] if option.syllables else ''
+    return charge, (True, option.weights[-1] is Weight.SHORT and bool(_coda(last)), '')
+
+
+def score(tokens: Sequence[Token], options: Sequence[Option], nuclei: Nuclei) -> int:
+    """Return everything a parse owes for the weights and roles its structures entail.
+
+    This is the walk the re-rank and the inline search share: one pass over the words for the vowel
+    pairs, and one boundary fold for the consonants that should have closed the syllable before.
+
+    Args:
+        tokens: The line's words, in order.
+        options: The reading chosen for each word.
+        nuclei: The corpus's record of each pair.
+
+    Returns:
+        The charge, zero when no structure entails a weight the parse did not take.
+    """
+    total = sum(
+        pair_cost(token, option, nuclei)
+        for token, option in zip(tokens, options, strict=True)
+    )
+    before = START_BEFORE
     for option in options:
-        if not option.weights:
-            if before is not None and option.elision is not None:
-                between += option.elision.onset
-            continue
-        spelt = _letters(option.syllables[0])[0] if option.syllables else ''
-        if before is not None and not between and spelt[:1] in ('v', 'j'):
-            last = before.syllables[-1] if before.syllables else ''
-            if before.weights[-1] is Weight.SHORT and _coda(last):
-                total += FAILED
-        before = option
-        between = ''
+        charge, before = advance(before, option)
+        total += charge
     return total
 
 
@@ -180,9 +207,8 @@ def rerank(scan: Scan, tokens: Sequence[Token], nuclei: Nuclei) -> Scan:
     """Return the parse of *scan* that costs least once its entailments are paid.
 
     The parses are the ones the decoder kept, and each is scored as its own cost plus what its
-    vowel pairs owe and what the consonants it printed should have closed. The winner becomes the
-    scan, with every parse carrying its audited score, so that a report can show what the re-rank
-    saw.
+    structures entail. The winner becomes the scan, with every parse carrying its audited score, so
+    that a report can show what the re-rank saw.
 
     Args:
         scan: The line as the decoder scanned it, with its alternatives.
@@ -196,8 +222,7 @@ def rerank(scan: Scan, tokens: Sequence[Token], nuclei: Nuclei) -> Scan:
         return scan
     candidates = [scan, *scan.others]
     scored = [
-        (item.cost + entail(tokens, item.options, nuclei) + failed(item.options), item)
-        for item in candidates
+        (item.cost + score(tokens, item.options, nuclei), item) for item in candidates
     ]
     scored.sort(key=lambda pair: pair[0])
     winner, rest = scored[0], scored[1:]
