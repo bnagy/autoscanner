@@ -44,7 +44,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from decoder import Before, Boundary, Scan
-    from hexameter import Option, Token
+    from lattice import Option, Token
 
     from autoscanner.nuclei import Nuclei
     from autoscanner.roles import Roles

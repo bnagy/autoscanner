@@ -41,7 +41,7 @@ Three rulings were made during the day and they govern every measurement from no
 a verse the tool will be pointed at will not, so both drivers pass every word through `strip_macra`
 before it is read (`autoscanner.evaluate.strip_macra`, by way of `scan_aeneid.input_text`), and
 `--keep-macra` exists only so that the ablation can be measured. A macron may still be *known*, but
-only where a dictionary states the vowel long: `hexameter._stated_long` collects the vowel letters
+only where a dictionary states the vowel long: `reader._stated_long` collects the vowel letters
 some reading of the form gives as long, and `divisions(known_long=...)` treats those letters as
 though the text had marked them. The macron may therefore be used to compile corpus statistics and
 to price a reading, and never to read a mark off the page.

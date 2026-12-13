@@ -22,13 +22,15 @@ from pathlib import Path
 from typing import TextIO
 
 import audit
-import hexameter
 import hints as grammar_hints
 import meter
+import reader
 import scan_aeneid as sa
+import scanner
 import shapes
 from grammar import Cases, Informed
 from quantities import CENTRE, CHARGE, GATE, STEEPNESS, Shape
+from reader import Reader
 
 from autoscanner import prices
 from autoscanner.marks import marks_of
@@ -52,7 +54,7 @@ POSITIONS: dict[str, int] = {'ia3': 12, 'ia2': 8, 'epode_ia3': 12, 'epode_ia2': 
 
 def measure(
     lines: list[tuple[str, object]],
-    scan_reader: hexameter.Reader,
+    scan_reader: Reader,
     out: Path,
     hints: list[dict[str, tuple[str, ...]]] | None = None,
     informed: Informed | None = None,
@@ -85,13 +87,13 @@ def measure(
             sa.token_of(sa.input_text(word.text), scan_reader.profiles) for word in line.words
         ]
         if rerank:
-            scan = hexameter.scan_line(tokens, scan_reader, alternatives=3)
+            scan = scanner.scan_line(tokens, scan_reader, alternatives=3)
             if scan_reader.nuclei is not None:
                 scan = audit.rerank(scan, tokens, scan_reader.nuclei, scan_reader.roles)
         else:
             # The next two parses change no figure, but the gap report shows them beside the chosen
             # one, which is how a line that misses gold says what the scanner preferred to it.
-            scan = hexameter.scan_line(
+            scan = scanner.scan_line(
                 tokens,
                 scan_reader,
                 alternatives=3,
@@ -292,8 +294,8 @@ def main(argv: list[str] | None = None) -> int:
     sa.STRIP_MACRA = not args.keep_macra
     meter.build(args.profile or shapes.PROFILE)
     cases = Cases.load(args.case) if args.case is not None else None
-    scan_reader, informed = sa.reader(
-        sa.settings_for(
+    scan_reader, informed = reader.reader(
+        reader.settings_for(
             lexicon=args.lexicon,
             work=args.work,
             skipped=skipped,
