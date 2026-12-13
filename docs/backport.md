@@ -54,7 +54,9 @@ the rest of the day's work: forty-three modified files and seven new ones, +5,16
 
 ## 3. Code quality for main
 
-- The four gates pass and the CI matrix runs them on Python 3.11–3.14.
+- The five gates pass and the CI matrix runs them on Python 3.11–3.14.
+- The duplication report has been read as part of the cleanup, and each block it named is either
+  shared or explained.
 - **The audit has no design note.** Every other module begins with one, and the audit states a new
   principle — a parse pays for the weights its structures entail — that a note has to argue before
   the code is reviewed. It also has to state the `FAILED` price and why the senarius shapes are not

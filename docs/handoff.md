@@ -14,8 +14,8 @@ eight-PR series with its dependencies. Read that first.
 
 The branch is twenty-seven commits ahead of `main` and the working tree holds the rest of the work,
 so the backport begins by committing what is there on a fresh branch, after the simplification pass
-the plan's §2 lists. The four gates are green now and have been at every step: `ruff check .`,
-`mypy`, `pydoclint src`, and `pytest`, which runs 280 tests.
+the plan's §2 lists. The five gates are green at the head: `ruff check .`, `mypy`, `pydoclint src`,
+`lint-imports` and `pytest`, which runs 280 tests.
 
 The figures to preserve, each with the last position of the verse free: the Epodes agree on 336
 lines of 366 (91.80%, with 27 wrong on a weight and 3 on a count); the Aeneid on 9,799 of 9,896
@@ -295,9 +295,9 @@ the scanner obeys. Behind that come the synizesis and glide words, `aurea`, `huj
 
 ## Working notes
 
-Four gates before any commit: `ruff check .`, `mypy`, `pydoclint src` and `pytest`. The last three see
-`src` only, so the spikes are not type-checked and their docstrings are not checked. All four pass at
-the commit this note accompanies, and `pytest` runs 259 tests.
+Five gates before any commit: `ruff check .`, `mypy`, `pydoclint src`, `lint-imports` and `pytest`.
+The middle three see `src` only, so the spikes are not type-checked and their docstrings are not
+checked. All five pass at the head, and `pytest` runs 280 tests.
 
 Every figure in this note was taken with the corpus stripped of its macra, which both drivers now do
 by default. `--keep-macra` on either driver restores the printed marks for the ablation, and

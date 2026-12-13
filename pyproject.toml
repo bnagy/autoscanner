@@ -28,7 +28,15 @@ autoscanner = "autoscanner.cli:main"
 
 [project.optional-dependencies]
 app = ["flask>=3.0", "jinja2>=3.1"]
-dev = ["pytest>=8.0", "pytest-cov>=5.0", "ruff>=0.6", "mypy>=1.11", "pydoclint>=0.5"]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "pydoclint>=0.5",
+    "import-linter>=2.0",
+    "pylint>=4.0",
+]
 
 [project.urls]
 Homepage = "https://github.com/bnagy/autoscanner"
@@ -58,6 +66,92 @@ warn_unused_configs = true
 mypy_path = "src"
 files = ["src", "tests"]
 
+# The contracts `lint-imports` checks. The library must not reach into the spikes; nothing may
+# import the CLI; the model, the character layer and the price table are leaves; the corpus
+# readers do not depend on the scanners; and the library is a layered DAG from the CLI down to
+# the model. A change that needs a new edge is a deliberate change to this contract.
+[tool.importlinter]
+root_packages = ["autoscanner"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "The library never reads a spike"
+type = "forbidden"
+source_modules = ["autoscanner"]
+forbidden_modules = [
+    "audit",
+    "corrections",
+    "decoder",
+    "divisions",
+    "finals",
+    "grammar",
+    "hexameter",
+    "hints",
+    "iambic_benchmark",
+    "iambic_gaps",
+    "infer_meter",
+    "lattice",
+    "lemma_final",
+    "lexicon_rules",
+    "meter",
+    "mine_case",
+    "mine_clusters",
+    "mine_doubles",
+    "mine_finals",
+    "mine_iambic_shape",
+    "mine_names",
+    "mine_nuclei",
+    "mine_quantities",
+    "mining",
+    "mismatches",
+    "oracle_budget",
+    "quantities",
+    "render_inferred",
+    "scan_aeneid",
+    "scan_iambics",
+    "shapes",
+    "wrappers",
+]
+
+[[tool.importlinter.contracts]]
+name = "Nothing in the library imports the CLI"
+type = "forbidden"
+source_modules = ["autoscanner"]
+forbidden_modules = ["autoscanner.cli"]
+
+[[tool.importlinter.contracts]]
+name = "The model, the character layer and the price table are leaves"
+type = "forbidden"
+source_modules = ["autoscanner.model", "autoscanner.text", "autoscanner.prices"]
+forbidden_modules = ["autoscanner"]
+
+[[tool.importlinter.contracts]]
+name = "The corpus readers do not depend on scanning or evaluation"
+type = "forbidden"
+source_modules = ["autoscanner.corpus"]
+forbidden_modules = [
+    "autoscanner.cli",
+    "autoscanner.evaluate",
+    "autoscanner.mine",
+    "autoscanner.oracles",
+    "autoscanner.infer",
+    "autoscanner.marks",
+    "autoscanner.nuclei",
+]
+
+[[tool.importlinter.contracts]]
+name = "The library layers from the CLI down to the model"
+type = "layers"
+layers = [
+    "autoscanner.cli",
+    "autoscanner.corpus",
+    "autoscanner.evaluate | autoscanner.mine | autoscanner.counts | autoscanner.oracles | autoscanner.infer | autoscanner.marks | autoscanner.nuclei",
+    "autoscanner.quantity | autoscanner.profiles",
+    "autoscanner.syllabify",
+    "autoscanner.orthography",
+    "autoscanner.prices | autoscanner.model | autoscanner.text | autoscanner.clitics | autoscanner.splits",
+]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
@@ -81,3 +175,13 @@ skip-checking-private-functions = true
 check-return-types = false
 check-yield-types = false
 check-class-attributes = false
+
+# The duplication report a cleanup pass reads before a branch is merged. It is not one of the
+# gates: the similarity checker names blocks that could be one function, and a reader decides
+# whether they should be. Eight lines is where it names a repeated option block or helper without
+# naming every similar call sequence.
+[tool.pylint.similarities]
+ignore-comments = true
+ignore-docstrings = true
+ignore-imports = true
+min-similarity-lines = 8
