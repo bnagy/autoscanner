@@ -89,8 +89,13 @@ def measure(
             if scan_reader.nuclei is not None:
                 scan = audit.rerank(scan, tokens, scan_reader.nuclei, scan_reader.roles)
         else:
+            # The next two parses change no figure, but the gap report shows them beside the chosen
+            # one, which is how a line that misses gold says what the scanner preferred to it.
             scan = hexameter.scan_line(
-                tokens, scan_reader, boundary=audit.boundary(scan_reader.roles)
+                tokens,
+                scan_reader,
+                alternatives=3,
+                boundary=audit.boundary(scan_reader.roles),
             )
         counts[f'status:{scan.status}'] += 1
         ours = marks_of([weight for option in scan.options for weight in option.weights])
