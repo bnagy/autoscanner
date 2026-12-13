@@ -72,6 +72,11 @@ def cost_of(filled: list[tuple[str, ...]]) -> int:
 def align(weights: str) -> tuple[tuple[tuple[str, ...], ...], int] | None:
     """Return the cheapest way of laying a weight sequence over the twelve positions.
 
+    This and `infer.groupings` enumerate the same layouts, but they stay two functions until the
+    infer PR: this one fits a fixed twelve-position template and caps how many of its positions may
+    resolve, while the inference searches the position count as well, so one walk would have to
+    carry both rules before either is measured against them.
+
     Args:
         weights: The line's weights, as ``S`` and ``w``, with elided syllables already dropped.
 
