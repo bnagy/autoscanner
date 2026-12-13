@@ -12,9 +12,11 @@ rules fix quantity rather than the exact boundary, is why the boundary is ranked
 
 A digraph that stands for one consonant counts as one consonant for division: ``ph``, ``th`` and
 ``ch`` are the aspirated plosives of Greek, single sounds written with two letters (Allen, p. 40).
-A letter that stands for two consonants, ``x`` and ``z``, closes the syllable it sits in and heads
-the syllable after it, never the syllable before the one it heads, so it divides by the same shares
-as any other run of consonants and needs no table of its own.
+A letter that stands for two consonants, ``x`` and ``z``, goes in the leftmost syllable, because the
+first of its two consonants closes the syllable before it (Allen, p. 45): `saxis` is `sax|is`,
+though it sounds `sak|sis`, and the syllable the letter closes is heavy by position. The corpus's
+own divisions head it more often than not, and its weights do not follow: the letter closes a heavy
+syllable in 8,822 of 8,851 cases, so the placement follows the sound and not the division tool.
 
 Nothing here reads the character a letter was printed as. The input is a normalised word, which
 has already normalised ``v`` to ``u``, ``j`` to ``i``, and Greek script to Latin letters, so a text
@@ -256,7 +258,7 @@ def _groupings(
 
     Adjacent vowels may join into one nucleus or stay apart, and the profile prices the
     choice; a macron on either element makes the joined reading dearer, because a long vowel
-    does not begin a diphthong.
+    does not begin a diphthong, and the amount it adds is :data:`prices.MACRON_JOIN_COST`.
 
     Args:
         positions: The letter indices of the vowels, ascending.
@@ -275,7 +277,7 @@ def _groupings(
     pair = chars[head] + chars[rest[0]] if paired else ''
     if paired:
         marked = long_flags[head] or long_flags[rest[0]]
-        join_cost = profile.join_cost(pair) + (1 if marked else 0)
+        join_cost = profile.join_cost(pair) + (prices.MACRON_JOIN_COST if marked else 0)
         split_cost = 1 if profile.join_cost(pair) == 0 else 0
     for nuclei, cost, tags in _groupings(rest, chars, long_flags, profile):
         out.append((((head,), *nuclei), cost + (split_cost if paired else 0), tags))
@@ -491,6 +493,7 @@ def divisions(
     profile: OrthographyProfile,
     rules: SyllableRules,
     clusters: Clusters | None = None,
+    known_long: frozenset[int] = frozenset(),
 ) -> WordLattice:
     """Return every division of *word* the rules allow, cheapest first.
 
@@ -504,6 +507,8 @@ def divisions(
         profile: The profile whose nucleus costs apply.
         rules: The rules in force.
         clusters: The corpus's record of each run of consonants, which prices a coda.
+        known_long: The letter indices a source outside the text states are long, which a text
+            without macra cannot say for itself.
 
     Returns:
         The lattice, with a note when it is empty or truncated.
@@ -516,7 +521,9 @@ def divisions(
     roles_of_letters = roles(word)
     if 'vowel' not in roles_of_letters and 'ambiguous' not in roles_of_letters:
         return WordLattice(word=word, divisions=(), notes=('no_nucleus',))
-    long_flags = tuple(letter.long for letter in word.letters)
+    long_flags = tuple(
+        letter.long or index in known_long for index, letter in enumerate(word.letters)
+    )
     found: dict[tuple[int, ...], tuple[int, tuple[str, ...], tuple[str, ...]]] = {}
     for resolved, role_cost, role_tags in _resolutions(roles_of_letters, rules):
         positions = tuple(index for index, role in enumerate(resolved) if role == 'vowel')

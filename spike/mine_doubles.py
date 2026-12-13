@@ -5,8 +5,8 @@ Allen (*Vox Latina*, 2nd edn, 2004, p. 45) states that `x` and `z` each stand fo
 how many sounds the letters are, and it settles quantity in two places. Inside a word the letter
 must close the syllable before it, `gaz|za`, so the vowel before it is heavy. At a word break a
 word-final short vowel stands before a letter that opens the next word, `nemorōsa Zacynthos`, and
-whether the corpus weighs that syllable heavy is a separate question, because a consonant that opens
-the next word is the next word's and not the last word's.
+whether the corpus weighs that syllable heavy is a separate question: the letter counts once in the
+onset after the syllable, so position does not apply and the vowel's length decides.
 
 Both are measured here, because `z` is rare enough to have been settled neither way. Two shapes are
 written. A record whose `where` is `inside` says, for one letter, how many tokens put it in the coda

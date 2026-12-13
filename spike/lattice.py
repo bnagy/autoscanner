@@ -41,9 +41,11 @@ NOT_ENCLITIC = frozenset(
 NONE = 'none'
 OWN = 'own'
 PRODELIDED = 'prodelided'
+CONSONANT = 'consonant'
+VOWEL = 'vowel'
 
 #: What the word after a silent word must be doing, as a type.
-Pending = Literal['none', 'own', 'prodelided']
+Pending = Literal['none', 'own', 'prodelided', 'consonant', 'vowel']
 
 
 class Elision(StrEnum):
@@ -82,6 +84,10 @@ class Option:
     elision: Elided | None = None
     after_silent: bool = False
     extra: str = ''
+    #: What this reading makes of a word-initial `i` or `u`, when it has one.
+    starts: str | None = None
+    #: What it requires the next word to make of its own opening `i` or `u`.
+    requires: str | None = None
 
     @property
     def silent(self) -> bool:
@@ -143,7 +149,50 @@ class Token:
 
 
 
-def onset_of(letters: str) -> str:
+def opens_consonantally(letters: str) -> bool:
+    """Return whether a word begins with the consonant an `i` or `u` usually is.
+
+    A word-initial `u` before a vowel is a consonant whatever the vowel: `uir`, `uae`,
+    `uocibus`, `uulgus`. A word-initial `i` is a consonant before `a`, `o` and `u` — `iam`,
+    `iocus`, `ius` — but before `e` and `i` it is a vowel, which is the shape of the verbs of
+    `eo` and `ire`: `ierit` is *i-e-rit*, `iit` is *i-it*. Consonantal `ie-` is rare enough to
+    be left to the line rather than assumed.
+
+    Args:
+        letters: The word's normalised letters.
+
+    Returns:
+        True when the opening letter is to be read as a consonant.
+    """
+    if len(letters) < 2:
+        return False
+    first, second = letters[0], letters[1]
+    if second not in VOWELS:
+        return False
+    if first == 'u':
+        return True
+    return first == 'i' and second in 'aou'
+
+
+def _spelt_consonant(word: NormalisedWord) -> bool:
+    """Return whether the corpus spells the word's first letter as a consonant.
+
+    The corpus prints `j` for a consonantal `i` and `v` for a consonantal `u` (`jam` 9,591 times
+    against `iam` 31, measured 2026-12-12), so a word so printed begins with a consonant whatever
+    its first letter normalises to. The rules for an `i`-spelled word cannot see this: `jējūnae`
+    normalises to `ieiiunae`, whose first letter before `e` is a vowel by the shape of the verbs of
+    `eo` and `ire`, and that reading offers an elision before a consonant and a syllable too many.
+
+    Args:
+        word: The normalised word, whose letters keep the printed character.
+
+    Returns:
+        True when the first printed letter is `j` or `v`.
+    """
+    return bool(word.letters) and word.letters[0].source.lower() in ('j', 'v')
+
+
+def onset_of(letters: str, hard: bool = False) -> str:
     """Return the consonants a word begins with, up to its first nucleus.
 
     A ``u`` or ``i`` that opens a word and is followed by a vowel is read as the consonant it
@@ -153,16 +202,17 @@ def onset_of(letters: str) -> str:
 
     Args:
         letters: The word's normalised letters.
+        hard: Whether the corpus spelled the first letter as a consonant, which settles the letter
+            the rules for `i` and `u` would otherwise have to guess at.
 
     Returns:
         The leading consonants, possibly empty, with the ``u`` of ``qu`` counted as one.
     """
     out = ''
     for index, char in enumerate(letters):
-        following = letters[index + 1 : index + 2]
         part_of_qu = char == 'u' and index and letters[index - 1] == 'q'
         if char in VOWELS and not part_of_qu:
-            if index == 0 and char in 'iu' and following in VOWELS:
+            if index == 0 and (hard or opens_consonantally(letters)):
                 return out + char
             break
         out += char
@@ -191,8 +241,9 @@ def token_of(text: str, profiles: OrthographyProfiles) -> Token:
     Returns:
         The token, whose letters are empty when the word has none.
     """
-    letters = normalise(text, profiles.for_text(text)).normalised
-    onset = onset_of(letters)
+    word = normalise(text, profiles.for_text(text))
+    letters = word.normalised
+    onset = onset_of(letters, hard=_spelt_consonant(word))
     return Token(
         text=text,
         letters=letters,
@@ -346,6 +397,30 @@ def _texts(syllables: Sequence[Syllable]) -> tuple[str, ...]:
     return tuple(_text(syllable, syllable.coda) for syllable in syllables)
 
 
+def _spelt(letters: str) -> str:
+    """Return consonants spelled as the role they were read with.
+
+    A `u` or `i` of an onset or a coda is a consonant by the time a syllable has one, and it is
+    printed `v` or `j` so that a record says which reading the word took. The `u` of `qu` is the
+    second half of the digraph that spells the labiovelar rather than a consonant of its own, so
+    it keeps its spelling; a `u` after `g` is a glide of its own and takes the `v`, though the
+    corpus's spelling keeps `sanguis`, because the record says what the division read.
+
+    Args:
+        letters: An onset or a coda, as normalised letters.
+
+    Returns:
+        The same letters, with `i` written `j` and `u` written `v`.
+    """
+    out: list[str] = []
+    for index, char in enumerate(letters):
+        if char == 'u' and index and letters[index - 1] == 'q':
+            out.append('u')
+        else:
+            out.append('j' if char == 'i' else 'v' if char == 'u' else char)
+    return ''.join(out)
+
+
 def _text(syllable: Syllable, coda: str) -> str:
     """Return one syllable's letters, with its coda possibly extended by a neighbour.
 
@@ -354,9 +429,10 @@ def _text(syllable: Syllable, coda: str) -> str:
         coda: The consonants closing it, which may include letters of a syllable that elided.
 
     Returns:
-        The onset, the nucleus and the coda, as normalised letters.
+        The onset, the nucleus and the coda, as normalised letters, with the consonants printed
+        `v` or `j` where the division read a `u` or `i` as one.
     """
-    return syllable.onset + syllable.nucleus.letters + coda
+    return _spelt(syllable.onset) + syllable.nucleus.letters + _spelt(coda)
 
 
 def _final_m(syllable: Syllable) -> tuple[tuple[Weight, int, str], ...]:
@@ -425,6 +501,10 @@ def _fits(option: Option, pending: Pending) -> bool:
     """
     if pending == NONE:
         return True
+    if pending in (CONSONANT, VOWEL):
+        # A word that leaves no syllable behind cannot contradict what the word before it
+        # required of the letter it would have begun with.
+        return option.starts == pending if option.starts is not None else option.silent
     if option.elision is None:
         return False
     if pending == OWN:
@@ -442,6 +522,8 @@ def _pending_for(option: Option) -> Pending:
         ``prodelided`` after a word that prodelided, ``own`` after one that assumed its neighbour
         leaves no syllable, and ``none`` otherwise.
     """
+    if option.requires is not None:
+        return option.requires  # type: ignore[return-value]
     if option.elision is not None and option.elision.kind is Elision.PRODELISION:
         return PRODELIDED
     return OWN if option.after_silent else NONE
@@ -467,13 +549,14 @@ def _following(tokens: Sequence[Token], index: int, silent: bool) -> str:
     return run
 
 
-def _runs(tokens: Sequence[Token], index: int, silent: bool) -> list[str]:
+def _runs(tokens: Sequence[Token], index: int, silent: bool) -> list[tuple[str, str | None]]:
     """Return the consonant runs that may follow a word, one per reading of what follows it.
 
     The consonants after a word weight its last syllable, and a word beginning with `i` or `u`
     begins with a letter the position rules count as a consonant until that word's own reading says
-    otherwise. `iit` is two syllables, `i|it`, so `nōmen iit` leaves the `men` open and light; the
-    run that keeps the `i` as a consonant closes it. Both are offered and the decoder chooses,
+    otherwise. `iit` is two syllables, `i|it`, so `men` in `nōmen iit` has a coda of one, position
+    does not apply, and its short `e` makes it light; the run that keeps the `i` as a consonant
+    supplies the second consonant and makes it heavy. Both are offered and the decoder chooses,
     which is what keeps the last weight of a word a question about the next word's reading rather
     than about its spelling.
 
@@ -483,11 +566,12 @@ def _runs(tokens: Sequence[Token], index: int, silent: bool) -> list[str]:
         silent: Whether the word after it is expected to leave no syllable behind.
 
     Returns:
-        The runs, the letter-based one first.
+        The runs, the letter-based one first, each with what it says the next word's
+        opening letter is: a consonant, or a vowel the word itself must then read.
     """
     run = _following(tokens, index, silent)
     if run[:1] in ('i', 'u'):
-        return [run, run[1:]]
-    return [run]
+        return [(run, CONSONANT), (run[1:], VOWEL)]
+    return [(run, None)]
 
 

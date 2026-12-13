@@ -302,7 +302,13 @@ Both readings are offered, the consonantal one first at 29,785 to 103 for `u` an
 Gold itself has `sil|vae` 107 times, `si|lu|ae` at Epodes 13.2 and `sil|u|ae` at Odes 1.23.4, so the
 first is covered at cost 0 and the second at cost 1; the third is not generated at all, because
 onset maximisation puts `l` with the following vowel and only the coda is disputed, and one word of
-1,178,345 is a tolerable price for a rule that behaves the same whatever the spelling.
+1,178,345 is a tolerable price for a rule that behaves the same whatever the spelling. The lattice
+therefore never reads whether the corpus printed `u` or `v`, because a division may take the letter
+either way, and the record puts the distinction back: a `u` or `i` a division read as a consonant is
+printed `v` or `j` (m3 §3.3). What a word *begins* with does read the spelling, because an elision
+stands at the word's edge: a word printed `j` or `v` begins with a consonant whatever its first
+letter normalises to, and reading `jējūnae` by the rules for `i`-spelled words would offer an
+elision before a consonant.
 
 What the lattice guarantees is completeness in the sense that matters: gold marks 2,675 synizesis
 and keeps most vowel pairs apart, and both analyses stay reachable without either being assumed.

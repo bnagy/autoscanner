@@ -168,7 +168,7 @@ def test_the_greek_names_keep_both_readings(
 def test_position_beats_a_diphthong(
     classical: OrthographyProfile, latin: SyllableRules, position: PositionRules
 ) -> None:
-    """A diphthong in a closed syllable is heavy by position, and the tag says so."""
+    """A diphthong heavy by nature and by position is tagged for position, which is stronger."""
     word, division = _division('aestas', classical, latin, ('aes', 'tas'))
     built = _cheapest(word, division, _lengths(*(Length.LONG,) * 3), position)
     assert built[0].weight is Weight.LONG

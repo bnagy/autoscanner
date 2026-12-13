@@ -175,11 +175,67 @@ gate.
 
 `knowledge/meters/latin.toml` holds the hexameter, the pentameter and their couplet, and
 `spike/shapes.py` expands a shape into the concrete readings it admits together with the offset at
-which each component ends. `spike/meter.py` keeps that template, rebuilds it when a run applies a
-profile, and hands it to the decoder. The amounts a shape names are resolved from
-`knowledge/profile/default.toml` at the moment of expansion, which is why the profile is applied
-before the meter is built. Nothing in this section is charged yet: no line pays for a missing
-caesura, a weak one, or a long final word, because a convention has no reader.
+which each component ends. A token is one component, so it contributes one bound, its own end: the
+positions inside a component are not boundaries of the shape, and a metron written as several
+positions still ends once. That is what makes a bound a boundary a reader can use. Expanding
+`epode_ia3` gives bounds of four, eight and twelve syllables, one per metron, and a resolution
+lengthens the metron it falls in rather than adding a boundary. `spike/meter.py` keeps that template,
+rebuilds it when a run applies a profile, and hands it to the decoder. The amounts a shape names are
+resolved from `knowledge/profile/default.toml` at the moment of expansion, which is why the profile
+is applied before the meter is built.
+
+The metron boundaries a scan used are therefore in its record, as `metra`: the count of syllables
+each metron ends after, which is the template's bounds at the reading the line completed on.
+`spike/iambic_gaps.py` draws its bars there and no longer recovers them from the weights. Measured
+2026-12-12 on the Epodes with `spike/scan_iambics.py --shape epode`: all 366 records state their
+metra, every trimeter states three and every dimeter two, and every bar the report draws ends a
+metron. The agreement with gold is 336 lines of 366, with the last position of each verse free.
+
+The dimeter's fourth position takes a resolution licence as the trimeter's does, because the corpus
+resolves it at Epodes 2.62: `vidēre` is `vi|dē|re`, the lexicon states that `ē` long, and the
+reading that fits the template is `w S w` followed by the fourth position filled by two shorts. The
+licence is priced at `resolution_long`, so it fires only where the metre needs it.
+
+The alternatives a record keeps are laid on the same column grid as the chosen parse and gold, so
+that every row is compared at the same syllable positions. The grid is built word by word against
+gold, a word's insertions being the widest any of the parses needs, so a parse that divides a word
+into fewer syllables than another leaves a column blank rather than sliding the rest of the line
+along: `he|ju|la|ti|o` and `he|i|u|la|ti|o` share the columns the longer division needs. The bars
+are the line's recorded metra, drawn at the same columns on every row, so a variation whose own
+metra would end elsewhere still lines up with the chosen reading.
+
+The syllable texts a record carries are the division's, and they spell the role the division chose:
+a `u` or `i` read as a consonant is printed `v` or `j`, which is how the corpus itself spells a
+consonantal `u` and, almost always, a consonantal `i` (`vir` 1,990 times and `uir` never; `jam`
+9,591 times against `iam` 31). The `u` of `qu` stays `u`, because it is
+the second half of the digraph and not a consonant of its own. The record has to say this because
+the audit prices the role: measured 2026-12-12, 165 of the Epodes' 366 records print a consonantal
+`u` or `i` and 5,156 of the Aeneid's 9,896, across the cheapest parses and their alternatives.
+
+An anceps is a position that admits either weight, and the heavy reading claims more than the metre
+does, so the Epodes' shapes price it: the first element of each metron is written `S@anceps_heavy_* |
+w` rather than `x`, and the close is written as its heavy and its light reading with the heavy one
+charged. The amount is a token, so the light reading is the cheaper of two parses that are otherwise
+equal; the claim is in the score rather than in a tie-break, the names are per position so a profile
+can tune one without the others, and the amounts are fitted like any other. The
+dimeter's second metron names `anceps_heavy_dimeter`, which is zero because gold fills that anceps
+heavy 166 times in 183, measured 2026-12-12; the plain `ia` shapes, and so the senarius, price
+nothing, because Seneca fills the metron's first element with a spondee often enough that the same
+preference would cost 553 of 8,510 lines. Measured 2026-12-12, the priced positions take the
+Epodes' agreement from 323 of 366 to 330, `quālis` at 2.41 among them, where the heavy `lis` now
+costs a point more than the light one and gold takes the light.
+
+The word ends a shape states are read: `#` asks for one at the offset where it stands, `~` refuses
+one, and either may be priced inline, `#caesura` taking the profile's `caesura` amount. The offsets a
+component states are shifted into the coordinates of the whole line when the component is placed, so
+a caesura written inside a metron lands where the metron puts it. The decoder carries the offsets at
+which the line's words end and charges a parse that gets a stated break wrong, once, on the reading of
+the template the line completed on. What is still on paper is the `[[convention]]` table and its
+selectors above: no shape names `@third_foot_caesura` and no line pays for a weak caesura or a long
+final word, because those are stated as conventions rather than in the shape. Measured 2026-12-12 on
+the Epodes with `spike/scan_iambics.py --shape epode`: the fifth-position caesura is kept by 168 of
+the 183 trimeters and paid for by the other 15, and a run charging nothing for a break agrees with
+gold on the same 336 lines.
 
 ### 3.4 What the shapes are held to
 

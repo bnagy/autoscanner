@@ -827,6 +827,9 @@ def label_of(kind: str) -> str:
 def _fold(text: str) -> str:
     """Return letters without macra, case or punctuation, which is how two spellings compare.
 
+    `v` and `j` fold to `u` and `i`, because a record spells a consonantal `i` or `u` with them and
+    a source may spell the same letter either way.
+
     Args:
         text: A syllable or word as a source spells it.
 
@@ -835,7 +838,9 @@ def _fold(text: str) -> str:
     """
     decomposed = unicodedata.normalize('NFD', text)
     folded = ''.join(char for char in decomposed if not unicodedata.combining(char))
-    return ''.join(char for char in folded.lower() if char.isalpha())
+    return ''.join(char for char in folded.lower() if char.isalpha()).translate(
+        str.maketrans('vj', 'ui')
+    )
 
 
 def elidable_end(word: object) -> bool:

@@ -43,15 +43,17 @@ from decoder import (
     PARTIAL,
     UNSCANNABLE,
     Scan,
+    _alternatives,
     _fragment,
     _licences,
-    _line_end,
     _prune,
     _result,
     _solve,
     _stretched,
 )
 from lattice import (
+    CONSONANT,
+    VOWEL,
     Elided,
     Elision,
     Option,
@@ -66,10 +68,12 @@ from lattice import (
     _runs,
     _silence,
     _silence_owed,
+    _spelt_consonant,
     _text,
     _texts,
     _vowel_slots,
     _weights,
+    opens_consonantally,
 )
 from meter import (
     completion_cost,
@@ -104,6 +108,55 @@ from autoscanner.syllabify import (
     roles,
 )
 from autoscanner.text import VOWELS
+
+
+def starts_of(token: Token, reading: Reading) -> str | None:
+    """Return what a reading makes of a word-initial `i` or `u`, when the word has one.
+
+    Args:
+        token: The word the reading belongs to.
+        reading: The reading whose first syllable is asked about.
+
+    Returns:
+        ``vowel`` when the letter is the first syllable's nucleus, ``consonant`` when it heads
+
+        that syllable, and None when the word does not begin with such a letter.
+    """
+    if not reading.syllables or token.letters[:1] not in ('i', 'u'):
+        return None
+    return VOWEL if reading.syllables[0].nucleus.places[:1] == (0,) else CONSONANT
+
+
+def _stated_long(letters: str, evidence: Sequence[Evidence]) -> frozenset[int]:
+    """Return the vowel letters some reading of a word states are long.
+
+    A text scanned in earnest carries no macra, so the only macron a run can know is the one its
+    dictionary spells. One source stating a vowel long is enough: a mark is evidence of length, and
+    a source that prints nothing has said nothing, so its silence does not weigh against it. A pair
+    of adjacent vowels with a long letter in it is therefore not one nucleus, since a diphthong's
+    letters are not separately long -- and two longs in one pair settle it twice over.
+
+    Args:
+        letters: The word's normalised letters.
+        evidence: The lexicon's readings for it.
+
+    Returns:
+        The letter indices some reading states are long.
+    """
+    if not evidence:
+        return frozenset()
+    slots: list[int] = []
+    for index, char in enumerate(letters):
+        if char in VOWELS and not (char == 'u' and index and letters[index - 1] == 'q'):
+            slots.append(index)
+    out = []
+    for ordinal, position in enumerate(slots):
+        stated = [
+            reading.lengths[ordinal] for reading in evidence if ordinal < len(reading.lengths)
+        ]
+        if Length.LONG in stated:
+            out.append(position)
+    return frozenset(out)
 
 
 class Reader:
@@ -165,9 +218,15 @@ class Reader:
             return known
         profile = self.profiles.for_text(text)
         word: NormalisedWord = normalise(text, profile)
-        lattice = divisions(word, profile, self.rules, clusters=self.clusters)
-        out: list[Reading] = []
         evidence = self.lexicon.readings(word.normalised)
+        out: list[Reading] = []
+        lattice = divisions(
+            word,
+            profile,
+            self.rules,
+            clusters=self.clusters,
+            known_long=_stated_long(word.normalised, evidence),
+        )
         split = None if evidence else self._split(word)
         if split is not None:
             evidence = split.evidence
@@ -179,60 +238,78 @@ class Reader:
         if counted is not None and counted.share >= 0.9:
             recorded = cuts_of(counted.division, word.normalised)
         owed = _silence_owed(word, lattice, view, self.position)
-        for division in lattice.divisions:
-            if any(division.roles[index] != 'consonant' for index in hard):
-                # The enclitic is a known string, so a division that makes a vowel of one of its
-                # consonants is not a reading of this token, however cheap it would be.
-                continue
-            extra = self._licence(word, division, profile)
-            for weighting in weightings(word, division, view, self.position, consonants=hard):
-                penalty = 0
-                charged: tuple[str, ...] = ()
-                if counted is not None:
-                    penalty = prices.COUNT_PENALTY * abs(
-                        len(weighting.syllables) - counted.syllables
+        opens = opens_consonantally(word.normalised) or _spelt_consonant(word)
+        variants: list[frozenset[int]] = [hard]
+        if opens:
+            # The letter may be the consonant it usually is, and then it heads the first
+            # syllable rather than filling a slot of its own. Both readings are offered;
+            # the line decides which, and the decision binds what the next word does.
+            variants.append(hard | {0})
+        for hard in variants:
+            for division in lattice.divisions:
+                if any(division.roles[index] != 'consonant' for index in hard):
+                    # The enclitic is a known string, so a division that makes a vowel of one of its
+                    # consonants is not a reading of this token, however cheap it would be.
+                    continue
+                extra = self._licence(word, division, profile)
+                for weighting in weightings(word, division, view, self.position, consonants=hard):
+                    penalty = 0
+                    charged: tuple[str, ...] = ()
+                    if counted is not None:
+                        penalty = prices.COUNT_PENALTY * abs(
+                            len(weighting.syllables) - counted.syllables
+                        )
+                        if penalty:
+                            # The count the corpus uses the form with is named wherever it
+                            # was spent, so that a line which contradicts one says so in its
+                            # record.
+                            charged = (f'count:{counted.syllables}',)
+                    elif hosted is not None and split is not None:
+                        # The host is a word in its own right, so the count the corpus uses
+                        # it with is evidence about the host and not about the token the
+                        # enclitic made.
+                        host_syllables = len(weighting.syllables) - split.syllables
+                        penalty = prices.COUNT_PENALTY * abs(host_syllables - hosted.syllables)
+                        if penalty:
+                            charged = (f'count:{hosted.syllables}',)
+                    if recorded is not None:
+                        # The division the corpus uses the form with is evidence about the
+                        # boundaries, and a boundary one side draws and the other does not is
+                        # what it costs.
+                        penalty += prices.DIVISION_PENALTY * len(set(division.cuts) ^ set(recorded))
+                    silence = _silence(weighting.syllables)
+                    # Every weighting of a word whose evidence is silent owes the flat charge,
+                    # and has its own per-syllable charges taken back, so that silence is paid
+                    # once for the word and cannot decide how long it is. A weighting that fell
+                    # back to silence of its own owes the same, since there the per-syllable
+                    # charge is all there is.
+                    charge = prices.SILENT_WORD_COST if silence or owed else 0
+                    rules = (
+                        (*weighting.rules, *charged, f'clitic:{split.tag}')
+                        if split
+                        else (*weighting.rules, *charged)
                     )
-                    if penalty:
-                        # The count the corpus uses the form with is named wherever it was spent,
-                        # so that a line which contradicts one says so in its record.
-                        charged = (f'count:{counted.syllables}',)
-                elif hosted is not None and split is not None:
-                    # The host is a word in its own right, so the count the corpus uses it with is
-                    # evidence about the host and not about the token the enclitic made.
-                    host_syllables = len(weighting.syllables) - split.syllables
-                    penalty = prices.COUNT_PENALTY * abs(host_syllables - hosted.syllables)
-                    if penalty:
-                        charged = (f'count:{hosted.syllables}',)
-                if recorded is not None:
-                    # The division the corpus uses the form with is evidence about the boundaries,
-                    # and a boundary one side draws and the other does not is what it costs.
-                    penalty += prices.DIVISION_PENALTY * len(set(division.cuts) ^ set(recorded))
-                silence = _silence(weighting.syllables)
-                # Every weighting of a word whose evidence is silent owes the flat charge, and has
-                # its own per-syllable charges taken back, so that silence is paid once for the
-                # word and cannot decide how long it is. A weighting that fell back to silence of
-                # its own owes the same, since there the per-syllable charge is all there is.
-                charge = prices.SILENT_WORD_COST if silence or owed else 0
-                rules = (
-                    (*weighting.rules, *charged, f'clitic:{split.tag}')
-                    if split
-                    else (*weighting.rules, *charged)
-                )
-                out.append(
-                    Reading(
-                        syllables=weighting.syllables,
-                        cost=weighting.cost
-                        + division.cost
-                        + extra
-                        + penalty
-                        - silence
-                        + charge,
-                        cuts=division.cuts,
-                        rules=rules,
-                        elidable=_elidable(weighting.syllables[-1]),
+                    licence = 0 if (0 in hard or not opens) else prices.VOWEL_ONSET_COST
+                    out.append(
+                        Reading(
+                            syllables=weighting.syllables,
+                            cost=weighting.cost
+                            + licence
+                            + division.cost
+                            + extra
+                            + penalty
+                            - silence
+                            + charge,
+                            cuts=division.cuts,
+                            rules=rules,
+                            elidable=_elidable(weighting.syllables[-1]),
+                        )
                     )
-                )
-        out.sort(key=lambda reading: (reading.cost, len(reading.syllables)))
+        # By cost, and by nothing else: a reading's length was once the secondary key here, on the
+        # theory that the shortest reading of an equal cost is the likeliest. Measured 2026-12-11
+        # over Horace's strophe, Seneca's senarii and the Aeneid it changed no line on any of the
+        # three, so it is gone rather than kept on faith.
+        out.sort(key=lambda reading: reading.cost)
         self._cache[text] = tuple(out)
         return self._cache[text]
 
@@ -345,10 +422,12 @@ class Reader:
                 continue
             pair = rule[5:]
             if profile.join_cost(pair) == 0:
+                # The profile already reads this pair as one nucleus, which is its preferred
+                # analysis rather than evidence, so the corpus's share has nothing to add. Charging
+                # it anyway costs the Aeneid two lines in a two-thousand-line sample, measured
+                # 2026-12-11, because `oe` at 89% joined is charged two.
                 continue
-            price = None
-            if self.nuclei is not None:
-                price = self.nuclei.cost(pair, word.normalised.endswith(pair))
+            price = self.nuclei.cost(pair, word.normalised.endswith(pair)) if self.nuclei else None
             joins += prices.JOIN_COST if price is None else price
         letters = word.normalised
         geminates = sum(
@@ -363,7 +442,16 @@ class Reader:
             and letters[index + 1] == 'e'
             and index + 1 in division.cuts
         )
-        return glides + joins * prices.JOIN_COST + geminates + splits
+        opening = 0
+        if self.nuclei is not None and len(letters) > 1 and 1 in division.cuts:
+            pair = letters[:2]
+            if pair[0] in VOWELS and pair[1] in VOWELS:
+                # A pair the corpus keeps whole wherever it opens a word is one a division
+                # should not part: `Eur-` is a diphthong and `e-um` is not.
+                price = self.nuclei.split_cost(pair, letters.endswith(pair), letters[2:3])
+                if price is not None:
+                    opening = price
+        return glides + joins * prices.JOIN_COST + geminates + splits + opening
 
 
     def options(
@@ -411,7 +499,7 @@ class Reader:
                 ),
             )
         for reading in self.readings(token.text):
-            self._plain(found, reading, following, soft, after_silent, next_token is None)
+            self._plain(found, token, reading, following, soft, after_silent)
             if soft and reading.elidable:
                 self._elided(found, reading, following, token, after_silent)
             if tail and reading.elidable:
@@ -445,11 +533,11 @@ class Reader:
     def _plain(
         self,
         found: dict[tuple[tuple[Weight, ...], str], Option],
+        token: Token,
         reading: Reading,
         following: str,
         soft: bool,
         after_silent: bool,
-        line_end: bool = False,
     ) -> None:
         """Record the readings that keep every syllable of the word.
 
@@ -458,17 +546,19 @@ class Reader:
 
         Args:
             found: The options gathered so far.
+            token: The word the reading belongs to.
             reading: The reading to finish.
             following: The consonants that follow the word.
             soft: Whether the next word begins with a vowel or ``h``.
             after_silent: Whether the next word is expected to leave no syllable.
-            line_end: Whether the word is the last of its line, so that nothing follows it.
         """
         last = reading.syllables[-1]
+        starts = starts_of(token, reading)
         licence = prices.HIATUS_COST if soft and reading.elidable else 0
         if soft and last.coda.endswith('m'):
-            # A final -m before a vowel cannot open the next syllable: it elides or, in hiatus, it
-            # closes this one. Anything else would make `circum` light before `dea`.
+            # A final -m before a vowel is not a consonant of the next syllable: it elides, or in
+            # hiatus the syllable is heavy by the rule for final -m (Allen p. 30). Anything else
+            # would make `circum` light before `dea`.
             for weight, extra, tag in _final_m(last):
                 self._keep(
                     found,
@@ -479,12 +569,11 @@ class Reader:
                         cuts=reading.cuts,
                         rules=(*reading.rules, tag),
                         after_silent=after_silent,
+                        starts=starts,
                     ),
                 )
             return
         weights = weight_options(last.nucleus, last.coda, following, False, self.position, True)
-        if line_end:
-            weights = _line_end(last, reading.syllables[:-1], weights, self.position)
         for weight, extra, tag in weights:
             self._keep(
                 found,
@@ -495,6 +584,7 @@ class Reader:
                     cuts=reading.cuts,
                     rules=(*reading.rules, tag),
                     after_silent=after_silent,
+                    starts=starts,
                 ),
             )
 
@@ -534,6 +624,7 @@ class Reader:
                     rules=(*reading.rules, 'elision'),
                     elision=Elided(kind=kind, onset=onset, residual=residual, break_at=0),
                     after_silent=after_silent,
+                    starts=starts_of(token, reading),
                 ),
             )
             return
@@ -550,6 +641,7 @@ class Reader:
                     rules=(*reading.rules, tag, 'elision'),
                     elision=Elided(kind=kind, onset=onset, residual=residual, break_at=0),
                     after_silent=after_silent,
+                    starts=starts_of(token, reading),
                 ),
             )
 
@@ -612,12 +704,14 @@ def _option_sets(
         prodelided = index > 0 and token.est and tokens[index - 1].elidable
         found: dict[tuple[tuple[Weight, ...], str, bool], Option] = {}
         for after_silent in (False, True):
-            for run in _runs(tokens, index, after_silent):
+            for run, requires in _runs(tokens, index, after_silent):
                 if after_silent and run == _following(tokens, index, False) and not prodelidable:
                     continue
                 for option in reader.options(
                     token, run, following, after_silent, prodelided, desperate
                 ):
+                    if requires is not None:
+                        option = replace(option, requires=requires)
                     key = (
                         option.weights,
                         option.elision.kind if option.elision else '',
@@ -630,7 +724,7 @@ def _option_sets(
     return tuple(out)
 
 
-def scan_line(tokens: Sequence[Token], reader: Reader) -> Scan:
+def scan_line(tokens: Sequence[Token], reader: Reader, alternatives: int = 1) -> Scan:
     """Scan one line, assuming it is a hexameter.
 
     The line is tried as a whole verse first, then as one syllable more than a verse, then with the
@@ -642,6 +736,8 @@ def scan_line(tokens: Sequence[Token], reader: Reader) -> Scan:
     Args:
         tokens: The line's words, in order.
         reader: The reader that turns a word into readings.
+        alternatives: How many parses to keep. The cheapest is the scan; the rest are recorded in
+            ``others``, for a report that wants to see what the next-best readings were.
 
     Returns:
         The scan, whose status is ``ok``, ``hypermetric``, ``partial`` or ``unscannable``.
@@ -651,8 +747,13 @@ def scan_line(tokens: Sequence[Token], reader: Reader) -> Scan:
     options = _option_sets(tokens, reader)
     if any(not word for word in options):
         return Scan(status=UNSCANNABLE, cost=0, options=(), note='a word with no reading')
-    found = _solve(options, completion_cost)
-    if found is not None:
+    if alternatives > 1:
+        found_all = _alternatives(options, completion_cost, alternatives)
+    else:
+        single = _solve(options, completion_cost)
+        found_all = [] if single is None else [single]
+    if found_all:
+        found = found_all[0]
         if _stretched(found[1]):
             # A verse that needed both licences is compared with the fragment it might be: the
             # fragment is a narrower claim about the words, so it is taken only when it is cheaper.
@@ -662,7 +763,16 @@ def scan_line(tokens: Sequence[Token], reader: Reader) -> Scan:
                     _result(fragment, PARTIAL),
                     note='a fragment cheaper than a verse that needs a licence',
                 )
-        return _result(found, OK)
+        scan = _result(found, OK)
+        others: list[Scan] = []
+        seen = {scan.marks}
+        for cost, path in found_all[1:]:
+            other = _result((cost, path), OK)
+            if other.marks in seen:
+                continue
+            seen.add(other.marks)
+            others.append(other)
+        return replace(scan, others=tuple(others))
     pruned = (*options[:-1], tuple(item for item in map(_prune, options[-1]) if item is not None))
     if pruned[-1]:
         found = _solve(pruned, completion_cost)
