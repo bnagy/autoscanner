@@ -154,7 +154,10 @@ def scan(
                     )
             else:
                 found = hexameter.scan_line(
-                    tokens, scan_reader, boundary=audit.boundary(scan_reader.roles)
+                    tokens,
+                    scan_reader,
+                    alternatives=3,
+                    boundary=audit.boundary(scan_reader.roles),
                 )
             ours = marks_of([weight for option in found.options for weight in option.weights])
             theirs = sa.gold_marks(line)
