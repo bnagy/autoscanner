@@ -1,11 +1,11 @@
 """Mine what the corpus says the role of an `i` or a `u` is, by where it stands.
 
 The corpus spells a consonantal `i` or `u` as `j` or `v`, so the spelling states the role the
-scanner has to recover once it folds the two letters together. This counts, for each letter and for
-both positions that matter, at the head of a word and inside it, how many tokens print the consonant
-against how many print the vowel: `u` opens a word as a consonant in all but a handful of tokens and
-stands inside one as a vowel about two times in five, while `i` inside a word is a vowel in almost
-every token and a consonant only at the head.
+scanner has to recover once it folds the two letters together. This counts only the occurrences
+where the division leaves the role open: the pair joined inside one heavy syllable, where it could
+be a diphthong or a glide. A pair the division parts has a nucleus for its first letter, and a
+joined pair in a light syllable cannot be a diphthong, so neither is evidence about the choice. The
+counts are per letter and per position, at the head of a word and inside it.
 
 It also counts the configuration the audit prices at a word boundary: a light syllable whose coda
 holds one consonant, before a word the corpus prints with an opening `v` or `j`. The corpus makes
@@ -83,6 +83,13 @@ def roles(artefact: Path) -> tuple[Counter, Counter]:
             words = [word for segment in record['line']['segments'] for word in segment['words']]
             for word in words:
                 sequence = spells(word['text'])
+                parts = [mining.folded(str(syllable['text'])) for syllable in word['syllables']]
+                if not parts or ''.join(parts) != ''.join(letter for letter, _ in sequence):
+                    continue
+                owner: list[int] = []
+                for number, part in enumerate(parts):
+                    owner.extend([number] * len(part))
+                weights = [str(syllable['weight']) for syllable in word['syllables']]
                 for index, (letter, consonant) in enumerate(sequence):
                     if letter not in 'iu' or index + 1 >= len(sequence):
                         continue
@@ -91,6 +98,9 @@ def roles(artefact: Path) -> tuple[Counter, Counter]:
                         continue
                     if letter == 'u' and index and sequence[index - 1][0] == 'q':
                         # The u of qu belongs to the q before it, so it is not a choice of roles.
+                        continue
+                    here, after = owner[index], owner[index + 1]
+                    if here != after or weights[here] != 'long':
                         continue
                     if letter == 'u' and index and sequence[index - 1][0] == 'g':
                         # The u of gu is part of the onset whatever the spelling says.
