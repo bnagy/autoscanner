@@ -304,13 +304,7 @@ class Reader:
                         if split
                         else (*weighting.rules, *charged)
                     )
-                    if 0 in hard or not opens:
-                        licence = 0
-                    elif self.roles is not None:
-                        onset = self.roles.charge(word.normalised[:1], True, False)
-                        licence = prices.VOWEL_ONSET_COST if onset is None else onset
-                    else:
-                        licence = prices.VOWEL_ONSET_COST
+                    licence = 0 if (0 in hard or not opens) else prices.VOWEL_ONSET_COST
                     out.append(
                         Reading(
                             syllables=weighting.syllables,
@@ -422,7 +416,9 @@ class Reader:
         letters = word.normalised
         glides = 0
         for index, (before, after) in enumerate(zip(open_roles, division.roles, strict=True)):
-            if before != 'ambiguous':
+            if before != 'ambiguous' or index + 1 in division.cuts:
+                # A pair the division parts has a nucleus for its first letter, so the role is not
+                # a choice there; only a joined pair asks whether it is a diphthong or a glide.
                 continue
             letter = letters[index]
             if self.roles is not None:

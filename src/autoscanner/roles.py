@@ -19,15 +19,15 @@ syllable heavy almost every time, which is the share the failed-lengthening char
 lives here because it is the same question, what a letter's role entails, and the same curve prices
 it.
 
-The table is opt-in, not the price a run is charged by default. Measured 2026-12-13, with both
-roles priced in the search the Epodes lose four lines of gold agreement (336 to 332) and the Aeneid
-forty-nine (9,799 to 9,750), while Seneca's `ia6g` gains nine (1,431 to 1,440); pricing only the
-consonantal role loses one Epodes line and six senarii. The evidence is not the problem: the corpus
-prints a consonantal `i` or `u` as `j` or `v` at the head of a word, inside it and in names —
+The table is opt-in, not the price a run is charged by default. The evidence is not the problem: the
+corpus prints a consonantal `i` or `u` as `j` or `v` at the head of a word, inside it and in names —
 `Juppiter`, `Jovis`, `Venus` — and the only `I` before a vowel is a Greek name or `iit`. The price
-is what this table gets wrong: a share over every occurrence is not the price of the choice the
-search faces, and the flat amounts were fitted to the corpora. The table stays opt-in until a price
-fitted on the live choices beats them.
+is what the table gets wrong, and two attempts have measured it. With the share over every
+occurrence, the Epodes lose four lines of gold agreement (336 to 332), the Aeneid forty-nine (9,799
+to 9,750) and Seneca's `ia6g` gains nine (1,431 to 1,440). With the count conditioned on the joined
+pair where the role is open, and the ceiling run as a ladder, four gives the Epodes 334, the Aeneid
+9,710 and Seneca 1,387; eight gives the Epodes 336, the Aeneid 9,710 and Seneca 1,390.
+Neither beats the flat amounts, so the scanner keeps them and the table stays a switch.
 """
 
 from __future__ import annotations
@@ -134,7 +134,7 @@ class Roles:
         if entry is None or not entry.total:
             return None
         support = entry.vowel if consonant else entry.consonant
-        price: float = prices.NUCLEUS_MAX_COST * (support / entry.total) ** prices.NUCLEUS_EXPONENT
+        price: float = prices.ROLE_MAX_COST * (support / entry.total) ** prices.NUCLEUS_EXPONENT
         return round(price)
 
     def entailed(self) -> int | None:

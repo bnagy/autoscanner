@@ -46,16 +46,21 @@ four lines of gold agreement (336 to 332) and the Aeneid forty-nine (9,799 to 9,
 `ia6g` gains nine (1,431 to 1,440); pricing only the consonantal role loses the Epodes one and the
 senarii six. The table is therefore off by default and available with `--roles`.
 
-A retry that read the role from the gold division instead of the spelling was tried the same day
-and did not produce a usable table. The division gives syllable boundaries, not the role: a
-consonantal `u` or `i` can share the syllable of the vowel after it, so the division cannot tell the
-glide from a diphthong. The spelling, by contrast, is reliable: the corpus prints `j` and `v` for
-the consonant at the head of a word, inside it and in names (`Juppiter`, `Jovis`, `Venus`), and the
-only `I` before a vowel is a Greek name or `iit`; lowercase text does the same (`jam`, `vel`). The
-failure is therefore in the price, not the evidence: a share over every occurrence is not the price
-of the choice the scanner faces, and the flat amounts were fitted to the corpora. What is still
-missing is a count conditioned on the readings the scanner actually has to choose between, and a
-ladder over the role price; the raw share is not a price.
+A retry that read the role from the gold division instead of the spelling did not produce a usable
+table: the division gives syllable boundaries, not the role, because a consonantal `u` or `i` can
+share the syllable of the vowel after it. The spelling is reliable — the corpus prints `j` and `v`
+for the consonant at the head of a word, inside it and in names (`Juppiter`, `Jovis`, `Venus`), and
+the only `I` before a vowel is a Greek name or `iit` — so the failure is in the price, not the
+evidence.
+
+The price was then conditioned on the live choice and put through a ladder. Counted only where the
+division leaves the role open, a pair joined inside one heavy syllable, the corpus is consonantal
+9865 times against 50 for a word-initial `i`, 4296 against 366 inside for `i`, and 34708 against 0
+and 27737 against 3368 for `u`. With the role priced only where the pair is joined, a ceiling of
+four gives the Epodes 334 lines of agreement, the Aeneid 9,710 and Seneca 1,387; a ceiling of eight
+gives the Epodes 336, the Aeneid 9,710 and Seneca 1,390. The flat amounts remain better on every
+corpus, so the scanner keeps them and the table stays behind `--roles`. What would settle it now is
+not another share: the flat prices are fitted to the decision and a corpus frequency is not.
 
 ## What would settle it
 

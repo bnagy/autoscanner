@@ -90,6 +90,10 @@ SILENT_WORD_COST = 8
 #: amount cannot serve both ends of that, which is why the price is drawn from the share.
 NUCLEUS_MAX_COST = 20
 
+#: The ceiling a role choice is charged against, on the same curve as the pair prices. Provisional:
+#: the role table is opt-in and the amount is a dial until a ladder has fitted it.
+ROLE_MAX_COST = 20
+
 #: How sharply the price rises as a pair's record falls away from unanimous. An exponent above one
 #: keeps a pair the corpus uses both ways cheap while making a pair it never joins expensive, which
 #: is what the mixed pairs (`eu` at 59% joined, `ui` at 72%) need if the lopsided ones are to be

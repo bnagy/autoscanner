@@ -810,6 +810,12 @@ def main(argv: list[str] | None = None) -> int:
         help='what a printed macron adds to the price of joining the pair',
     )
     parser.add_argument(
+        '--role-max',
+        type=int,
+        default=None,
+        help='the ceiling a choice between the two roles of an i or u is charged against',
+    )
+    parser.add_argument(
         '--lemma-final-charge',
         type=int,
         default=0,
@@ -931,6 +937,8 @@ def main(argv: list[str] | None = None) -> int:
         prices.NUCLEUS_EXPONENT = args.nucleus_exponent
     if args.macron_join is not None:
         prices.MACRON_JOIN_COST = args.macron_join
+    if args.role_max is not None:
+        prices.ROLE_MAX_COST = args.role_max
 
     profiles = OrthographyProfiles(
         latin=load_profile(KB_ROOT / 'orthography' / 'classical.toml'),
