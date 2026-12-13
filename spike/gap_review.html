@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gap review</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; --mark: #b58900; --gold: #cb4b16; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; display: grid; grid-template-rows: auto 1fr; height: 100vh; }
+  header { padding: 8px 12px; border-bottom: 1px solid var(--line); display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0; }
+  header .source { color: #888; font-size: 12px; }
+  header label, header select, header button { font: inherit; }
+  main { display: grid; grid-template-columns: minmax(220px, 28%) 1fr; min-height: 0; }
+  aside { overflow: auto; border-right: 1px solid var(--line); }
+  .item { padding: 6px 10px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .item:hover { background: #8881; }
+  .item.selected { background: #8882; }
+  .item .key { font-weight: 600; }
+  .item .text { color: #888; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .badge { display: inline-block; font-size: 11px; padding: 0 5px; border-radius: 3px; margin-left: 4px; }
+  .badge.grammar-only { background: var(--mark); color: #000; }
+  .badge.gold-error { background: var(--gold); color: #fff; }
+  section { overflow: auto; padding: 12px; display: grid; grid-template-rows: auto 1fr auto; min-height: 0; }
+  section h2 { font-size: 15px; margin: 0 0 6px; }
+  pre { margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 4px; overflow: auto; font: 12px/1.35 ui-monospace, monospace; }
+  .actions { padding-top: 10px; display: flex; gap: 8px; align-items: center; }
+  .actions button { font: inherit; padding: 5px 10px; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
+  .actions .on.grammar-only { background: var(--mark); color: #000; }
+  .actions .on.gold-error { background: var(--gold); color: #fff; }
+  .empty { padding: 20px; color: #888; }
+  .count { color: #888; margin-left: auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Gap review</h1>
+  <span class="source" id="source"></span>
+  <select id="filter" title="which lines to show">
+    <option value="all">all lines</option>
+    <option value="unmarked">unmarked</option>
+    <option value="grammar-only">grammar-only</option>
+    <option value="gold-error">gold-error</option>
+  </select>
+  <span class="count" id="count"></span>
+</header>
+<main>
+  <aside id="list"></aside>
+  <section>
+    <div><h2 id="title">Select a line</h2></div>
+    <pre id="block" class="empty">The gap report’s block appears here.</pre>
+    <div class="actions" id="actions" hidden>
+      <button data-mark="grammar-only" class="grammar-only">Grammar-only</button>
+      <button data-mark="gold-error" class="gold-error">Gold error</button>
+      <button data-mark="" class="">Clear</button>
+      <span id="hint"></span>
+    </div>
+  </section>
+</main>
+<script>
+const state = { gaps: [], selected: null, filter: 'all' };
+const $ = (id) => document.getElementById(id);
+const escapeHtml = (text) => text.replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function visible() {
+  return state.gaps.filter((gap) => {
+    if (state.filter === 'all') return true;
+    if (state.filter === 'unmarked') return !gap.mark;
+    return gap.mark === state.filter;
+  });
+}
+
+function render() {
+  const gaps = visible();
+  $('count').textContent = `${gaps.length} shown / ${state.gaps.length} lines`;
+  $('list').innerHTML = '';
+  for (const gap of gaps) {
+    const item = document.createElement('div');
+    item.className = 'item' + (gap.key === state.selected ? ' selected' : '');
+    item.dataset.key = gap.key;
+    const badge = gap.mark ? ` <span class="badge ${gap.mark}">${gap.mark === 'grammar-only' ? 'grammar' : 'gold'}</span>` : '';
+    item.innerHTML = `<div class="key">${escapeHtml(gap.key)}${badge}</div>` +
+      `<div class="text">${escapeHtml(gap.text)}</div>`;
+    item.onclick = () => select(gap.key);
+    $('list').append(item);
+  }
+  if (state.selected === null && gaps.length) select(gaps[0].key);
+  if (!gaps.length) {
+    $('block').textContent = 'No lines match this filter.';
+    $('block').className = 'empty';
+    $('actions').hidden = true;
+  }
+}
+
+function select(key) {
+  state.selected = key;
+  const gap = state.gaps.find((item) => item.key === key);
+  if (!gap) return;
+  $('title').textContent = `${gap.key}  (${gap.kind})`;
+  $('block').textContent = gap.block;
+  $('block').className = '';
+  $('actions').hidden = false;
+  $('hint').textContent = gap.mark ? `marked ${gap.mark}` : 'unmarked';
+  for (const button of document.querySelectorAll('.actions button')) {
+    button.classList.toggle('on', button.dataset.mark === (gap.mark || ''));
+  }
+  const item = document.querySelector(`.item[data-key="${CSS.escape(key)}"]`);
+  if (item) item.scrollIntoView({ block: 'nearest' });
+}
+
+async function mark(value) {
+  const gap = state.gaps.find((item) => item.key === state.selected);
+  if (!gap) return;
+  const response = await fetch('/api/mark', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ key: gap.key, mark: value || null }),
+  });
+  if (!response.ok) {
+    $('hint').textContent = 'the mark could not be written';
+    return;
+  }
+  gap.mark = value || null;
+  render();
+  select(gap.key);
+}
+
+async function load() {
+  const data = await fetch('/api/gaps').then((response) => response.json());
+  state.gaps = data.gaps;
+  $('source').textContent = data.source;
+  state.selected = state.gaps.length ? state.gaps[0].key : null;
+  render();
+}
+
+$('filter').onchange = (event) => { state.filter = event.target.value; state.selected = null; render(); };
+for (const button of document.querySelectorAll('.actions button')) {
+  button.onclick = () => mark(button.dataset.mark);
+}
+document.addEventListener('keydown', (event) => {
+  if (event.target.tagName === 'SELECT' || event.target.tagName === 'INPUT') return;
+  if (event.key === 'g') mark('grammar-only');
+  if (event.key === 'e') mark('gold-error');
+  if (event.key === 'c' || event.key === 'Backspace') mark('');
+  const gaps = visible();
+  if (!gaps.length) return;
+  const at = gaps.findIndex((gap) => gap.key === state.selected);
+  if (event.key === 'j' || event.key === 'ArrowDown') select(gaps[(at + 1) % gaps.length].key);
+  if (event.key === 'k' || event.key === 'ArrowUp') select(gaps[(at - 1 + gaps.length) % gaps.length].key);
+});
+load();
+</script>
+</body>
+</html>
