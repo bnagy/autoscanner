@@ -139,9 +139,8 @@ def mine_endings(index: Path, path: Path, minimum: int = MIN_ATTESTATIONS) -> in
             ending = ''.join(char for char in printed[cut:].lower() if char.isalpha())
             if not ending or len(ending) > 6:
                 continue
-            lengths = form_lengths(printed)[
-                len([char for char in printed[:cut].lower() if char.isalpha()]) :
-            ]
+            vowels_before = len([char for char in printed[:cut].lower() if char in 'aeiouy'])
+            lengths = form_lengths(printed)[vowels_before:]
             if not lengths:
                 continue
             patterns[ending][lengths] += 1

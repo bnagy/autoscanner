@@ -133,3 +133,61 @@ def test_the_parser_takes_one_headword_per_entry(tmp_path: Path) -> None:
     lexicon = Lexicon.load(out / LEXICON_NAME)
     assert [r.lemma for r in lexicon.readings('bucina') if r.source == 'lewis-short'] == ['būcĭna']
     assert not lexicon.readings('abigo')
+
+
+def test_punctuation_contributes_no_vowel_slot() -> None:
+    """A hyphen between letters is skipped, not counted as a vowel."""
+    assert form_lengths('mēn-sa') == ('long', 'short')
+
+
+def test_a_breve_is_short() -> None:
+    """A breve is evidence of a short vowel, and a macron and breve together are doubt."""
+    assert form_lengths('bŭlla') == ('short', 'short')
+
+
+def test_the_dictionary_skips_a_non_letter() -> None:
+    """Punctuation in a headword is skipped; only its one vowel leaves a slot."""
+    assert lewis_short_lengths('ab-c') == ('unk',)
+
+
+def test_the_dictionary_folds_v_and_j_to_unknown_slots() -> None:
+    """A consonantal spelling leaves a slot with no length evidence."""
+    assert lewis_short_lengths('vj') == ('unk', 'unk')
+
+
+def test_an_entry_without_a_headword_is_skipped(tmp_path: Path) -> None:
+    """An entry with no `<orth>` contributes no reading."""
+    index = _index(tmp_path / 'index.sqlite')
+    xml = tmp_path / 'ls.xml'
+    xml.write_text('<entryFree>no headword</entryFree>', encoding='utf-8')
+    out = tmp_path / 'lexicon'
+    build_lexicon(index, out, vocabulary=['mensa'], lewis_short=xml)
+    assert Lexicon.load(out / LEXICON_NAME).readings('mensa')
+
+
+def test_a_one_letter_headword_is_skipped(tmp_path: Path) -> None:
+    """A one-letter key is too short to be a dictionary entry."""
+    index = _index(tmp_path / 'index.sqlite')
+    xml = tmp_path / 'ls.xml'
+    xml.write_text('<entryFree><orth lang="la">a</orth></entryFree>', encoding='utf-8')
+    out = tmp_path / 'lexicon'
+    build_lexicon(index, out, vocabulary=['a'], lewis_short=xml)
+    assert not Lexicon.load(out / LEXICON_NAME).readings('a')
+
+
+def test_a_headword_with_no_vowel_is_skipped(tmp_path: Path) -> None:
+    """A headword with no vowel letter has no lengths to record."""
+    index = _index(tmp_path / 'index.sqlite')
+    xml = tmp_path / 'ls.xml'
+    xml.write_text('<entryFree><orth lang="la">bcd</orth></entryFree>', encoding='utf-8')
+    out = tmp_path / 'lexicon'
+    build_lexicon(index, out, vocabulary=['bcd'], lewis_short=xml)
+    assert not Lexicon.load(out / LEXICON_NAME).readings('bcd')
+
+
+def test_an_empty_vocabulary_key_is_skipped(tmp_path: Path) -> None:
+    """An empty key in the vocabulary list is not looked up."""
+    index = _index(tmp_path / 'index.sqlite')
+    out = tmp_path / 'lexicon'
+    manifest = build_lexicon(index, out, vocabulary=['', 'mensa'])
+    assert manifest.entries == 1

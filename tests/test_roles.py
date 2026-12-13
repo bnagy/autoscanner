@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from autoscanner.prices import NUCLEUS_MAX_COST
-from autoscanner.roles import Roles, RolesError
+from autoscanner.roles import RoleCounts, Roles, RolesError
 
 
 def write(tmp_path: Path, records: list[dict[str, object]]) -> Path:
@@ -42,6 +42,24 @@ def test_an_internal_letter_is_priced_on_its_own_record(tmp_path: Path) -> None:
     table = Roles.load(write(tmp_path, [role('u', False, 3, 1), role('u', True, 999, 1)]))
     assert table.charge('u', False, True) == round(NUCLEUS_MAX_COST * 0.25)
     assert table.charge('u', False, False) == round(NUCLEUS_MAX_COST * 0.75)
+
+
+def test_a_position_with_no_tokens_has_no_share() -> None:
+    """A record with no tokens has a share of zero rather than a division error."""
+    assert RoleCounts(letter='u', initial=False, consonant=0, vowel=0).consonant_share == 0.0
+
+
+def test_a_repeated_boundary_is_refused(tmp_path: Path) -> None:
+    """Two boundary records are refused because the table has one boundary."""
+    boundary = {'kind': 'boundary', 'heavy': 1, 'light': 1}
+    with pytest.raises(RolesError, match='repeats the boundary'):
+        Roles.load(write(tmp_path, [boundary, boundary]))
+
+
+def test_an_unknown_kind_is_refused(tmp_path: Path) -> None:
+    """A record whose kind is not role or boundary is refused."""
+    with pytest.raises(RolesError, match='unknown kind'):
+        Roles.load(write(tmp_path, [{'kind': 'nonsense'}]))
 
 
 def test_a_letter_the_corpus_never_shows_is_unknown_rather_than_free(tmp_path: Path) -> None:

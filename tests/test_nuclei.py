@@ -36,6 +36,12 @@ def test_a_pair_the_corpus_never_joins_costs_the_ceiling(tmp_path: Path) -> None
     assert table.charge('io', False, NucleusChoice.JOINED) == NUCLEUS_MAX_COST
 
 
+def test_a_weight_choice_with_no_weighed_tokens_is_unpriced(tmp_path: Path) -> None:
+    """A table that has weighed nothing cannot price a heavy or light choice."""
+    table = Nuclei.load(write(tmp_path, [record('ae', False, 10, 5)]))
+    assert table.charge('ae', False, NucleusChoice.HEAVY) is None
+
+
 def test_a_pair_is_charged_in_proportion_to_the_share_that_divides_it(tmp_path: Path) -> None:
     """Three tokens in four dividing a pair leaves a quarter of the ceiling."""
     table = Nuclei.load(write(tmp_path, [record('ui', False, 4, 1)]))

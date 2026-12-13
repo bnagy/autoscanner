@@ -148,6 +148,11 @@ def test_study_recovers_a_planted_pattern() -> None:
     assert shape.trials[4] == 0
 
 
+def test_a_corpus_with_no_lines_has_no_shape() -> None:
+    """A study over no lines has no shape to report."""
+    assert study([]) is None
+
+
 def test_a_resolution_is_found_and_tagged() -> None:
     """A position the lines sometimes fill with two lights comes out as R."""
     lines = [_line('SSwS', index=number) for number in range(10)]

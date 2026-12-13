@@ -12,6 +12,14 @@ from autoscanner.profiles import Profile, ProfileError, apply, load, names
 PROFILE = Path('knowledge/profile/default.toml')
 
 
+def test_the_effective_profile_is_the_amounts_it_sets() -> None:
+    """A profile's effective amounts are the ones it names, copied rather than shared."""
+    amounts = {'count_penalty': 3}
+    profile = Profile(name='test', amounts=amounts, about={})
+    assert profile.effective() == amounts
+    assert profile.effective() is not amounts
+
+
 def test_the_default_profile_holds_the_amounts_the_code_holds() -> None:
     """The file and the constants say the same thing until a profile moves one."""
     profile = load(PROFILE)

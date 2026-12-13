@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from autoscanner.model import Weight
@@ -20,8 +22,10 @@ from autoscanner.quantity import (
     Nucleus,
     NucleusKind,
     PositionRules,
+    QuantityError,
     Reading,
     load_position_rules,
+    structure,
     weight_options,
     weightings,
 )
@@ -381,4 +385,148 @@ def test_a_morphology_can_license_a_reading(
     morphology = Morphology({'rosa': (_reading(Length.SHORT, Length.SHORT),)})
     found = weightings(word, division, Lexicon.empty(), position, morphology)
     assert found[0].lengths[0] is Length.SHORT
+
+
+def test_an_empty_morphology_holds_nothing() -> None:
+    """`Morphology.empty` is the empty table."""
+    assert Morphology.empty().entries == {}
+
+
+def test_a_morphology_without_a_key_is_refused(tmp_path: Path) -> None:
+    """A morphology record with no key is an error."""
+    path = tmp_path / 'morphology.jsonl'
+    path.write_text('{"readings": []}\n', encoding='utf-8')
+    with pytest.raises(QuantityError, match='has no key'):
+        Morphology.load(path)
+
+
+def test_a_morphology_without_readings_is_refused(tmp_path: Path) -> None:
+    """A morphology record with no readings is an error."""
+    path = tmp_path / 'morphology.jsonl'
+    path.write_text('{"key": "pater", "readings": []}\n', encoding='utf-8')
+    with pytest.raises(QuantityError, match='holds no readings'):
+        Morphology.load(path)
+
+
+def test_a_lexicon_without_a_key_is_refused(tmp_path: Path) -> None:
+    """A lexicon record with no key is an error."""
+    path = tmp_path / 'lexicon.jsonl'
+    path.write_text('{"readings": []}\n', encoding='utf-8')
+    with pytest.raises(QuantityError, match='has no key'):
+        Lexicon.load(path)
+
+
+def test_a_lexicon_without_readings_is_refused(tmp_path: Path) -> None:
+    """A lexicon record with no readings is an error."""
+    path = tmp_path / 'lexicon.jsonl'
+    path.write_text('{"key": "pater", "readings": []}\n', encoding='utf-8')
+    with pytest.raises(QuantityError, match='holds no readings'):
+        Lexicon.load(path)
+
+
+def test_a_position_file_without_a_table_is_refused(tmp_path: Path) -> None:
+    """A position file with no `[position]` table is refused."""
+    path = tmp_path / 'position.toml'
+    path.write_text('[lengthening]\n', encoding='utf-8')
+    with pytest.raises(QuantityError, match=r'has no .position. table'):
+        load_position_rules(path)
+
+
+def test_a_position_table_without_an_integer_is_refused(tmp_path: Path) -> None:
+    """A position table missing a count is refused."""
+    path = tmp_path / 'position.toml'
+    path.write_text('[position]\nsource = "x"\n', encoding='utf-8')
+    with pytest.raises(QuantityError, match=r'has no .x_counts_as.'):
+        load_position_rules(path)
+
+
+def test_a_position_table_with_a_non_integer_is_refused(tmp_path: Path) -> None:
+    """A position table whose count is a string is refused."""
+    path = tmp_path / 'position.toml'
+    path.write_text('[position]\nsource = "x"\nx_counts_as = "two"\n', encoding='utf-8')
+    with pytest.raises(QuantityError, match='non-integer'):
+        load_position_rules(path)
+
+
+def test_a_lengthening_without_a_field_is_refused(tmp_path: Path) -> None:
+    """A lengthening entry with no `before` field is refused."""
+    path = tmp_path / 'position.toml'
+    path.write_text(
+        '[position]\nsource = "x"\n\n[[lengthening]]\nlength = "long"\nsource = "y"\n',
+        encoding='utf-8',
+    )
+    with pytest.raises(QuantityError, match=r'a lengthening has no .before.'):
+        load_position_rules(path)
+
+
+def test_a_structure_with_roles_of_the_wrong_length_is_empty(
+    classical: OrthographyProfile, latin: SyllableRules, position: PositionRules
+) -> None:
+    """A division whose roles do not cover the word cannot become syllables."""
+    word = normalise('rosa', classical)
+    lattice = divisions(word, classical, latin)
+    broken = Division(cuts=(2,), roles=(), cost=0, rules=())
+    assert structure(lattice.word, broken, (), position) == ()
+
+
+def test_a_structure_with_no_vowel_is_empty(
+    classical: OrthographyProfile, latin: SyllableRules, position: PositionRules
+) -> None:
+    """A word with no vowel letter has no syllable to build."""
+    word = normalise('st', classical)
+    roles = ('consonant', 'consonant')
+    broken = Division(cuts=(), roles=roles, cost=0, rules=())
+    assert structure(word, broken, (), position) == ()
+
+
+def test_a_syllable_with_three_vowels_is_not_a_syllable(
+    classical: OrthographyProfile, position: PositionRules
+) -> None:
+    """A span holding three vowel letters cannot be one syllable's nucleus."""
+    word = normalise('aei', classical)
+    roles = ('vowel', 'vowel', 'vowel')
+    broken = Division(cuts=(), roles=roles, cost=0, rules=())
+    assert structure(word, broken, (), position) == ()
+
+
+def test_a_greek_short_vowel_is_short(
+    greek: OrthographyProfile, latin: SyllableRules, position: PositionRules
+) -> None:
+    """A Greek short vowel is short by its script."""
+    word, division = _division('θεός', greek, latin, ('the', 'os'))
+    found = weightings(word, division, Lexicon.empty(), position)
+    assert found[0].lengths[0] is Length.SHORT
+
+
+def test_a_long_vowel_before_muta_cum_liquida_is_long(position: PositionRules) -> None:
+    """A long vowel is heavy before a stop plus liquid without a choice."""
+    nucleus = Nucleus(
+        letters='a',
+        places=(0,),
+        ordinals=(0,),
+        kind=NucleusKind.VOWEL,
+        length=Length.LONG,
+        evidence='',
+    )
+    assert weight_options(nucleus, '', 'tr', False, position) == ((Weight.LONG, 0, 'long-vowel'),)
+
+
+def test_a_word_with_no_vowel_has_no_weighting(
+    classical: OrthographyProfile, position: PositionRules
+) -> None:
+    """A word with no vowel letter has no weighting."""
+    word = normalise('st', classical)
+    roles = ('consonant', 'consonant')
+    broken = Division(cuts=(), roles=roles, cost=0, rules=())
+    assert weightings(word, broken, Lexicon.empty(), position) == ()
+
+
+def test_a_reading_with_the_consonants_slot_is_shifted(
+    classical: OrthographyProfile, latin: SyllableRules, position: PositionRules
+) -> None:
+    """A reading that states the opening consonant's slot is shifted past it."""
+    word, division = _division('iam', classical, latin, ('iam',))
+    lexicon = Lexicon({'iam': (_reading(Length.UNKNOWN, Length.SHORT),)})
+    found = weightings(word, division, lexicon, position, consonants=frozenset({0}))
+    assert found
 
