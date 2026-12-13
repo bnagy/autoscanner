@@ -13,6 +13,7 @@ spondaic fifth foot still scans at a price that names it.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from shapes import Variant, load, readings
@@ -37,31 +38,34 @@ ADMITS: dict[str, tuple[Weight, ...]] = {
 #: The set of positions the matcher has reached, one offset per template still alive.
 State = frozenset[tuple[int, int]]
 
-def _build(
-    name: str,
-) -> tuple[
-    tuple[Variant, ...],
-    tuple[str, ...],
-    tuple[int, ...],
-    tuple[tuple[int, ...], ...],
-    tuple[tuple[tuple[int, bool, int], ...], ...],
-]:
-    """Return the readings of one shape, and the four tables a matcher indexes by position.
+@dataclass(frozen=True, slots=True)
+class Template:
+    """One expanded shape: its readings, their weights and prices, foot bounds and break wishes."""
+
+    readings: tuple[Variant, ...]
+    variants: tuple[str, ...]
+    costs: tuple[int, ...]
+    boundaries: tuple[tuple[int, ...], ...]
+    breaks: tuple[tuple[tuple[int, bool, int], ...], ...]
+
+
+def _build(name: str) -> Template:
+    """Return the readings of one shape, and the five tables a matcher indexes by position.
 
     Args:
         name: The shape to expand, as `knowledge/meters/latin.toml` names it.
 
     Returns:
-        The readings, the weight sequences, their costs, the offsets at which each template's feet
-        end, and the word ends each of them asks for.
+        The readings themselves, their weight sequences, their costs, the offsets at which their
+        feet end, and the word ends each of them asks for.
     """
     readings_of = readings(name, load(SHAPES))
-    return (
-        readings_of,
-        tuple(reading.weights for reading in readings_of),
-        tuple(reading.cost for reading in readings_of),
-        tuple(reading.bounds for reading in readings_of),
-        tuple(reading.breaks for reading in readings_of),
+    return Template(
+        readings=readings_of,
+        variants=tuple(reading.weights for reading in readings_of),
+        costs=tuple(reading.cost for reading in readings_of),
+        boundaries=tuple(reading.bounds for reading in readings_of),
+        breaks=tuple(reading.breaks for reading in readings_of),
     )
 
 
@@ -76,16 +80,6 @@ BREAK_OFFSETS: frozenset[int] = frozenset()
 
 #: Every state the matcher can begin in: each variant at its first position.
 START: State = frozenset()
-
-#: One expanded template: its variants, their weights, their costs, their foot bounds and their
-#: break preferences.
-Template = tuple[
-    tuple[Variant, ...],
-    tuple[str, ...],
-    tuple[int, ...],
-    tuple[tuple[int, ...], ...],
-    tuple[tuple[tuple[int, bool, int], ...], ...],
-]
 
 #: The templates already expanded, so that a run alternating between two shapes reads the file once.
 _TEMPLATES: dict[str, Template] = {}
@@ -111,10 +105,15 @@ def build(profile: Path | None = None, name: str = 'hexameter') -> None:
         _TEMPLATES.clear()
     if name not in _TEMPLATES:
         _TEMPLATES[name] = _build(name)
-    READINGS, VARIANTS, VARIANT_COST, BOUNDARIES, BREAKS = _TEMPLATES[name]
-    BREAK_OFFSETS = frozenset(
-        offset for breaks in BREAKS for offset, _, _ in breaks
+    expanded = _TEMPLATES[name]
+    READINGS, VARIANTS, VARIANT_COST, BOUNDARIES, BREAKS = (
+        expanded.readings,
+        expanded.variants,
+        expanded.costs,
+        expanded.boundaries,
+        expanded.breaks,
     )
+    BREAK_OFFSETS = frozenset(offset for breaks in BREAKS for offset, _, _ in breaks)
     START = frozenset((index, 0) for index in range(len(VARIANTS)))
 
 
