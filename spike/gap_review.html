@@ -67,7 +67,7 @@ function render() {
   const gaps = visible();
   $('count').textContent = `${gaps.length} shown / ${state.gaps.length} lines`;
   $('gaps').innerHTML = gaps.map((gap) => `
-    <article class="gap ${gap.mark ? 'marked-' + gap.mark : ''}" data-key="${escapeHtml(gap.key)}">
+    <article class="gap ${gap.mark ? 'marked-' + gap.mark : ''}" data-key="${escapeHtml(gap.mark_key)}">
       <div class="head"><span class="key">${escapeHtml(gap.title)}</span>
         <span class="kind">${escapeHtml(gap.key)} · ${escapeHtml(gap.kind)}</span>${badge(gap)}</div>
       <pre>${escapeHtml(gap.block)}</pre>
@@ -86,7 +86,7 @@ function render() {
 }
 
 async function mark(key, value) {
-  const gap = state.gaps.find((item) => item.key === key);
+  const gap = state.gaps.find((item) => item.mark_key === key);
   if (!gap) return;
   const response = await fetch('/api/mark', {
     method: 'POST',

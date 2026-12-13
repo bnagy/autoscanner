@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import scan_aeneid as sa
-from gap_marks import Marks, marks_path
+from gap_marks import Marks, line_key
 
 from autoscanner.counts import COUNTS_NAME, Count, Counts
 from autoscanner.evaluate import DIVERGENCES, divergence
@@ -836,7 +836,7 @@ def main(argv: list[str] | None = None) -> int:
         help='read the grammar-only lines again, leaving only the gold errors out',
     )
     args = parser.parse_args(argv)
-    marks = Marks.load(args.marks if args.marks is not None else marks_path(args.scan))
+    marks = Marks.open(args.marks)
 
     if args.scan is None:
         args.scan = sa.scan_path(args.work)
@@ -868,6 +868,17 @@ def main(argv: list[str] | None = None) -> int:
     ped = sa.load_pedecerto(args.pedecerto, profiles)
     ped_seq = {key: ''.join(word.marks for word in words) for key, words in ped.items()}
 
+    key_by_line: dict[tuple[str, str], str] = {}
+    with (args.artefact / 'gold.jsonl').open(encoding='utf-8') as handle:
+        for raw in handle:
+            record = json.loads(raw)
+            poem = record['poem']
+            if not sa.is_work(poem, args.author, args.work):
+                continue
+            key = (sa.book_of(poem), str(record['line']['number']))
+            key_by_line[key] = line_key(
+                args.author, str(poem.get('work')), str(poem.get('number')), key[1]
+            )
     counters: Counter[str] = Counter()
     chosen: list[dict[str, object]] = []
     named: set[tuple[str, str]] = set()
@@ -885,7 +896,8 @@ def main(argv: list[str] | None = None) -> int:
             gold = str(record['gold']['marks'])
             second = ped_seq.get(key, '')
             counters['lines'] += 1
-            if marks.excluded(f'{record["book"]}.{record["line"]}', args.grammar):
+            key = (str(record['book']), str(record['line']))
+            if marks.excluded(key_by_line.get(key) or '', args.grammar):
                 counters['marked'] += 1
                 continue
             counters[f'status:{record["status"]}'] += 1

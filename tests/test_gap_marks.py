@@ -9,19 +9,13 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'spike'))
 
-from gap_marks import GOLD, GRAMMAR, Marks, key_of, marks_path  # type: ignore[import-not-found]
+from gap_marks import GOLD, GRAMMAR, Marks, line_key  # type: ignore[import-not-found]
 
 
-def test_a_record_is_keyed_by_its_book_and_line() -> None:
-    """The reports and the page name a line the same way."""
-    assert key_of({'book': 'Epodes', 'line': '7'}) == 'Epodes.7'
-
-
-def test_the_sidecar_sits_beside_the_scan() -> None:
-    """A scan and its marks are found together."""
-    assert marks_path(Path('artefacts/epodes-scan.jsonl')) == Path(
-        'artefacts/epodes-scan.marks.json'
-    )
+def test_a_line_is_keyed_by_its_citation() -> None:
+    """A line keeps one key whatever scan it appears in."""
+    assert line_key('Catullus', 'Poems', '64', '49') == 'Catullus/Carmina 64.49'
+    assert line_key('Horace', 'Epodes', '7', '1') == 'Horace/Epodes 7.1'
 
 
 def test_a_mark_round_trips(tmp_path: Path) -> None:

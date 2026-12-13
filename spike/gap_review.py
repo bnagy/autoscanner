@@ -25,14 +25,10 @@ from pathlib import Path
 import iambic_gaps
 import mismatches
 import scan_aeneid as sa
-from gap_marks import Marks, marks_path
+from gap_marks import Marks, line_key, title_of
 
 from autoscanner.model import Line
 from autoscanner.orthography import KB_ROOT, OrthographyProfiles, load_profile
-
-#: What the corpus calls a work, and what a reader calls it. The Catullus file is titled `Poems`
-#: and its poems are the `Carmina`; the other works are already named as they are cited.
-WORK_TITLES: dict[str, str] = {'Poems': 'Carmina'}
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,6 +36,7 @@ class Gap:
     """One line of a gap report, as the page and the report show it."""
 
     key: str
+    mark_key: str
     title: str
     text: str
     kind: str
@@ -56,29 +53,13 @@ class Gap:
         """
         return {
             'key': self.key,
+            'mark_key': self.mark_key,
             'title': self.title,
             'text': self.text,
             'kind': self.kind,
             'block': self.block,
             'mark': mark,
         }
-
-
-def title_of(work: str, poem: str, line: str) -> str:
-    """Return the citation a reader knows a line by.
-
-    The corpus's work name is mapped to the title a reader cites, and the poem and line are
-    appended in the order a classical citation uses.
-
-    Args:
-        work: The work's name in the corpus.
-        poem: The poem's number within the work.
-        line: The line's number within the poem.
-
-    Returns:
-        A title such as ``Carmina 64.15``.
-    """
-    return f'{WORK_TITLES.get(work, work)} {poem}.{line}'
 
 
 def collect_iambic(
@@ -119,6 +100,7 @@ def collect_iambic(
         out.append(
             Gap(
                 key=f'{work} {poem}.{record["line"]}',
+                mark_key=line_key(author, work, poem, record['line']),
                 title=title_of(work, poem, record['line']),
                 text=' '.join(word.text for word in line.words),
                 kind=kind,
@@ -193,6 +175,7 @@ def collect_hexameter(
     wanted_keys = {(str(record['book']), str(record['line'])) for record in chosen}
     gold_lines: dict[tuple[str, str], Line] = {}
     titles: dict[tuple[str, str], str] = {}
+    mark_keys: dict[tuple[str, str], str] = {}
     with (artefact / 'gold.jsonl').open(encoding='utf-8') as handle:
         for raw in handle:
             record = json.loads(raw)
@@ -204,6 +187,9 @@ def collect_hexameter(
                 gold_lines[key] = Line.from_dict(record['line'])
                 titles[key] = title_of(
                     str(poem.get('work')), str(poem.get('number')), key[1]
+                )
+                mark_keys[key] = line_key(
+                    author, str(poem.get('work')), str(poem.get('number')), key[1]
                 )
     out: list[Gap] = []
     for record in chosen:
@@ -227,6 +213,7 @@ def collect_hexameter(
         out.append(
             Gap(
                 key=f'{key[0]}.{key[1]}',
+                mark_key=mark_keys.get(key, f'{key[0]}.{key[1]}'),
                 title=titles.get(key, f'{key[0]}.{key[1]}'),
                 text=' '.join(str(word['text']) for word in record['words']),
                 kind=str(record['status']),
@@ -261,7 +248,7 @@ class Handler(BaseHTTPRequestHandler):
                 {
                     'source': self.server.source,
                     'gaps': [
-                        gap.as_dict(self.server.marks.get(gap.key))
+                        gap.as_dict(self.server.marks.get(gap.mark_key))
                         for gap in self.server.gaps
                     ],
                 },
@@ -386,7 +373,7 @@ def main(argv: list[str] | None = None) -> int:
             args.names,
             args.meta,
         )
-    marks = Marks.load(args.marks if args.marks is not None else marks_path(args.scan))
+    marks = Marks.open(args.marks)
     serve(gaps, marks, str(args.scan), args.port, args.open)
     return 0
 
