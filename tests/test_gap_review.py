@@ -42,8 +42,8 @@ def test_the_report_leaves_marked_lines_out(
     gaps = gap_review.collect_iambic(SCAN, GOLD_DIR, 'Horace', 'Epodes', METER)
     marks_path = tmp_path / 'marks.json'
     marks = Marks.load(marks_path)
-    marks.set(gaps[0].key, GOLD)
-    marks.set(gaps[1].key, GRAMMAR)
+    marks.set(gaps[0].mark_key, GOLD)
+    marks.set(gaps[1].mark_key, GRAMMAR)
     out = tmp_path / 'gaps.txt'
     base = [
         '--scan', str(SCAN), '--artefact', str(GOLD_DIR), '--author', 'Horace',
@@ -83,12 +83,12 @@ def test_the_server_serves_the_lines_and_records_a_mark(tmp_path: Path) -> None:
         assert payload['gaps'][0]['mark'] is None
         request = urllib.request.Request(
             f'{base}/api/mark',
-            data=json.dumps({'key': gaps[0].key, 'mark': GRAMMAR}).encode(),
+            data=json.dumps({'key': gaps[0].mark_key, 'mark': GRAMMAR}).encode(),
             headers={'Content-Type': 'application/json'},
             method='POST',
         )
         assert urllib.request.urlopen(request, timeout=5).status == 200
-        assert Marks.load(marks.path).get(gaps[0].key) == GRAMMAR
+        assert Marks.load(marks.path).get(gaps[0].mark_key) == GRAMMAR
     finally:
         server.shutdown()
         server.server_close()

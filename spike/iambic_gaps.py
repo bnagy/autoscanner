@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import TextIO
 
 import scan_aeneid as sa
-from gap_marks import Marks, marks_path
+from gap_marks import Marks, line_key
 from mismatches import (
     Cell,
     _alignment,
@@ -678,7 +678,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument('--out', type=Path, default=Path('artefacts/epodes-gaps.txt'))
     args = parser.parse_args(argv)
-    marks = Marks.load(args.marks if args.marks is not None else marks_path(args.scan))
+    marks = Marks.open(args.marks)
 
     records = read_scan(args.scan)
     gold = [
@@ -697,7 +697,7 @@ def main(argv: list[str] | None = None) -> int:
     printed: list[str] = []
     for record, poem, (_book, line) in zip(records, numbers, gold, strict=True):
         counters['lines'] += 1
-        key = f'{args.work} {poem}.{record["line"]}'
+        key = line_key(args.author, args.work, poem, record['line'])
         if marks.excluded(key, args.grammar):
             counters['marked'] += 1
             continue

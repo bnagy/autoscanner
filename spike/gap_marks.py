@@ -10,7 +10,6 @@ beside the scan so a review survives a rerun of the scan or the report.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -24,29 +23,41 @@ VALID = frozenset({GRAMMAR, GOLD})
 #: The sidecar's layout version, raised whenever the record shape changes.
 SCHEMA = 1
 
+#: The one store every review reads, so a line stays marked across scans of different ranges.
+MARKS = Path('artefacts/gap-marks.json')
 
-def key_of(record: Mapping[str, object]) -> str:
-    """Return the key a line is marked by.
-
-    Args:
-        record: One line's record from a scan.
-
-    Returns:
-        The record's book and line, joined by a dot, which is how the reports name it.
-    """
-    return f'{record["book"]}.{record["line"]}'
+#: What the corpus calls a work, and what a reader calls it. The Catullus file is titled `Poems`
+#: and its poems are the `Carmina`; the other works are already named as they are cited.
+WORK_TITLES: dict[str, str] = {'Poems': 'Carmina'}
 
 
-def marks_path(scan: Path) -> Path:
-    """Return the sidecar a scan's marks live in.
+def title_of(work: str, poem: str, line: str) -> str:
+    """Return the citation a reader knows a line by.
 
     Args:
-        scan: The scan's JSONL file.
+        work: The work's name in the corpus.
+        poem: The poem's number within the work.
+        line: The line's number within the poem.
 
     Returns:
-        The marks file beside it, named for the scan.
+        A title such as ``Carmina 64.15``.
     """
-    return scan.with_name(f'{scan.stem}.marks.json')
+    return f'{WORK_TITLES.get(work, work)} {poem}.{line}'
+
+
+def line_key(author: str, work: str, poem: str, line: str) -> str:
+    """Return the key a line is marked by, whatever scan it appears in.
+
+    Args:
+        author: The author, as the corpus names them.
+        work: The work's name in the corpus.
+        poem: The poem's number within the work.
+        line: The line's number within the poem.
+
+    Returns:
+        The author and the canonical title, such as ``Catullus/Carmina 64.15``.
+    """
+    return f'{author}/{title_of(work, poem, line)}'
 
 
 @dataclass
@@ -77,6 +88,18 @@ class Marks:
         if unknown:
             raise ValueError(f'{path} holds an unknown mark: {unknown[0]}')
         return cls(path=path, marks=marks)
+
+    @classmethod
+    def open(cls, path: Path | None = None) -> Marks:
+        """Read the review's marks.
+
+        Args:
+            path: The marks file, or None for the one store every review shares.
+
+        Returns:
+            The marks, empty when the file is absent.
+        """
+        return cls.load(path if path is not None else MARKS)
 
     def save(self) -> None:
         """Write the marks back, creating the directory if it is not there."""
