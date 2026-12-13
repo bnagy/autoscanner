@@ -451,7 +451,7 @@ class Reader:
                 price = self.nuclei.split_cost(pair, letters.endswith(pair), letters[2:3])
                 if price is not None:
                     opening = price
-        return glides + joins * prices.JOIN_COST + geminates + splits + opening
+        return glides + joins + geminates + splits + opening
 
 
     def options(

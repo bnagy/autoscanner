@@ -823,7 +823,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument('--glide-i', type=int, default=None, help='what an i-glide costs')
     parser.add_argument('--glide-u', type=int, default=None, help='what a u-glide costs')
-    parser.add_argument('--join', type=int, default=None, help='what joining two vowels costs')
+    parser.add_argument(
+        '--join',
+        type=int,
+        default=None,
+        help='what joining a vowel pair costs when the corpus has no record of the pair',
+    )
     parser.add_argument(
         '--division-penalty',
         type=int,
