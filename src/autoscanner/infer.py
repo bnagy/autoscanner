@@ -31,7 +31,11 @@ Realisation = tuple[str, ...]
 #: One line read as a realisation per position.
 Grouping = tuple[Realisation, ...]
 
-#: What each symbol accepts as one position's realisation.
+#: What each symbol accepts as one position's realisation. This is the abstract language the
+#: inference reads, where a position may take one syllable or two. `meter.ADMITS` states only the
+#: single-syllable readings because its matcher folds one syllable at a time, and
+#: `iambic_gaps.SINGLE` fits a pair only where the report's licence allows it; the three agree
+#: about `S`, `w` and `x` and differ about where a resolved position may stand.
 ACCEPT: Mapping[str, frozenset[Realisation]] = {
     'S': frozenset({('S',)}),
     'w': frozenset({('w',)}),

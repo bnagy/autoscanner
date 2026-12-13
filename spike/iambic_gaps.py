@@ -41,7 +41,11 @@ from autoscanner.model import Line
 #: How wide one column may grow before a long syllable is left to run over its neighbours.
 WIDTH = 12
 
-#: The single syllable each symbol takes, `x` taking either.
+#: The single syllable each symbol takes, `x` taking either. A pair fills a position only where
+#: `_fit` licenses it (an `R`, or an `x` opening a metron), which is why the report's template
+#: cannot simply be `infer.ACCEPT`: the report states the metre the strophe licenses, and the
+#: inference asks what the corpus does. `meter.ADMITS` is narrower again, because the streaming
+#: matcher consumes one syllable at a time.
 SINGLE = {'S': 'S', 'w': 'w', 'R': 'S'}
 
 #: The strophe as Watson's commentary states it, one symbol per position: `x` one syllable of
@@ -380,6 +384,108 @@ def _grid(
     return columns
 
 
+def _caesura_of(
+    name: str,
+    ends: list[int],
+    columns: list[tuple[int | None, ...]],
+    ours: tuple[Cell, ...],
+) -> tuple[frozenset[int], frozenset[int]]:
+    """Return the customary caesura's columns, and the ones this line fills with the bar.
+
+    The metre states the caesura in every line of the shape; a line shows it only where its own
+    words end there, and a hyphen stands where it does not.
+
+    Args:
+        name: The line shape the run scanned it as.
+        ends: The column at which each position the scan fills ends.
+        columns: The line's columns, as `_columns` or `_grid` built them.
+        ours: The scanner's cells.
+
+    Returns:
+        The columns after which the customary caesura falls, and the ones this line marks.
+    """
+    if name not in CAESURA or CAESURA[name] > len(ends):
+        return frozenset(), frozenset()
+    caesurae = _after(ends, CAESURA[name])
+    index = columns[ends[CAESURA[name] - 1]][0] or 0
+    return caesurae, caesurae if ours[index].end else frozenset()
+
+
+def _cell_parts(
+    columns: list[tuple[int | None, ...]], cells: tuple[Cell, ...], slot: int, attribute: str
+) -> list[str]:
+    """Return one attribute of one source's cells, one entry per column.
+
+    Args:
+        columns: The line's columns.
+        cells: The source's cells.
+        slot: Which entry of each column belongs to the source.
+        attribute: The cell attribute to read, such as ``mark`` or ``text``.
+
+    Returns:
+        One entry per column, blank where the source has no syllable in it.
+    """
+    return [
+        getattr(cells[column[slot]], attribute) if column[slot] is not None else ' '
+        for column in columns
+    ]
+
+
+def _parse_row(
+    columns: list[tuple[int | None, ...]],
+    cells: tuple[Cell, ...],
+    gold: tuple[Cell, ...],
+    bars: frozenset[int],
+    width: int,
+    caesurae: frozenset[int],
+    marked: frozenset[int],
+    aligned: bool,
+    label: str,
+    score: int,
+    slot: int,
+) -> list[str]:
+    """Return one alternative parse's marks and texts rows, with its score to the right.
+
+    The parse is laid on the same grid as the others when the rows share gold's words, so a word it
+    divides into fewer syllables leaves a column blank rather than sliding the rest of the line
+    along; a row that cannot share the grid is aligned against gold on its own (and says so through
+    `_grid`). The bars are the line's, drawn at the same columns on every row, so the variations
+    line up with the chosen reading at every position even where their own metra would end
+    elsewhere.
+
+    Args:
+        columns: The line's shared columns.
+        cells: The alternative's cells.
+        gold: Gold's cells.
+        bars: The column indices after which a metron ends.
+        width: The column width for this line.
+        caesurae: The column indices after which the customary caesura falls.
+        marked: The caesurae this row fills with the bar.
+        aligned: Whether every row shares the grid.
+        label: What the row is called.
+        score: The parse's cost.
+        slot: Which entry of each column belongs to this parse.
+
+    Returns:
+        The parse's marks row and texts row.
+    """
+    own = (
+        [(column[slot], column[-1]) for column in columns]
+        if aligned
+        else _columns(cells, gold)
+    )
+    parts = []
+    texts = []
+    for column in own:
+        index = column[0]
+        parts.append(cells[index].mark if index is not None else ' ')
+        texts.append(cells[index].text if index is not None else ' ')
+    return [
+        f'  {label:<7} {_emit(parts, bars, width, caesurae, marked)}  {score}',
+        f'  {"":<7} {_emit(texts, bars, width, caesurae, marked)}',
+    ]
+
+
 def blocks(
     record: dict[str, object], line: Line, number: str, book: str, name: str
 ) -> tuple[list[str], str]:
@@ -434,63 +540,39 @@ def blocks(
     recorded = [int(end) for end in metra] if isinstance(metra, list) else []
     bars = _bars_of(columns, ours, recorded) if recorded else _bars(ends, METRON)
 
-    def cell_parts(cells: tuple[Cell, ...], slot: int, attribute: str) -> list[str]:
-        parts: list[str] = []
-        for column in columns:
-            index = column[slot]
-            parts.append(getattr(cells[index], attribute) if index is not None else ' ')
-        return parts
-
     meter_parts = [
         fitted[column[0]] if column[0] is not None and column[0] < len(fitted) else ' '
         for column in columns
     ]
-    # The metre states the caesura in every line of the shape; a line shows it only where its own
-    # words end there.
-    caesurae = frozenset()
-    marked = frozenset()
-    if name in CAESURA and CAESURA[name] <= len(ends):
-        caesurae = _after(ends, CAESURA[name])
-        if ours[columns[ends[CAESURA[name] - 1]][0] or 0].end:
-            marked = caesurae
+    caesurae, marked = _caesura_of(name, ends, columns, ours)
     label = 'meter'
     heading = _emit(meter_parts, bars, width, caesurae, caesurae)
     out.append(f'  {label:<7} {heading}')
     out.append(f'  {"":<7} {"-" * len(heading)}')
 
-    def row(label: str, cells: tuple[Cell, ...], score: int, slot: int) -> list[str]:
-        """Return one parse's marks and texts rows, with its score to the right.
-
-        The parse is laid on the same grid as the others when the rows share gold's words, so a
-        word it divides into fewer syllables leaves a column blank rather than sliding the rest of
-        the line along; a row that cannot share the grid is aligned against gold on its own (and
-        says so through `_grid`). The bars are the line's, drawn at the same columns on every row,
-        so the variations line up with the chosen reading at every position even where their own
-        metra would end elsewhere.
-        """
-        own = (
-            [(column[slot], column[-1]) for column in columns]
-            if aligned
-            else _columns(cells, gold)
-        )
-        parts = []
-        texts = []
-        for column in own:
-            index = column[0]
-            parts.append(cells[index].mark if index is not None else ' ')
-            texts.append(cells[index].text if index is not None else ' ')
-        return [
-            f'  {label:<7} {_emit(parts, bars, width, caesurae, marked)}  {score}',
-            f'  {"":<7} {_emit(texts, bars, width, caesurae, marked)}',
-        ]
-
-    marks_row = _emit(cell_parts(ours, 0, 'mark'), bars, width, caesurae, marked)
+    marks_row = _emit(_cell_parts(columns, ours, 0, 'mark'), bars, width, caesurae, marked)
     out.append(f'  {"ours":<7} {marks_row}  {int(record["cost"])}')
-    out.append(f'  {"":<7} {_emit(cell_parts(ours, 0, "text"), bars, width, caesurae, marked)}')
+    out.append(
+        f'  {"":<7} {_emit(_cell_parts(columns, ours, 0, "text"), bars, width, caesurae, marked)}'
+    )
     for number, (cost, cells) in enumerate(others, start=2):
-        out.extend(row(f'ours {number}', cells, cost, number - 1))
-    gold_marks = _emit(cell_parts(gold, -1, 'mark'), bars, width, caesurae, marked)
-    gold_texts = _emit(cell_parts(gold, -1, 'text'), bars, width, caesurae, marked)
+        out.extend(
+            _parse_row(
+                columns,
+                cells,
+                gold,
+                bars,
+                width,
+                caesurae,
+                marked,
+                aligned,
+                f'ours {number}',
+                cost,
+                number - 1,
+            )
+        )
+    gold_marks = _emit(_cell_parts(columns, gold, -1, 'mark'), bars, width, caesurae, marked)
+    gold_texts = _emit(_cell_parts(columns, gold, -1, 'text'), bars, width, caesurae, marked)
     out.append(f'  {"gold":<7} {gold_marks}')
     out.append(f'  {"":<7} {gold_texts}')
     out.append(f'  {"vs gold":<7} {_diff_row(columns, ours, gold, bars, width, caesurae, marked)}')
