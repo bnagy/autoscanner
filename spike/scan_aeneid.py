@@ -34,6 +34,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TextIO
 
+import audit
 import hexameter
 import meter
 import shapes
@@ -224,6 +225,7 @@ def run_meta(args: argparse.Namespace) -> dict[str, Any]:
         'work': {'author': args.author, 'work': args.work},
         'prices': price_table(),
         'profile': str(args.profile),
+        'audit': 'none' if args.no_entailments else 'inline',
         # A preference rather than evidence, so a run states what it was charged and where.
         'lemma_final': {'charge': args.lemma_final_charge},
         # The quantity record is priced rather than read as evidence, so a run states the record it
@@ -314,6 +316,7 @@ def measure(
     pedecerto: dict[tuple[str, str], tuple[PedecertoWord, ...]],
     out: Path,
     meta: dict[str, Any] | None = None,
+    entails: bool = True,
 ) -> Counter[str]:
     """Scan each line, compare it with both oracles, write the records and count the results.
 
@@ -323,17 +326,19 @@ def measure(
         pedecerto: The second oracle, keyed by book and line number.
         out: The JSONL file to write one record per line to.
         meta: What the run should record beside its records, such as the prices it was charged at.
+        entails: Whether the search pays what each reading's structures entail as it runs.
 
     Returns:
         The counters the report is printed from.
     """
     counts: Counter[str] = Counter()
     wrong: Counter[str] = Counter()
+    boundary = audit.advance if entails else None
     with out.open('w', encoding='utf-8') as handle:
         for book, line in lines:
             counts['lines'] += 1
             tokens = [token_of(input_text(word.text), reader.profiles) for word in line.words]
-            scan = hexameter.scan_line(tokens, reader)
+            scan = hexameter.scan_line(tokens, reader, boundary=boundary)
             counts[f'status:{scan.status}'] += 1
             if scan.licences:
                 counts['licence:lines'] += 1
@@ -622,6 +627,7 @@ class ReaderSettings:
     case_charge: int = 0
     lemma_charge: int = 0
     lemma_final_charge: int = 0
+    entails: bool = True
 
 
 def reader(settings: ReaderSettings) -> tuple[hexameter.Reader, Informed | None]:
@@ -690,6 +696,7 @@ def reader(settings: ReaderSettings) -> tuple[hexameter.Reader, Informed | None]
         clusters=(
             hexameter.Clusters.load(settings.clusters) if settings.clusters is not None else None
         ),
+        entails=settings.entails,
     )
     return scan_reader, informed
 
@@ -808,6 +815,11 @@ def main(argv: list[str] | None = None) -> int:
         '--quantities-skip-final',
         action='store_true',
         help="leave each word's last syllable unpriced, where position and anceps decide",
+    )
+    parser.add_argument(
+        '--no-entailments',
+        action='store_true',
+        help="scan without paying what each reading's structures entail",
     )
     parser.add_argument(
         '--without',
@@ -930,6 +942,7 @@ def main(argv: list[str] | None = None) -> int:
             steepness=args.quantities_steepness,
             shifted=args.quantities_shifted,
             lemma_final_charge=args.lemma_final_charge,
+            entails=not args.no_entailments,
         )
     )
     if not args.pedecerto.exists():
@@ -937,7 +950,9 @@ def main(argv: list[str] | None = None) -> int:
     pedecerto = load_pedecerto(args.pedecerto, profiles)
     lines = read_lines(args.artefact, args.limit, args.book, args.author, args.work)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    counts = measure(lines, scan_reader, pedecerto, args.out, run_meta(args))
+    counts = measure(
+        lines, scan_reader, pedecerto, args.out, run_meta(args), entails=not args.no_entailments
+    )
     report(counts, sys.stdout)
     print(f'records: {args.out}  meta: {args.out.with_suffix(".meta.json")}')
     return 0

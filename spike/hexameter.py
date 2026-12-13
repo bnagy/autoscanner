@@ -37,11 +37,13 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
+import audit
 from decoder import (
     HYPERMETRIC,
     OK,
     PARTIAL,
     UNSCANNABLE,
+    Boundary,
     Scan,
     _alternatives,
     _fragment,
@@ -177,6 +179,7 @@ class Reader:
         compressions: Mapping[str, tuple[tuple[str, ...], tuple[Weight, ...]]] | None = None,
         nuclei: Nuclei | None = None,
         clusters: Clusters | None = None,
+        entails: bool = False,
     ) -> None:
         """Store the knowledge a reading is built from.
 
@@ -191,6 +194,8 @@ class Reader:
             compressions: The readings kept in the knowledge base for lines nothing else will scan.
             nuclei: The corpus's record of each pair of adjacent vowels, which prices a join.
             clusters: The corpus's record of each run of consonants, which prices a coda.
+            entails: Whether each reading pays what its vowel pairs entail as it is built, so that
+                the search optimises the charge rather than a re-rank adding it afterwards.
         """
         self.profiles = profiles
         self.rules = rules
@@ -201,6 +206,7 @@ class Reader:
         self.compressions = dict(compressions or {})
         self.nuclei = nuclei
         self.clusters = clusters
+        self.entails = entails
         self._index = enclitics.SetIndex(lexicon.entries)
         self._cache: dict[str, tuple[Reading, ...]] = {}
 
@@ -487,6 +493,7 @@ class Reader:
         if prodelided:
             self._keep(
                 found,
+                token,
                 Option(
                     weights=(),
                     syllables=(),
@@ -507,12 +514,12 @@ class Reader:
             if soft and reading.elidable:
                 self._elided(found, reading, following, token, after_silent)
             if tail and reading.elidable:
-                self._prodelided(found, reading, tail, after_silent)
+                self._prodelided(found, reading, tail, after_silent, token)
         if desperate:
             licence = self.compressions.get(token.letters)
             if licence is not None:
                 syllables, weights = licence
-                found[(weights, 'compression')] = Option(
+                option = Option(
                     weights=weights,
                     syllables=syllables,
                     cost=prices.COMPRESSION_COST,
@@ -520,15 +527,34 @@ class Reader:
                     rules=('compression',),
                     after_silent=after_silent,
                 )
+                if self.entails and self.nuclei is not None:
+                    option = replace(
+                        option, cost=option.cost + audit.pair_cost(token, option, self.nuclei)
+                    )
+                found[(weights, 'compression')] = option
         return tuple(sorted(found.values(), key=lambda option: option.cost))
 
-    def _keep(self, found: dict[tuple[tuple[Weight, ...], str], Option], option: Option) -> None:
+    def _keep(
+        self,
+        found: dict[tuple[tuple[Weight, ...], str], Option],
+        token: Token,
+        option: Option,
+    ) -> None:
         """Record an option if it is cheaper than the one already known for its shape.
+
+        When the run asks the reader to pay what a reading's structures entail, the pair charge is
+        added before the comparison, so two readings with the same weights but different divisions
+        are compared on what they really cost.
 
         Args:
             found: The options gathered so far.
+            token: The word the option belongs to.
             option: The option to record.
         """
+        if self.entails and self.nuclei is not None:
+            option = replace(
+                option, cost=option.cost + audit.pair_cost(token, option, self.nuclei)
+            )
         key = (option.weights, option.elision.kind if option.elision else '')
         known = found.get(key)
         if known is None or option.cost < known.cost:
@@ -566,6 +592,7 @@ class Reader:
             for weight, extra, tag in _final_m(last):
                 self._keep(
                     found,
+                    token,
                     Option(
                         weights=(*_weights(reading.syllables[:-1]), weight),
                         syllables=(*_texts(reading.syllables[:-1]), _text(last, last.coda)),
@@ -581,6 +608,7 @@ class Reader:
         for weight, extra, tag in weights:
             self._keep(
                 found,
+                token,
                 Option(
                     weights=(*_weights(reading.syllables[:-1]), weight),
                     syllables=(*_texts(reading.syllables[:-1]), _text(last, last.coda)),
@@ -620,6 +648,7 @@ class Reader:
         if not kept:
             self._keep(
                 found,
+                token,
                 Option(
                     weights=(),
                     syllables=(),
@@ -637,6 +666,7 @@ class Reader:
         ):
             self._keep(
                 found,
+                token,
                 Option(
                     weights=(*_weights(kept[:-1]), weight),
                     syllables=(*_texts(kept[:-1]), _text(kept[-1], kept[-1].coda)),
@@ -655,6 +685,7 @@ class Reader:
         reading: Reading,
         tail: str,
         after_silent: bool,
+        token: Token,
     ) -> None:
         """Record the readings that keep the word and absorb the next word's tail.
 
@@ -666,12 +697,14 @@ class Reader:
             reading: The reading whose last syllable absorbs the tail.
             tail: The letters of the following ``est`` or ``es`` after its initial vowel.
             after_silent: Always true, since the word after is the one losing a syllable.
+            token: The word the option belongs to.
         """
         last = reading.syllables[-1]
         closing = last.coda + tail
         for weight, extra, tag in weight_options(last.nucleus, '', closing, False, self.position):
             self._keep(
                 found,
+                token,
                 Option(
                     weights=(*_weights(reading.syllables[:-1]), weight),
                     syllables=(*_texts(reading.syllables[:-1]), _text(last, closing)),
@@ -728,7 +761,12 @@ def _option_sets(
     return tuple(out)
 
 
-def scan_line(tokens: Sequence[Token], reader: Reader, alternatives: int = 1) -> Scan:
+def scan_line(
+    tokens: Sequence[Token],
+    reader: Reader,
+    alternatives: int = 1,
+    boundary: Boundary | None = None,
+) -> Scan:
     """Scan one line, assuming it is a hexameter.
 
     The line is tried as a whole verse first, then as one syllable more than a verse, then with the
@@ -742,6 +780,7 @@ def scan_line(tokens: Sequence[Token], reader: Reader, alternatives: int = 1) ->
         reader: The reader that turns a word into readings.
         alternatives: How many parses to keep. The cheapest is the scan; the rest are recorded in
             ``others``, for a report that wants to see what the next-best readings were.
+        boundary: What moving from one word to the next costs, or None to price nothing.
 
     Returns:
         The scan, whose status is ``ok``, ``hypermetric``, ``partial`` or ``unscannable``.
@@ -752,16 +791,16 @@ def scan_line(tokens: Sequence[Token], reader: Reader, alternatives: int = 1) ->
     if any(not word for word in options):
         return Scan(status=UNSCANNABLE, cost=0, options=(), note='a word with no reading')
     if alternatives > 1:
-        found_all = _alternatives(options, completion_cost, alternatives)
+        found_all = _alternatives(options, completion_cost, alternatives, boundary)
     else:
-        single = _solve(options, completion_cost)
+        single = _solve(options, completion_cost, boundary)
         found_all = [] if single is None else [single]
     if found_all:
         found = found_all[0]
         if _stretched(found[1]):
             # A verse that needed both licences is compared with the fragment it might be: the
             # fragment is a narrower claim about the words, so it is taken only when it is cheaper.
-            fragment = _fragment(options)
+            fragment = _fragment(options, boundary)
             if fragment is not None and fragment[0] < found[0]:
                 return replace(
                     _result(fragment, PARTIAL),
@@ -779,13 +818,13 @@ def scan_line(tokens: Sequence[Token], reader: Reader, alternatives: int = 1) ->
         return replace(scan, others=tuple(others))
     pruned = (*options[:-1], tuple(item for item in map(_prune, options[-1]) if item is not None))
     if pruned[-1]:
-        found = _solve(pruned, completion_cost)
+        found = _solve(pruned, completion_cost, boundary)
         if found is not None:
             return _result(found, HYPERMETRIC)
-    desperate = _solve(_option_sets(tokens, reader, desperate=True), completion_cost)
+    desperate = _solve(_option_sets(tokens, reader, desperate=True), completion_cost, boundary)
     if desperate is not None:
         return replace(_result(desperate, OK), licences=_licences(tokens, desperate[1]))
-    found = _fragment(options)
+    found = _fragment(options, boundary)
     if found is None or sum(len(option.weights) for option in found[1]) < 2:
         return Scan(
             status=UNSCANNABLE,

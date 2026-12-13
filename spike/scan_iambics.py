@@ -56,6 +56,7 @@ def measure(
     out: Path,
     hints: list[dict[str, tuple[str, ...]]] | None = None,
     informed: Informed | None = None,
+    rerank: bool = False,
 ) -> Counter[str]:
     """Scan each line in the shape its place in the stanza calls for, and count the outcome.
 
@@ -65,6 +66,8 @@ def measure(
         out: Where to write one record per line, for the gap report to read.
         hints: What the syntax said about each line's words, in the same order as *lines*.
         informed: The wrapper those hints are given to, or None.
+        rerank: Whether to keep the three cheapest parses and re-rank them afterwards, instead of
+            paying what each reading's structures entail as the search runs.
 
     Returns:
         The counters the report is printed from.
@@ -81,9 +84,12 @@ def measure(
         tokens = [
             sa.token_of(sa.input_text(word.text), scan_reader.profiles) for word in line.words
         ]
-        scan = hexameter.scan_line(tokens, scan_reader, alternatives=3)
-        if scan_reader.nuclei is not None:
-            scan = audit.rerank(scan, tokens, scan_reader.nuclei)
+        if rerank:
+            scan = hexameter.scan_line(tokens, scan_reader, alternatives=3)
+            if scan_reader.nuclei is not None:
+                scan = audit.rerank(scan, tokens, scan_reader.nuclei)
+        else:
+            scan = hexameter.scan_line(tokens, scan_reader, boundary=audit.advance)
         counts[f'status:{scan.status}'] += 1
         ours = marks_of([weight for option in scan.options for weight in option.weights])
         theirs = sa.gold_marks(line)
@@ -179,6 +185,11 @@ def main(argv: list[str] | None = None) -> int:
         '--quantities-skip-final',
         action='store_true',
         help="leave each word's last syllable unpriced, where position and anceps decide",
+    )
+    parser.add_argument(
+        '--rerank',
+        action='store_true',
+        help="keep the three cheapest parses and re-rank them, instead of pricing inline",
     )
     parser.add_argument(
         '--nucleus-max',
@@ -293,6 +304,7 @@ def main(argv: list[str] | None = None) -> int:
             case_charge=args.case_charge,
             lemma_charge=args.lemma_charge,
             lemma_final_charge=args.lemma_final_charge,
+            entails=not args.rerank,
         )
     )
     every = sa.read_lines(args.artefact, 0, None, args.author, args.work)
@@ -311,7 +323,7 @@ def main(argv: list[str] | None = None) -> int:
         lines = lines[: args.limit]
         hints = None if hints is None else hints[: args.limit]
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    counts = measure(lines, scan_reader, args.out, hints, informed)
+    counts = measure(lines, scan_reader, args.out, hints, informed, args.rerank)
     report(counts, sys.stdout)
     print(f'records: {args.out}')
     return 0

@@ -59,8 +59,8 @@ the rest of the day's work: forty-three modified files and seven new ones, +5,16
   shared or explained.
 - **The audit has no design note.** Every other module begins with one, and the audit states a new
   principle — a parse pays for the weights its structures entail — that a note has to argue before
-  the code is reviewed. It also has to state the `FAILED` price and why the senarius shapes are not
-  priced.
+  the code is reviewed. It also has to state the `FAILED` price, why the senarius shapes are not
+  priced, and why the charges are paid in the search with the re-rank kept as a comparison.
 - **The infer note is a draft for sign-off** and the implementation is already written; the PR has
   to carry both and the sign-off has to precede the merge.
 - **Two ADRs.** The printed `j`/`v` settling a word's edge extends ADR 0008, which says the analysis
@@ -85,7 +85,7 @@ the rest of the day's work: forty-three modified files and seven new ones, +5,16
 | 3 | The shapes, the anceps charges and the record's roles | `shapes`, `meter`, `decoder`'s rank, `latin.toml`, the profile, `prices.ANCEPS_HEAVY_*`, `lattice._spelt` and `_text`, the m3 record sections, the digest | 2 |
 | 4 | The decoder's k-best | `decoder._alternatives`, `hexameter.scan_line(alternatives=)`, the tests | 3 |
 | 5 | The iambic harness | the readers chain, the drivers, the report, the miners, the m3 harness sections, the handoff | 4 |
-| 6 | The audit | `audit.py` and its note, the drivers' rerank, the nuclei schema 2 and `weight_cost`, the alternatives rows, the data note | 5 |
+| 6 | The audit | `audit.py` and its note, the inline charges, the `--rerank` path, the nuclei schema 2 and `weight_cost`, the data note | 5 |
 | 7 | The infer module | `infer.py`, `infer_meter`, `render_inferred`, the note, the test | — |
 | 8 | The documents and the plan | `plan.md`, `data.md`, the handoff's figures, `questions.md`'s deletion, the ADRs | 1–7 |
 

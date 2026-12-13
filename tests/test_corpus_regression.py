@@ -77,7 +77,7 @@ LOCKED: tuple[Locked, ...] = (
     Locked(
         'aeneid',
         Figures(
-            digest='7ce9cb565f05c521650123066c84a6278754fbc4ec9b429a3378762e55ad78cd',
+            digest='e9c9a3dcd53254efd558d7dea6959bbd793e1ae39b588e6837dcca5c0a297196',
             lines=9896,
             status={'ok': 9824, 'hypermetric': 15, 'partial': 57},
             gold=9799,
