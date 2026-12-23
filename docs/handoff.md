@@ -167,15 +167,17 @@ the measurements.
 
 **A heavy reading at an anceps pays.** The epode line ends on an anceps, and gold lengthens a final
 syllable by convention, so the gap report no longer shows a difference there: the `vs gold` row
-marks the final column `=` whatever either side says. The Epodes' shapes now price the heavy reading
-at every anceps: the first element of each metron is written `S@anceps_heavy_* | w` rather than `x`,
-and the close is written as its two readings, so the claim is in the score, the amount is a token
-that makes the light reading the cheaper of two otherwise equal parses, and a profile can tune it
-position by position (`ANCEPS_HEAVY_*` in `prices.py`, `anceps_heavy_*` in the shape file). The
-dimeter's second metron is zero because gold fills that anceps heavy 166 times in 183; the plain
-`ia` shapes, and so the senarius, price nothing. Measured 2026-12-12, the charge takes the Epodes
-from 323 of 366 to 330, `quālis` at 2.41 among them, and keeps the senarius from paying the 553 of
-8,510 lines that the same preference cost it.
+marks the final column `=` whatever either side says. The Epodes' shapes price the heavy reading at
+the first and third metra of the trimeter and the first metron of the dimeter: those first elements
+are written `S@anceps_heavy_* | w` rather than `x`, so the claim is in the score, the amount is a
+token that makes the light reading the cheaper of two otherwise equal parses, and a profile can
+tune it position by position (`ANCEPS_HEAVY_*` in `prices.py`, `anceps_heavy_*` in the shape file).
+The dimeter's second metron, the trimeter's second metron and the close are left as `x`: gold fills
+the dimeter's second anceps heavy 166 times in 183, and the trimeter's second anceps heavy 102 times
+in 165 aligned lines, measured 2026-12-20, where unpricing it gained three Epodes lines without a
+loss. The plain `ia` shapes, and so the senarius, price nothing. Measured 2026-12-12, the charge
+took the Epodes from 323 of 366 to 330, `quālis` at 2.41 among them, and keeps the senarius from
+paying the 553 of 8,510 lines that the same preference cost it.
 
 **`vidēre` at 2.62.** The lexicon already held the present infinitive, `vi|dē|re` with the `ē` long
 at cost 5, beside the perfect `vīdēre`, and the reader offered it; the line could not use it because
@@ -217,6 +219,45 @@ keys; `spike/grammar.py` prices a reading against it per token and against the l
 from 307 to 320, ten lines from the case and three from the lemma. This is recorded as a crutch
 rather than a result: the scansion should get further before it knows the lemma and the case.
 
+**The dominant lemma from the parse cache.** `spike/mine_lemmas.py` counts, for every folded form in
+the cached LatinPipe parse, the `(lemma, part of speech)` the tagger gives it and writes
+`artefacts/lemmas-corpus/lemmas.jsonl` with the model headers in its manifest; `spike/lemma_shares.py`
+reads it into `LemmaShares`, and `spike/lemma_final.py` uses the dominant analysis when one holds
+more than 80% of a form's tokens. The final-vowel rule then considers only the readings of that
+lemma and part of speech, and returns the row untouched when those readings are not a tie it can
+charge, so pruning another homograph's reading cannot change an unrelated line. Measured 2026-12-15
+at the half-point lemma charge, Catullus' glycpher rises from 243 to 250 of 259 (61.1 `collis`
+`Sw`, 61.17, 61.73, 61.107, 61.162, 61.178 and 61.228), the hendecasyllables from 536 to 539 (9.8,
+45.8, 45.17 and 45.25 gained, 28.5 lost where gold reads the masculine vocative `vappā` long), and
+the elegiacs, Catullus 64, the hexameter set and the Aeneid keep their line counts. The table is
+enabled by default when the directory exists, turned off by `--without lemmas`, and named by
+`--lemmas` on the drivers. The glyconic and pherecratean shapes now state the Aeolic base as
+`SS | Sw | wS` rather than `x x`, since Catullus' gold glycphers have no `ww` base; that fixes 61.103
+and takes the glycpher to 251 of 259. The scanner now compares a hypermetric parse with the whole
+verse at every cost instead of only beyond `LIGHT_LONG_COST`, which fixes 61.122 (the hypermetric
+parse at 40 beats the mangled whole verse at 109) and takes the glycpher to 252 of 259; the only
+other Catullus line that moves is 64.230, which becomes hypermetric with its final anceps `w`
+instead of `S` but keeps the same tolerant agreement. The position table now excludes `gl` from
+the stop-plus-liquid choice (`stop_plus_liquid_except = ["gl"]`): gold weighs the syllable before
+intervocalic `gl` heavy in 110 of 115 occurrences (97 of 99 in the `negl-` family), measured
+2026-12-15, so `neglegit` is heavy by position with no light alternative.
+
+**The role constraint, and the weight of a joined pair.** A consonantal `u` is now constrained to be
+syllable-initial or the `u` of `qu`, since the glide it stands for heads a syllable and is never a
+coda or the second member of a cluster; `autoscanner.syllabify` refuses any other division, and the
+record prints the role `v` where the reading takes it. The constraint alone cost the Aeneid 109
+lines, because the divisions it forced left `u` and a following vowel inside one syllable and every
+joined pair was read as a diphthong, long by nature. That was wrong for the pairs the spelling does
+not settle: `ui` is one nucleus in `cui`, where the corpus weighs it heavy, and in `sanguine`, where
+it weighs it light. The nuclei artefact already records both weights for each joined pair, so the
+reader now asks it which pairs have a weighed light reading (`Nuclei.light_pairs`, which also leaves
+out the pairs the orthography reads as diphthongs at no cost), `quantity.structure` offers the light
+reading of a two-letter vowel nucleus beside the heavy one, and the audit's existing pair charge
+prices whichever weight the parse takes. The charge stays in one place and no reading is forbidden.
+Measured 2026-12-13, the Aeneid is 9,837 of 9,896 (99.40%), the Satires 3,837 of 3,878 (98.94%), the
+Epodes 341 of 366 (93.17%) and Catullus 64 408 of 409, with the hexameter set at 379 of 391. The
+Aeneid and Satires locks in `tests/test_corpus_regression.py` were re-blessed on these runs.
+
 ## Traps, each of which cost time
 
 - **A lexicon reading states one length per vowel *letter*, not per syllable.** `puellae` has four
@@ -224,7 +265,8 @@ rather than a result: the scansion should get further before it knows the lemma 
   it contains no diphthong. A stated long on `o` therefore says nothing about `o` being a syllable of
   its own, and the count of lengths is not the count of syllables.
 - **A joined pair discards what the reading says about its letters.** `structure()` gives a joined
-  pair of letters the length long-by-nature and discards whatever the reading said about the two
+  pair of letters the diphthong's length, long by nature, or, where the corpus has weighed the pair,
+  a light two-letter nucleus's, and either way it discards whatever the reading said about the two
   letters separately, so a division that joins two vowels cannot carry a reading's length for the
   second of them. That is why `laqueo`'s dictionary-stated long `o` could not force `la|que|o`: the
   count is decided by the pair statistics, not by the lexicon, and the pair statistics already say
@@ -249,9 +291,10 @@ rather than a result: the scansion should get further before it knows the lemma 
 - **A work's book is not its poem number.** `book_of` gives the Aeneid `1` to `12` from its subwork
   and the Epodes `1` to `17` from the poem number, and the parse caches one file per book under that
   number; using the poem number for both aligned 4,872 of the Aeneid's 63,000 words.
-- **The regression lock holds a scan taken with macra.** `artefacts/aeneid-scan.jsonl` and the locked
-  figures in `tests/test_corpus_regression.py` predate the contract, and the next default run will
-  move the digest. Re-blessing it on a stripped scan is the first housekeeping task.
+- **The regression lock holds the scans the experiments produced, not a contract.** The lock in
+  `tests/test_corpus_regression.py` states the digest and the counters of the last deliberate run of
+  each scan, so a refactor that changes a record fails it and a deliberate change re-blesses it in the
+  same commit; the 2026-12-13 runs of the Aeneid and the Satires are the figures it now holds.
 - **Two counters disagree by one line.** The iambic driver reports 338 agreeing lines and
   `iambic_gaps.py`, reading the same records, 337, because the gap report reconstructs cells from the
   record's display string while the driver uses the option weights. The line where they differ has
@@ -274,17 +317,18 @@ the scanner obeys. Behind that come the synizesis and glide words, `aurea`, `huj
 
 ## What to do next
 
-1. **Re-bless the regression lock on a stripped scan,** and decide whether the stripped corpus is an
-   artefact in its own right (`artefacts/gold-stripped` exists and is 354 MB) or whether the drivers
-   keep stripping at read time.
+1. **Decide whether the stripped corpus is an artefact in its own right** (`artefacts/gold-stripped`
+   exists and is 354 MB) or whether the drivers keep stripping at read time; the regression lock now
+   holds the 2026-12-13 stripped runs.
 2. **Key the count tables on the spelling.** `names-aeneid` and `counts-*` fold `j` into `i` through
    the orthographic normalisation, so a form's record cannot tell `Trōja` from `Trōia`. The correction
    is in the miner rather than in the price table, and it is the largest single class left in the
    Aeneid.
-3. **The glide question.** Whether an `i` or `u` before another vowel is a vowel. It is five or six Epodes lines and, in the Aeneid, `volvit`,
-   `hujus` and `-uere` forms. The boundary entailment settled it across a word boundary; nothing
-   settles it inside one word, and the pair statistics already say the right thing without outbidding
-   the line.
+3. **The glide question.** Whether an `i` or `u` before another vowel is a vowel. The role
+   constraint settles the consonantal `u` (word-initial or the `u` of `qu`), and the nuclei table
+   now weighs a joined pair from the corpus's own record, which recovered the `sanguine`, `cui` and
+   `-uere` readings; what remains is the licensed `-ei`/`-eus` coalescence, deferred until a line
+   needs it.
 4. **Earn the grammar hints or drop them.** They are worth thirteen Epodes lines behind flags, and
    the ruling is that the scanner should get further before it knows the lemma and the case.
 5. **Re-fit the quantity price on stripped text.** The ramp and the gate were fitted before the
@@ -300,7 +344,7 @@ the scanner obeys. Behind that come the synizesis and glide words, `aurea`, `huj
 
 Five gates before any commit: `ruff check .`, `mypy`, `pydoclint src`, `lint-imports` and `pytest`.
 The middle three see `src` only, so the spikes are not type-checked and their docstrings are not
-checked. All five pass at the head, and `pytest` runs 292 tests.
+checked. All five pass at the head, and `pytest` runs 455 tests.
 
 Every figure in this note was taken with the corpus stripped of its macra, which both drivers now do
 by default. `--keep-macra` on either driver restores the printed marks for the ablation, and
@@ -316,16 +360,17 @@ the comparison between the code at the start of the day and the code at the end.
 The first writes `artefacts/epodes-scan.jsonl` and prints the summary; `--limit`, `--out`, `--work`,
 `--meter`, `--finals`, `--quantities`, `--case`, `--lemma-charge` and `--without` set the run. The
 second writes `artefacts/aeneid-scan.jsonl` in about a minute over 9,896 lines, with the price dials
-`--glide-i`, `--glide-u`, `--join`, `--count-penalty`, `--division-penalty`, `--unsupported-long`,
-`--caesura-cost`, `--nucleus-max`, `--nucleus-exponent`, `--macron-join` and the quantity dials. The
+`--count-penalty`, `--division-penalty`, `--unsupported-long`, `--caesura-cost`, `--nucleus-max`,
+`--nucleus-exponent`, `--macron-join` and the quantity dials. The
 third reads any label the corpus gives and prints one row per author.
 
 The gap reports are `spike/iambic_gaps.py`, which writes `artefacts/epodes-gaps.txt` with one block
 per disagreement, and `spike/mismatches.py` for the hexameter. The miners are `spike/mine_quantities.py`
 for the quantity record, `spike/mine_case.py` for the last-vowel table by grammatical features over a
 work other than the one under test, `spike/mine_iambic_shape.py` for the position and resolution
-counts, `spike/mine_nuclei.py`, `spike/mine_clusters.py`, `spike/mine_names.py` and
-`spike/mine_doubles.py`. The cached parse the hints come from is
+counts, `spike/mine_nuclei.py`, `spike/mine_clusters.py`, `spike/mine_names.py`,
+`spike/mine_doubles.py` and `spike/mine_lemmas.py` for the lemma-share table. The cached parse the
+hints come from is
 `~/code/syntax-danger-paper/udpipe_cache`, 3,460 CoNLL-U pickles, one per work or book, and
 `spike/hints.py` is the only reader of them.
 
@@ -342,10 +387,11 @@ autoscanner mine-scan-counts --artefact artefacts/gold --out artefacts/counts-co
 /Users/ben/venv/py314/bin/python spike/mine_nuclei.py --out artefacts/nuclei-corpus
 /Users/ben/venv/py314/bin/python spike/mine_clusters.py --out artefacts/clusters-corpus
 /Users/ben/venv/py314/bin/python spike/mine_case.py --out artefacts/case-aeneid
+/Users/ben/venv/py314/bin/python spike/mine_lemmas.py --out artefacts/lemmas-corpus
 ```
 
-The counts tables are mined per work with that work excluded, which is why the directory is named for
-the work it serves, and the limit matters because the default of a thousand truncates the table
-silently. The case table is mined over a work other than the one it is used to scan, and the command
-above takes a minute over the Aeneid's cached parses. `artefacts/gold-stripped` is built from the gold
+The counts tables are mined from every work of the corpus, and the limit matters because the
+default of a thousand truncates the table silently. The case table is mined from the works whose
+cached parses the run names, and the command above takes a minute over the Aeneid's.
+`artefacts/gold-stripped` is built from the gold
 artefact with `autoscanner.evaluate.strip_macra` over every word and syllable, and is 354 MB.

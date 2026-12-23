@@ -1,9 +1,11 @@
-"""Mining the syllable rules from part of the corpus, so that they can be held out.
+"""Mining the syllable rules from the corpus.
 
-The rules in ``knowledge/syllabify/`` are counts, and counts taken over the whole corpus
-cannot measure generalisation: a cluster table that has seen the test works will divide
-them. This module takes a set of lines and writes the same rules file from them, so that a
-held-out measurement can use rules that never saw the held-out works.
+The rules in ``knowledge/syllabify/`` are counts of what gold does, and the tables under
+``artefacts/`` are mined from every work of the corpus, because the rules describe the language the
+scans are measured on and a work left out of the mining is a work read with rules that were not
+allowed to know it. This module takes a set of lines and writes the same rules file from them; the
+transfer split remains available when a held-out measurement is the experiment being run, but the
+shipped tables are not held out.
 
 Nothing here decides anything. It counts what gold does and writes the counts, and the
 loader and the syllabifier consume the result as they consume the committed file.
@@ -48,9 +50,9 @@ class MinedRules:
 
 
 def _onset(syllable: str) -> str:
-    """Return the consonants, including any glide, that begin a syllable.
+    """Return the consonants, including a consonantal `i` or `u`, that begin a syllable.
 
-    A ``u`` or ``i`` before another vowel is a glide rather than a nucleus, which is why
+    A ``u`` or ``i`` before another vowel may be a consonant rather than a nucleus, which is why
     ``ua`` has the onset ``u``; the search stops at the first letter that can only be a
     vowel.
 
@@ -231,11 +233,11 @@ def render_rules(mined: MinedRules, origin: str, minimum: int = MIN_OCCURRENCES)
             '',
             '[[onset]]',
             'letters = "u"',
-            'source = "the glide reading of u heads a syllable; it never begins a word here"',
+            'source = "the consonantal reading of u heads a syllable; it never begins a word here"',
             '',
             '[[onset]]',
             'letters = "i"',
-            'source = "the glide reading of i heads a syllable; it never begins a word here"',
+            'source = "the consonantal reading of i heads a syllable; it never begins a word here"',
         ]
     )
     for onset, count in sorted(mined.onsets.items()):

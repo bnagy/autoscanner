@@ -134,7 +134,7 @@ class Roles:
         if entry is None or not entry.total:
             return None
         support = entry.vowel if consonant else entry.consonant
-        price: float = prices.ROLE_MAX_COST * (support / entry.total) ** prices.NUCLEUS_EXPONENT
+        price: float = prices.NUCLEUS_MAX_COST * (support / entry.total) ** prices.NUCLEUS_EXPONENT
         return round(price)
 
     def entailed(self) -> int | None:

@@ -7,8 +7,8 @@ by `spike/mine_nuclei.py` counts, for each pair and for both positions that matt
 and at its end, how many tokens put both letters in one syllable against how many put a boundary
 between them.
 
-A pair inside one syllable is either a diphthong or a vowel with a glide before it, and the
-syllable's weight says which: a diphthong is heavy and a glide leaves the vowel's own length. The
+A pair inside one syllable is a diphthong when the syllable is heavy and a two-letter vowel
+nucleus when it is light, and the syllable's weight says which the corpus takes it for. The
 artefact therefore also records the weight the corpus gives each joined syllable, counted only where
 both letters are printed vowels, so that a reading which joins a pair pays for the weight that
 choice entails: `ui` is heavy in almost every token where it is one nucleus, so a light `ui` is the
@@ -29,6 +29,7 @@ from enum import StrEnum
 from pathlib import Path
 
 from autoscanner import prices
+from autoscanner.text import VOWELS
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,7 +75,7 @@ class NucleusChoice(StrEnum):
 
     A join puts both letters inside one syllable and a split puts a boundary between them. A joined
     pair also took a weight, and the two weights are separate choices because the corpus's record of
-    them differs: a diphthong is heavy and a glide leaves the vowel's own length.
+    them differs: a diphthong is heavy and a light join is a vowel nucleus of two letters.
     """
 
     JOINED = 'joined'
@@ -131,11 +132,11 @@ class Nuclei:
         prices the weight a join took. One conversion turns that share into a charge, so the choices
         cannot drift apart; the exponent sharpens all of them and is 1.0 at the default.
 
-        A joined pair is a diphthong when its syllable is heavy and a vowel with a glide before it
-        when it is light, and the corpus's own weights say how often each reading is right: `ui` is
+        A joined pair is a diphthong when its syllable is heavy and a two-letter vowel nucleus when
+        it is light, and the corpus's own weights say how often each reading is right: `ui` is
         heavy in almost every token where it is one nucleus, so the light reading is the rare one
         and pays for it. That is the charge a reading owes for the weight its join entails, which
-        keeps a glide from being bought merely because it is cheap to make.
+        keeps a light join from being bought merely because it is cheap to make.
 
         Args:
             pair: The two letters.
@@ -163,6 +164,31 @@ class Nuclei:
             support = 1.0 - taken / entry.weighed
         price: float = prices.NUCLEUS_MAX_COST * support ** prices.NUCLEUS_EXPONENT
         return round(price)
+
+    def light_pairs(self, letters: str, diphthongs: frozenset[str]) -> frozenset[str]:
+        """Return the pairs in *letters* whose light reading the corpus can price.
+
+        A joined pair is a two-letter vowel nucleus when its syllable is light, but only a pair
+        the spelling does not already settle and the corpus has weighed can be charged for the
+        reading. A profile's diphthong is long as a unit and is never offered light, and a pair
+        with no weighed token has no charge to pay, so neither is returned.
+
+        Args:
+            letters: The word's normalised letters.
+            diphthongs: The pairs the profile reads as one nucleus at no cost.
+
+        Returns:
+            The adjacent vowel pairs that are joined readings the corpus has weighed light or
+            heavy.
+        """
+        return frozenset(
+            pair
+            for pair in (letters[index : index + 2] for index in range(len(letters) - 1))
+            if pair[0] in VOWELS
+            and pair[1] in VOWELS
+            and pair not in diphthongs
+            and self.charge(pair, False, NucleusChoice.LIGHT) is not None
+        )
 
     @classmethod
     def load(cls, path: Path) -> Nuclei:

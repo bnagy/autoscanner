@@ -8,7 +8,7 @@ reads them.
 
     /Users/ben/venv/py314/bin/python spike/iambic_gaps.py --limit 10
 
-The scan is written by `spike/scan_iambics.py`, and the gold lines come from the artefact it was
+The scan is written by `spike/scan_poems.py`, and the gold lines come from the artefact it was
 built from. Both are read in artefact order, so the pairing is positional and the two counts have to
 agree; a mismatch is an error rather than a silently shifted report.
 """
@@ -24,8 +24,8 @@ from functools import cache
 from pathlib import Path
 from typing import TextIO
 
-import scan_aeneid as sa
-from gap_marks import Marks, line_key
+import scan_common as sa
+from gap_marks import Marks, add_marks_arguments, line_key
 from mismatches import (
     Cell,
     _alignment,
@@ -55,6 +55,8 @@ SINGLE = {'S': 'S', 'w': 'w', 'R': 'S'}
 PATTERN = {
     'ia3': ('x', 'R', 'w', 'R', 'x', 'R', 'w', 'S', 'x', 'S', 'w', 'x'),
     'ia2': ('x', 'R', 'w', 'S', 'x', 'S', 'w', 'x'),
+    'epode_ia3': ('x', 'R', 'w', 'R', 'x', 'R', 'w', 'S', 'x', 'S', 'w', 'x'),
+    'epode_ia2': ('x', 'R', 'w', 'R', 'x', 'S', 'w', 'x'),
 }
 
 #: How many positions a metron holds, which is where the grid draws its bars.
@@ -665,17 +667,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--meter', default='iambic_strophe')
     parser.add_argument('--limit', type=int, default=0, help='how many disagreements to print')
     parser.add_argument('--all', action='store_true', help='print the lines that agree as well')
-    parser.add_argument(
-        '--marks',
-        type=Path,
-        default=None,
-        help='the review marks beside the scan, `artefacts/<scan>.marks.json` by default',
-    )
-    parser.add_argument(
-        '--grammar',
-        action='store_true',
-        help='read the grammar-only lines again, leaving only the gold errors out',
-    )
+    add_marks_arguments(parser)
     parser.add_argument('--out', type=Path, default=Path('artefacts/epodes-gaps.txt'))
     args = parser.parse_args(argv)
     marks = Marks.open(args.marks)

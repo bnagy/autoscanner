@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from itertools import pairwise
 from pathlib import Path
 
@@ -80,12 +81,19 @@ def _first(word: str, profile: OrthographyProfile, rules: SyllableRules) -> tupl
     [
         ('silva', ('sil', 'ua')),
         ('silvae', ('sil', 'uae')),
-        ('pinguis', ('pin', 'guis')),
         ('patrem', ('pa', 'trem')),
         ('nocte', ('noc', 'te')),
         ('iam', ('iam',)),
         ('caelum', ('cae', 'lum')),
         ('Aenēās', ('ae', 'ne', 'as')),
+        ('hujus', ('hui', 'us')),
+        ('Troia', ('troi', 'a')),
+        ('maior', ('mai', 'or')),
+        ('peior', ('pei', 'or')),
+        ('eius', ('ei', 'us')),
+        ('cuius', ('cui', 'us')),
+        ('huius', ('hui', 'us')),
+        ('aiō', ('ai', 'o')),
     ],
 )
 def test_the_cheapest_division_follows_the_corpus(
@@ -93,6 +101,103 @@ def test_the_cheapest_division_follows_the_corpus(
 ) -> None:
     """The ranking puts the corpus's own reading first."""
     assert _first(word, profile, rules) == expected
+
+
+@pytest.mark.parametrize(
+    ('word', 'expected'),
+    [
+        ('biiugis', ('bi', 'iu', 'gis')),
+        ('abicio', ('ab', 'i', 'ci', 'o')),
+        ('conicio', ('con', 'i', 'ci', 'o')),
+        ('diei', ('di', 'e', 'i')),
+        ('adii', ('ad', 'i', 'i')),
+        ('Gaius', ('ga', 'i', 'us')),
+        ('Troius', ('tro', 'i', 'us')),
+        ('Deianira', ('de', 'i', 'a', 'ni', 'ra')),
+        ('Achaia', ('a', 'cha', 'i', 'a')),
+        ('Darius', ('da', 'ri', 'us')),
+    ],
+)
+def test_an_allen_exception_division_is_available(
+    word: str, expected: tuple[str, ...], profile: OrthographyProfile, rules: SyllableRules
+) -> None:
+    """The exception's division is in the lattice, even where the ranking puts another first."""
+    lattice = divisions(normalise(word, profile), profile, rules)
+    readings = ['|'.join(syllables(lattice.word, division)) for division in lattice.divisions]
+    assert '|'.join(expected) in readings
+
+
+def test_a_run_may_name_an_onset_the_inventory_lacks(
+    profile: OrthographyProfile, rules: SyllableRules
+) -> None:
+    """`squalida` begins with `squ`, which the inventory records only as the miner's `sq`."""
+    assert not divisions(
+        normalise('squalida', profile), profile, rules, strict_onsets=True
+    ).divisions
+    extended = replace(rules, onsets=rules.onsets | frozenset({'squ', 'phth'}))
+    lattice = divisions(
+        normalise('squalida', profile), profile, extended, strict_onsets=True
+    )
+    assert lattice.divisions
+    assert syllables(lattice.word, lattice.divisions[0])[0].startswith('squ')
+
+
+def test_a_licensed_preverb_makes_one_heavy_syllable(
+    profile: OrthographyProfile, rules: SyllableRules
+) -> None:
+    """`praeoptarit` may head with `praeop`, and only because a licence names the preverb."""
+    plain = divisions(normalise('praeoptarit', profile), profile, rules)
+    assert all('praeop' not in syllables(plain.word, d) for d in plain.divisions)
+    licensed = divisions(normalise('praeoptarit', profile), profile, rules, licensed={'aeo': 4})
+    readings = ['|'.join(syllables(licensed.word, d)) for d in licensed.divisions]
+    assert 'praeop|ta|rit' in readings
+
+
+def test_a_consonantal_u_heads_an_onset_or_follows_q_or_ng(
+    profile: OrthographyProfile, rules: SyllableRules
+) -> None:
+    """`u` is `/w/` only at a syllable's head, after `q`, or in the labiovelar `ngu`."""
+    for word in ('suauis', 'diuum', 'sanguis', 'uir', 'quod'):
+        lattice = divisions(normalise(word, profile), profile, rules)
+        for division in lattice.divisions:
+            cuts = set(division.cuts)
+            for index, char in enumerate(lattice.word.normalised):
+                if char != 'u' or division.roles[index] != 'consonant':
+                    continue
+                before = lattice.word.normalised[index - 1]
+                labiovelar = (
+                    before == 'g'
+                    and index >= 2
+                    and lattice.word.normalised[index - 2] == 'n'
+                )
+                heads = index == 0 or index in cuts or before == 'q' or labiovelar
+                assert heads, f'{word} reads a consonantal u inside {division.cuts}'
+
+
+def test_a_labio_velar_keeps_its_u_in_the_onset(
+    profile: OrthographyProfile, rules: SyllableRules
+) -> None:
+    """`pinguis` is `pin|guis` and `pinguia` is `pin|gui|a`: the `u` of `ngu` is the off-glide."""
+    letter_roles = roles(normalise('pinguia', profile))
+    assert letter_roles[4] == 'consonant'
+    for word, expected in (('pinguis', ('pin', 'guis')), ('pinguia', ('pin', 'gui', 'a'))):
+        lattice = divisions(normalise(word, profile), profile, rules)
+        readings = {syllables(lattice.word, division) for division in lattice.divisions}
+        assert expected in readings
+
+
+def test_a_strict_run_begins_only_with_an_attested_onset(
+    profile: OrthographyProfile, rules: SyllableRules
+) -> None:
+    """`dj` is not an onset the corpus shows, so a strict run has no one-syllable `diuum`."""
+    lax = divisions(normalise('diuum', profile), profile, rules)
+    assert any(len(syllables(lax.word, d)) == 1 for d in lax.divisions)
+    strict = divisions(normalise('diuum', profile), profile, rules, strict_onsets=True)
+    readings = [
+        (syllables(strict.word, division), division.cost) for division in strict.divisions
+    ]
+    assert readings
+    assert all(len(parts) > 1 for parts, _ in readings)
 
 
 def test_a_three_syllable_reading_is_always_available(
@@ -197,7 +302,8 @@ def test_a_greek_word_divides_as_its_transliteration(
     assert _first('ψυχή', greek, rules) == ('psu', 'che')
 
     # Gold's division of Ἀλάτριον is morphological: it closes the first syllable with `l` and
-    # puts the glide in a syllable of its own. Both are reachable; the ranking prefers the other.
+    # puts the consonantal reading in a syllable of its own. Both are reachable; the ranking
+    # prefers the other.
     lattice = divisions(normalise('Ἀλάτριον', greek), greek, rules)
     readings = [syllables(lattice.word, division) for division in lattice.divisions]
     assert ('a', 'la', 'tri', 'on') in readings
@@ -380,6 +486,30 @@ def test_a_coda_the_corpus_rarely_closes_costs_more(
 def test_a_resolution_with_no_nucleus_is_skipped(
     profile: OrthographyProfile, rules: SyllableRules
 ) -> None:
-    """A glide-only resolution contributes no division, and the nucleus reading survives."""
+    """A resolution with no vowel contributes no division, and the nucleus reading survives."""
     lattice = divisions(normalise('iqu', profile), profile, rules)
     assert lattice.divisions
+
+
+def test_mn_begins_a_syllable_and_never_closes_one(
+    profile: OrthographyProfile, rules: SyllableRules
+) -> None:
+    """`mn` heads `Mnesthus` as an onset, so the fallback may not leave it in a coda."""
+    mnesthus = divisions(normalise('Mnesthus', profile), profile, rules)
+    starts = {'|'.join(syllables(mnesthus.word, division)) for division in mnesthus.divisions}
+    assert 'mnest|hus' in starts
+    omnia = divisions(normalise('omnia', profile), profile, rules)
+    readings = {'|'.join(syllables(omnia.word, division)) for division in omnia.divisions}
+    assert 'om|ni|a' in readings
+    assert 'omn|ia' not in readings
+
+
+def test_an_intervocalic_consonantal_i_closes_the_syllable(
+    profile: OrthographyProfile, rules: SyllableRules
+) -> None:
+    """`maior` and `huius` read consonantal `i` only as the geminate coda, never an onset."""
+    for word in ('maior', 'huius'):
+        lattice = divisions(normalise(word, profile), profile, rules)
+        for division in lattice.divisions:
+            if division.roles[word.index('i')] == 'consonant':
+                assert 3 in division.cuts, f'{word} reads consonantal i without closing the coda'

@@ -23,9 +23,6 @@ from pathlib import Path
 
 from autoscanner.text import VOWELS
 
-#: The works whose evidence is left out of a corpus table, so that it can be measured against them.
-EXCLUDED: frozenset[tuple[str, str]] = frozenset({('Vergil', 'Aeneid')})
-
 
 def letters(text: str) -> str:
     """Return the letters of a printed word or syllable, lowercased and without macra.

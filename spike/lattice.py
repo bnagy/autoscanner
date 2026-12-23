@@ -78,11 +78,13 @@ class Option:
 
     weights: tuple[Weight, ...]
     syllables: tuple[str, ...]
-    cost: int
+    cost: float
     cuts: tuple[int, ...]
     rules: tuple[str, ...]
     elision: Elided | None = None
     after_silent: bool = False
+    #: Whether this reading prodelides the following `est`, which must then leave no syllable.
+    prodelides: bool = False
     extra: str = ''
     #: What this reading makes of a word-initial `i` or `u`, when it has one.
     starts: str | None = None
@@ -104,7 +106,7 @@ class Reading:
     """One division and weighting of a word, with the last weight left to the line."""
 
     syllables: tuple[Syllable, ...]
-    cost: int
+    cost: float
     cuts: tuple[int, ...]
     rules: tuple[str, ...]
     elidable: bool
@@ -196,9 +198,9 @@ def onset_of(letters: str, hard: bool = False) -> str:
     """Return the consonants a word begins with, up to its first nucleus.
 
     A ``u`` or ``i`` that opens a word and is followed by a vowel is read as the consonant it
-    usually is, so that ``uirumque`` begins with a consonant and ``iam`` with a glide. Inside a
-    word the reading belongs to the lattice, which offers both at their own prices: ``fuit`` is
-    *fu-it* and its ``u`` is a vowel.
+    usually is, so that ``uirumque`` begins with a consonant and ``iam`` with a consonantal `i`.
+    Inside a word the reading belongs to the lattice, which offers both at their own prices:
+    ``fuit`` is *fu-it* and its ``u`` is a vowel.
 
     Args:
         letters: The word's normalised letters.
@@ -352,7 +354,8 @@ def _silence_owed(
     The charge is judged on the word's widest division, in which every vowel the word writes is a
     syllable of its own, so that no division can escape it by merging the vowel away. When even the
     cheapest weighting there is silent about a vowel, the word owes the flat charge whether or not a
-    narrower division contrives to describe it, and a glide or a diphthong that swallows the vowel
+    narrower division contrives to describe it, and a consonantal i or u, or a diphthong, that
+    swallows the vowel
     buys nothing.
 
     Args:
@@ -401,20 +404,22 @@ def _spelt(letters: str) -> str:
     """Return consonants spelled as the role they were read with.
 
     A `u` or `i` of an onset or a coda is a consonant by the time a syllable has one. An `i` is
-    printed `j`; a `u` is printed `v` only when it opens the onset, because a `u` after another
-    consonant is the second half of a cluster the spelling keeps, as in `qu`, `sanguis`, `suavis`
-    and `cui`. A `cv`, `gv`, `sv` or the like is not a possible Latin onset, so the record does not
-    print one.
+    printed `j`, and a `u` is printed `v`, except after `q` or `g`, where the `u` belongs to the
+    labiovelar and is spelled with it: `qu` and the `ngu` of `sanguis` keep their `u`. No other
+    consonant takes a consonantal `u`, so `su` or `hu` in an onset cannot be a consonant plus
+    `/w/`: `suauis` and `huic` take their `u` into the nucleus, and a syllable that tried to read
+    one as a consonant would print `sv` or `hv`, which is what the record should show it did.
 
     Args:
         letters: An onset or a coda, as normalised letters.
 
     Returns:
-        The same letters, with `i` written `j`, and `u` written `v` only when it opens the string.
+        The same letters, with `i` written `j` and a consonant `u` written `v` unless the `q` or
+        `g` before it takes the `u`.
     """
     out: list[str] = []
     for index, char in enumerate(letters):
-        if char == 'u' and index:
+        if char == 'u' and index and letters[index - 1] in 'qg':
             out.append('u')
         else:
             out.append('j' if char == 'i' else 'v' if char == 'u' else char)
@@ -435,35 +440,24 @@ def _text(syllable: Syllable, coda: str) -> str:
     return _spelt(syllable.onset) + syllable.nucleus.letters + _spelt(coda)
 
 
-def _final_m(syllable: Syllable) -> tuple[tuple[Weight, int, str], ...]:
-    """Return the weights a syllable closed by a word-final ``m`` may carry before a vowel.
-
-    A final ``m`` is a consonant that closes the syllable but never opens the next one, so the
-    syllable is heavy. Allen states that it makes position before a consonant and is lost before a
-    vowel (p. 30); the reading that keeps it is the hiatus, and it stays heavy there.
-
-    Args:
-        syllable: The word's last syllable.
-
-    Returns:
-        The weight with its cost and a tag.
-    """
-    return ((Weight.LONG, 0, 'final-m'),)
-
-
-def _elidable(syllable: Syllable) -> bool:
+def _elidable(syllable: Syllable, diphthongs: frozenset[str] = frozenset()) -> bool:
     """Return whether a word's last syllable may be elided.
 
     A diphthong elides as readily as a single vowel, which gold confirms: `quae` before `in` loses
-    its syllable in *Aeneid* 1.109.
+    its syllable in *Aeneid* 1.109. A joined pair that is not one of the orthography's diphthongs
+    is not a single elidable nucleus, so `om|nia` cannot lose its `ia` in one elision.
 
     Args:
         syllable: The word's last syllable.
+        diphthongs: The pairs the orthography reads as one long nucleus.
 
     Returns:
-        True when every letter of its nucleus is an elidable vowel and nothing but ``m`` follows.
+        True when the nucleus is one elidable vowel or a diphthong, and nothing but ``m`` follows.
     """
-    return all(char in ELIDABLE for char in syllable.nucleus.letters) and syllable.coda in ('', 'm')
+    letters = syllable.nucleus.letters
+    return (
+        (len(letters) == 1 and letters in ELIDABLE) or letters in diphthongs
+    ) and syllable.coda in ('', 'm')
 
 
 def _kind(token: Token) -> Elision:
@@ -524,7 +518,7 @@ def _pending_for(option: Option) -> Pending:
     """
     if option.requires is not None:
         return option.requires  # type: ignore[return-value]
-    if option.elision is not None and option.elision.kind is Elision.PRODELISION:
+    if option.prodelides:
         return PRODELIDED
     return OWN if option.after_silent else NONE
 

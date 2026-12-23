@@ -6,8 +6,9 @@
 # joining it, so the form has one reading and not two.
 #
 # `[[reading]]` states vowel lengths; `[[division]]` states how a form is divided; `[[compression]]`
-# states a reading no division can reach and which is offered only when nothing else scans the line.
-# Every entry carries the count or the verse that supports it.
+# states a reading no division can reach and which is offered only when nothing else scans the line;
+# `[[position]]` states a syllable whose weight departs from the general position rule. Every entry
+# carries the count or the verse that supports it.
 
 # --- readings ---------------------------------------------------------------------------------
 
@@ -18,6 +19,15 @@ letters = "o"
 lengths = ["long"]
 pos = "interjection"
 source = "Lewis & Short, ō; the exclamation, not the letter"
+
+# `en` as an exclamation is long (Lewis & Short, ēn). The lexicon's short readings are the letter
+# name and archaic prepositional variants, which the corpus does not use: gold scans all 270
+# occurrences of `en` long, measured 2026-12-22.
+[[reading]]
+letters = "en"
+lengths = ["long"]
+pos = "interjection"
+source = "Lewis & Short, ēn; the exclamation, not the letter; gold scans all 270 occurrences long, measured 2026-12-22"
 
 # `vīs` is long in every dictionary (Lewis & Short, vīs), and the Wiktionary noun and verb
 # readings agree. One spurious Wiktionary verb lemma, `uo`, states the form short — with the `i`
@@ -49,6 +59,22 @@ lengths = ["long", "long", "long"]
 pos = "name"
 source = "Catullus 64.121 scans Thē|sei, the `ei` one long nucleus"
 
+# `Marrucine` is the vocative of the proper name `Marrucinus`; gold scans `Marrūcīne` at
+# Catullus 12.1, and the lexicon has no entry for the form.
+[[reading]]
+letters = "marrucine"
+lengths = ["short", "long", "long", "short"]
+pos = "name"
+source = "gold scans Marrūcīne at Catullus 12.1"
+
+# `trūso` is the frequentative of `trūdo` (Lewis & Short, trūso) and the form `trusantem` is
+# missing from the lexicon; gold scans `trūsantem` at Catullus 56.6.
+[[reading]]
+letters = "trusantem"
+lengths = ["long", "short", "short"]
+pos = "verb"
+source = "Lewis & Short, trūso; gold scans trūsantem at Catullus 56.6"
+
 # --- divisions --------------------------------------------------------------------------------
 
 # `cānidia` is here because the lexicon states four lengths for it and the lattice is free to join
@@ -63,7 +89,7 @@ tokens = 6
 source = "gold divides Cānidia Cā|ni|di|a in Epode 5.15 and 5.48; the names pass records the same division over 6 tokens, share 1.0, mined 2026-12-11"
 
 # `tacuit` and `Īōnius` have two readings each, a syllable apart, because the `u` of the first and
-# the `i` of the second before a vowel may be a glide or a nucleus. The corpus divides both one way
+# the `i` of the second before a vowel may be a consonantal `i` or a nucleus. The corpus divides both one way
 # everywhere, and neither is in the counts table mined with the Epodes excluded: the miner keeps a
 # form once the corpus shows it twenty times, and `tacuit` is at eleven.
 [[division]]
@@ -86,14 +112,37 @@ source = "Catullus 64.121 scans Thē|sei, two heavy syllables; the profile's `ei
 
 # --- compressions -----------------------------------------------------------------------------
 
-# A compression is a way the corpus shortens a word that the ordinary rules cannot reach: `dehinc`
-# is written with two vowels and scanned with one, the `e` and `i` merging across the `h`, and no
-# division the lattice produces says so. Such a reading is knowledge rather than inference, so it
-# is recorded here with the count that supports it and kept out of the evidence ladder. It enters a
-# line only after every ordinary reading has failed to fill the meter, and every line it rescues
-# names the word and the licence that rescued it, so that the tricks stay countable and rare.
-[[compression]]
-letters = "dehinc"
-syllables = ["dehinc"]
-weights = "S"
-source = "gold scans dehinc as one syllable 27 times and as de|hinc 22, 2026-12-01"
+# --- positions --------------------------------------------------------------------------------
+# A few forms have a light syllable where the general position rule makes it heavy. They are
+# stated here so the global rule stays intact; each is one of the five light cases before `gl`
+# recorded in `knowledge/quantity/position.toml`, measured 2026-12-15.
+
+[[position]]
+letters = "reglutina"
+syllable = "re"
+weight = "short"
+source = "Catullus 25.9 scans reglūtinā with light re; gold's reglutina token is wSw"
+
+[[position]]
+letters = "deglupta"
+syllable = "de"
+weight = "short"
+source = "Plautus, Poenulus 1.1312 scans deglupta with light de before gl; position.toml lists it among the five light cases"
+
+[[position]]
+letters = "anaglypta"
+syllable = "na"
+weight = "short"
+source = "Martial, Epigrams 4.39.8 scans anaglypta with light na before gl; position.toml lists it among the five light cases"
+
+[[position]]
+letters = "neglegentiam"
+syllable = "ne"
+weight = "short"
+source = "Plautus, Trinummus 1.587 scans neglegentiam with light ne before gl; position.toml lists the negl- family among the five light cases"
+
+[[position]]
+letters = "neglexit"
+syllable = "ne"
+weight = "short"
+source = "Plautus, Mercator 1.86 scans neglexit with light ne before gl; position.toml lists the negl- family among the five light cases"

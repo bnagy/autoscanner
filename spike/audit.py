@@ -23,8 +23,6 @@ chooses the same weights as re-ranking the three cheapest parses over the Epodes
 the same tallies over Seneca's `ia6g`, so the re-rank is kept as a comparison rather than as the
 runtime.
 
-    /Users/ben/venv/py314/bin/python spike/scan_iambics.py --shape epode
-
 """
 
 from __future__ import annotations
@@ -127,6 +125,10 @@ def pair_cost(token: Token, option: Option, nuclei: Nuclei) -> int:
             if pair[0] == 'u' and absolute and letters[absolute - 1] == 'q':
                 continue
             final = index == last and place + 2 == len(spelt) and option.elision is None
+            if final and 'correption' in option.rules:
+                # A shortened final diphthong is the hiatus licence, not a light reading of the
+                # diphthong, so the pair table does not charge it a second time.
+                continue
             chosen = NucleusChoice.HEAVY if weight is Weight.LONG else NucleusChoice.LIGHT
             total += nuclei.charge(pair, final, chosen) or 0
         offset += len(spelt)

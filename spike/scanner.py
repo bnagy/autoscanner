@@ -24,10 +24,56 @@ from decoder import (
     _result,
     _solve,
     _stretched,
+    _unsupported,
 )
-from lattice import Token
+from lattice import Option, Token
 from meter import completion_cost
 from reader import Reader, _option_sets
+
+from autoscanner import prices
+
+
+def hypermetric_charge(path: Sequence[Option]) -> int:
+    """Return what a line pays for handing its last syllable to the next verse.
+
+    Args:
+        path: The options of the hypermetric parse.
+
+    Returns:
+        The ordinary amount when the syllable outside the template is the enclitic `-que`, and the
+        dearer one otherwise. The syllable itself must already be one that could elide; `_prune`
+        refuses any other.
+    """
+    extra = ''.join(option.extra for option in path)
+    return prices.HYPERMETRIC_COST if extra.endswith('que') else prices.HYPERMETRIC_OTHER_COST
+
+
+def _hypermetric(
+    options: Sequence[Sequence[Option]], boundary: Boundary | None
+) -> tuple[int, tuple[Option, ...]] | None:
+    """Return the cheapest hypermetric parse of the line, with its charge, or None.
+
+    A hypermetric line hands its last syllable to the next verse: the last word loses one
+    syllable, and the line pays the charge for the syllable it gives up. The search is the one the
+    whole verse uses, so the two accounts can be compared by cost; a whole verse that paid the
+    maximum for a reading it should not have does not get to win merely by being whole.
+
+    Args:
+        options: One tuple of options per word.
+        boundary: What moving from one word to the next costs, or None to price nothing.
+
+    Returns:
+        The cost, including the hypermetric charge, and the option chosen for each word; or None
+        when no parse leaves a syllable outside the template.
+    """
+    pruned = (*options[:-1], tuple(item for item in map(_prune, options[-1]) if item is not None))
+    if not pruned[-1]:
+        return None
+    found = _solve(pruned, completion_cost, boundary)
+    if found is None:
+        return None
+    cost, path = found
+    return cost + hypermetric_charge(path), path
 
 
 def scan_line(
@@ -38,11 +84,11 @@ def scan_line(
 ) -> Scan:
     """Scan one line against the template the meter module has built.
 
-    The line is tried as a whole verse first, then as one syllable more than a verse, then with the
-    readings the knowledge base keeps for a line nothing else will scan, then as a fragment of one.
-    A line that is none of those is reported as unscannable rather than forced into the nearest
-    shape. A line rescued by a kept reading records which word needed it, so that the tricks stay
-    countable.
+    The line is tried as a whole verse first, with a hypermetric parse compared whenever its last
+    word can hand a syllable on, then as one syllable more than a verse, then with the readings the
+    knowledge base keeps for a line nothing else will scan, then as a fragment of one. A line that
+    is none of those is reported as unscannable rather than forced into the nearest shape. A line
+    rescued by a kept reading records which word needed it, so that the tricks stay countable.
 
     Args:
         tokens: The line's words, in order.
@@ -75,6 +121,29 @@ def scan_line(
                     _result(fragment, PARTIAL),
                     note='a fragment cheaper than a verse that needs a licence',
                 )
+        elif _unsupported(found[1], options):
+            # A whole verse that bought an internal weight from a generic unknown reading is
+            # compared with a proper-prefix fragment at the fragment choice price.
+            fragment = _fragment(options, boundary)
+            if (
+                fragment is not None
+                and fragment[0] + prices.FRAGMENT_COST < found[0]
+            ):
+                return replace(
+                    _result(
+                        (fragment[0] + prices.FRAGMENT_COST, fragment[1]), PARTIAL
+                    ),
+                    note='a fragment cheaper than a verse over an unsupported weight',
+                )
+        # A hypermetric line and a whole verse are two accounts of the same words, so compare
+        # them at every cost: an ordinary whole-verse parse can be cheap only by contradicting a
+        # word's own quantity, which is how a bad whole verse used to hide a cheaper hypermetric.
+        hypermetric = _hypermetric(options, boundary)
+        if hypermetric is not None and hypermetric[0] < found[0]:
+            scan = _result(hypermetric, HYPERMETRIC)
+            return replace(
+                scan, note='a hypermetric line cheaper than the whole verse'
+            )
         scan = _result(found, OK)
         others: list[Scan] = []
         seen = {scan.marks}
@@ -85,11 +154,9 @@ def scan_line(
             seen.add(other.marks)
             others.append(other)
         return replace(scan, others=tuple(others))
-    pruned = (*options[:-1], tuple(item for item in map(_prune, options[-1]) if item is not None))
-    if pruned[-1]:
-        found = _solve(pruned, completion_cost, boundary)
-        if found is not None:
-            return _result(found, HYPERMETRIC)
+    hypermetric = _hypermetric(options, boundary)
+    if hypermetric is not None:
+        return _result(hypermetric, HYPERMETRIC)
     desperate = _solve(_option_sets(tokens, reader, desperate=True), completion_cost, boundary)
     if desperate is not None:
         return replace(_result(desperate, OK), licences=_licences(tokens, desperate[1]))

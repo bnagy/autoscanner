@@ -1,0 +1,15 @@
+# Corpus line labels, mapped to the line shape the scanner uses by default.
+
+[label]
+hexameter = "hexameter"
+pentameter = "pentameter"
+hendecasyllables = "hendecasyllable_catullus"
+glycpher = "glycpher"
+priapean = "priapean"
+scazon = "scazon"
+galliamb = "galliambic"
+ia6g = "senarius"
+ia6 = "senarius"
+sapadon = "sapphic_hendecasyllable"
+iamtetcata = "iambic_tetrameter_catalectic"
+asc5 = "fifth_asclepiadean"

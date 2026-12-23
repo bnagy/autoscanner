@@ -119,6 +119,28 @@ def test_the_builder_merges_lewis_and_short_with_it(tmp_path: Path) -> None:
     assert manifest.lexical == xml
 
 
+def test_form_of_pages_do_not_supply_lexicon_support(tmp_path: Path) -> None:
+    """A Wiktionary page for an inflected form is not a reading of the lemma."""
+    connection = sqlite3.connect(tmp_path / 'index.sqlite')
+    connection.execute(
+        'CREATE TABLE forms (key TEXT, form TEXT, lemma TEXT, pos TEXT, tags TEXT, source TEXT)'
+    )
+    connection.executemany(
+        'INSERT INTO forms VALUES (?, ?, ?, ?, ?, ?)',
+        [
+            ('sissem', 'sīssem', 'sino', 'verb', 'conjugation', 'conjugation'),
+            ('desissem', 'dēsīssem', 'desissem', 'verb', 'canonical', 'form-of'),
+        ],
+    )
+    connection.commit()
+    connection.close()
+    out = tmp_path / 'lexicon'
+    build_lexicon(tmp_path / 'index.sqlite', out, vocabulary=['sissem', 'desissem'])
+    lexicon = Lexicon.load(out / LEXICON_NAME)
+    assert lexicon.readings('sissem')
+    assert lexicon.readings('desissem') == ()
+
+
 def test_the_parser_takes_one_headword_per_entry(tmp_path: Path) -> None:
     """An entry's main headword is read, and a variant inside it is not a second entry."""
     index = _index(tmp_path / 'index.sqlite')

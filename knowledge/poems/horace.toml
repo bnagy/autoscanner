@@ -1,0 +1,10 @@
+# Horace, Epodes: the first ten poems are iambic strophes.
+
+[work]
+author = "Horace"
+title = "Epodes"
+
+[[poem]]
+numbers = ["1-10"]
+structure = "epode_iambic_strophe"
+source = "gold labels Epodes 1-10 iambic_strophe and the epode shapes model the strophe"

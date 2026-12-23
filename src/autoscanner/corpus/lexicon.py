@@ -243,10 +243,13 @@ def _readings_for(connection: sqlite3.Connection, key: str) -> list[dict[str, An
 
     Returns:
         One record per lemma, part of speech and set of lengths, with the tags that reached it.
+        Rows whose source is ``form-of`` are Wiktionary pages for inflected forms rather than
+        the lemma's own inflection table, and are not counted as lexicon support.
     """
     grouped: dict[tuple[str, str, tuple[str, ...]], set[str]] = defaultdict(set)
     rows = connection.execute(
-        'SELECT form, lemma, pos, tags FROM forms WHERE key = ?', (key,)
+        "SELECT form, lemma, pos, tags FROM forms WHERE key = ? AND source != 'form-of'",
+        (key,),
     ).fetchall()
     for form, lemma, pos, tags in rows:
         lengths = form_lengths(str(form))

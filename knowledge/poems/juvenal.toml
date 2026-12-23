@@ -1,0 +1,10 @@
+# Juvenal, Satires: all sixteen satires are dactylic hexameter.
+
+[work]
+author = "Juvenal"
+title = "Satires"
+
+[[poem]]
+numbers = ["1-16"]
+structure = "dactylic_hexameter"
+source = "gold labels every Satires line hexameter"

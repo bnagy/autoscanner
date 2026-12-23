@@ -61,7 +61,8 @@ class SyllableRules:
     vocalic_cost: int
     clusters: Mapping[str, tuple[int, ...]]
     evidence: Mapping[str, str]
-
+    #: The preverbs whose final vowel may coalesce with the vowel that begins the stem.
+    synizesis: frozenset[str] = frozenset()
     def is_onset(self, cluster: str) -> bool:
         """Return whether *cluster* can begin a syllable.
 
@@ -174,6 +175,9 @@ def load_rules(path: Path) -> SyllableRules:
         )
         for entry in data.get('cluster', [])
     }
+    synizesis = frozenset(
+        _text(entry, 'letters', 'a synizesis') for entry in data.get('synizesis', [])
+    )
     return SyllableRules(
         name=str(boundary.get('name', path.stem)),
         onsets=onsets | frozenset(indivisible),
@@ -187,21 +191,23 @@ def load_rules(path: Path) -> SyllableRules:
             'muta_cum_liquida': _text(boundary, 'source', 'the boundary table'),
             'ambiguous': _text(ambiguous, 'source', 'the ambiguity table'),
         },
+        synizesis=synizesis,
     )
 
 
 def roles(word: NormalisedWord) -> tuple[str, ...]:
     """Classify each letter as a vowel, a consonant, or a letter whose role is open.
 
-    ``u`` after ``q`` belongs to the ``qu`` before it, which no gold boundary ever divides.
-    A ``u`` or ``i`` before a vowel — including the ``u`` of ``gu`` — may be a nucleus or a
-    glide, and that is the one place where the syllable count is open.
+    ``u`` after ``q`` belongs to the ``qu`` before it, and ``u`` after ``ng`` before a vowel
+    belongs to the labiovelar ``ngu``; both are consonants, and no gold boundary ever divides
+    either. A ``u`` or ``i`` before a vowel elsewhere may be a nucleus or a consonant, and that is
+    the one place where the syllable count is open.
 
     Args:
         word: The normalised word.
 
     Returns:
-        One role per letter: ``vowel``, ``consonant`` or ``ambiguous``.
+        One role per letter: ``vowel``, ``vocalic``, ``consonant``, ``single`` or ``ambiguous``.
     """
     chars = word.normalised
     out: list[str] = []
@@ -209,13 +215,76 @@ def roles(word: NormalisedWord) -> tuple[str, ...]:
         following = chars[index + 1] if index + 1 < len(chars) else ''
         previous = chars[index - 1] if index else ''
         part_of_qu = char == 'u' and previous == 'q'
-        if char not in VOWELS or part_of_qu:
+        labiovelar = (
+            char == 'u'
+            and previous == 'g'
+            and index >= 2
+            and chars[index - 2] == 'n'
+            and following in VOWELS
+        )
+        if char not in VOWELS or part_of_qu or labiovelar:
             out.append('consonant')
+        elif _stated_vocalic(chars, index):
+            out.append('vocalic')
+        elif _stated_single(chars, index):
+            out.append('single')
         elif char in 'iu' and following in VOWELS:
+            # A u or i before a vowel may be a nucleus or a consonant. A single intervocalic
+            # consonantal i stands for a double consonant (Allen, Vox Latina, 2nd edn, 2004,
+            # pp. 38-39), which the cluster table and the position rules read; the written i
+            # stays open here, so the consonantal reading is offered beside the vocalic one.
             out.append('ambiguous')
         else:
             out.append('vowel')
     return tuple(out)
+
+
+def _stated_vocalic(letters: str, index: int) -> bool:
+    """Return whether the written ``i`` is one of the stated vocalic exceptions.
+
+    Allen notes that the i of Gaius, Deianira and Achaia is a vowel (Vox Latina, 2nd edn, 2004,
+    p. 39 n. 1); the working note adds Troius and Darius. The word must be one of those forms, so
+    a general pattern does not re-divide ordinary words.
+
+    Args:
+        letters: The normalised word.
+        index: The letter index of the candidate ``i``.
+
+    Returns:
+        True when the i is a stated vocalic exception.
+    """
+    if letters[index] != 'i':
+        return False
+    if letters.startswith('gai') and index == 2 and index + 1 < len(letters):
+        return letters[index + 1] in VOWELS
+    if letters.startswith('deianir') and index == 2:
+        return True
+    if letters.startswith('achai') and index == 4:
+        return True
+    if letters.startswith(('troius', 'troium')) and index == 3:
+        return True
+    return letters.startswith('dariu') and index == 3
+
+
+def _stated_single(letters: str, index: int) -> bool:
+    """Return whether the written ``i`` is the single consonant of a stated iugum compound.
+
+    In biiugus and quadriiugus the syllables bi- and -ri- are light, so the following
+    consonantal i is single and not the double consonant of the rule (Allen, Vox Latina, 2nd edn,
+    2004, p. 40).
+
+    Args:
+        letters: The normalised word.
+        index: The letter index of the candidate ``i``.
+
+    Returns:
+        True when the i is the single consonant of a stated compound.
+    """
+    if letters[index] != 'i':
+        return False
+    if letters.startswith('biiug') and index == 2:
+        return True
+    return letters.startswith('quadriiug') and index == 6
 
 
 
@@ -241,7 +310,7 @@ def _resolutions(
             resolved[index] = choice
             if choice == 'consonant':
                 cost += rules.consonantal_cost
-                tags.append('glide')
+                tags.append('consonantal')
             else:
                 cost += rules.vocalic_cost
         out.append((tuple(resolved), cost, tuple(tags)))
@@ -253,39 +322,65 @@ def _groupings(
     chars: str,
     long_flags: tuple[bool, ...],
     profile: OrthographyProfile,
+    licensed: Mapping[str, int] | None = None,
+    no_join: frozenset[int] = frozenset(),
 ) -> list[tuple[tuple[tuple[int, ...], ...], int, tuple[str, ...]]]:
     """Return every way of grouping the vowels of a word into nuclei.
 
-    Adjacent vowels may join into one nucleus or stay apart, and the profile prices the
-    choice; a macron on either element makes the joined reading dearer, because a long vowel
-    does not begin a diphthong, and the amount it adds is :data:`prices.MACRON_JOIN_COST`.
+    Adjacent vowels may join into one nucleus or stay apart, and the profile prices the choice;
+    a macron on either element makes the joined reading dearer, because a long vowel does not
+    begin a diphthong, and the amount it adds is :data:`prices.MACRON_JOIN_COST`. A run of three
+    or more vowels may join only where *licensed* names it, which is how a preverb's vowel is
+    allowed to coalesce with the vowel that begins the stem and nothing else is.
 
     Args:
         positions: The letter indices of the vowels, ascending.
         chars: The normalised letters.
         long_flags: Whether each letter was printed long.
         profile: The profile whose nucleus costs apply.
+        licensed: The nuclei this word may coalesce into one syllable, with their prices, or None
+            to allow none.
+        no_join: The letter indices of vocalic i, which joins neither adjacent vowel.
 
     Returns:
         Each grouping as nuclei, with its cost and the joins it used.
     """
     if not positions:
         return [((), 0, ())]
-    head, rest = positions[0], positions[1:]
+    head = positions[0]
+    rest = positions[1:]
     out: list[tuple[tuple[tuple[int, ...], ...], int, tuple[str, ...]]] = []
     paired = bool(rest) and rest[0] == head + 1
     pair = chars[head] + chars[rest[0]] if paired else ''
-    if paired:
+    split_cost = 1 if paired and profile.join_cost(pair) == 0 else 0
+    for nuclei, cost, tags in _groupings(rest, chars, long_flags, profile, licensed, no_join):
+        out.append((((head,), *nuclei), cost + split_cost, tags))
+    if paired and rest[0] not in no_join and head not in no_join:
         marked = long_flags[head] or long_flags[rest[0]]
         join_cost = profile.join_cost(pair) + (prices.MACRON_JOIN_COST if marked else 0)
-        split_cost = 1 if profile.join_cost(pair) == 0 else 0
-    for nuclei, cost, tags in _groupings(rest, chars, long_flags, profile):
-        out.append((((head,), *nuclei), cost + (split_cost if paired else 0), tags))
-    if paired:
-        for nuclei, cost, tags in _groupings(rest[1:], chars, long_flags, profile):
-            out.append(
-                (((head, rest[0]), *nuclei), cost + join_cost, (*tags, f'join:{pair}'))
-            )
+        if licensed is not None and pair in licensed:
+            join_cost = licensed[pair]
+        for nuclei, cost, tags in _groupings(
+            rest[1:], chars, long_flags, profile, licensed, no_join
+        ):
+            out.append((((head, rest[0]), *nuclei), cost + join_cost, (*tags, f'join:{pair}')))
+    if licensed:
+        run = [head]
+        for step in rest:
+            if step != run[-1] + 1:
+                break
+            run.append(step)
+            if len(run) < 3:
+                continue
+            text = ''.join(chars[index] for index in run)
+            if text not in licensed:
+                break
+            for nuclei, cost, tags in _groupings(
+                positions[len(run) :], chars, long_flags, profile, licensed, no_join
+            ):
+                out.append(
+                    ((tuple(run), *nuclei), cost + licensed[text], (*tags, f'licence:{text}'))
+                )
     return out
 
 
@@ -384,7 +479,12 @@ class Clusters:
         return cls(entries=entries)
 
 
-def _boundary_choices(span: str, rules: SyllableRules) -> list[tuple[int, int, str]]:
+def _boundary_choices(
+    span: str,
+    rules: SyllableRules,
+    single: frozenset[int] = frozenset(),
+    closed: bool = False,
+) -> list[tuple[int, int, str]]:
     """Return the ways of sharing a run of consonants between two syllables.
 
     Allen's first rule (*Vox Latina*, 2nd edn, 2004, p. 89) is that at least the first
@@ -404,10 +504,25 @@ def _boundary_choices(span: str, rules: SyllableRules) -> list[tuple[int, int, s
     Args:
         span: The consonants between two nuclei, possibly empty.
         rules: The rules in force.
+        single: The letter indices of the span whose i is a single consonant, not the geminate.
+        closed: Whether the boundary carries the unwritten consonantal i of a iacio compound.
 
     Returns:
         Each option as onset length, cost and a tag.
     """
+    if closed:
+        # The iacio compound: the unwritten consonantal i closes the prefix syllable before the
+        # written i, which is the stem vowel (Allen, Vox Latina, 2nd edn, 2004, pp. 38-39).
+        return [
+            (0, 0, f'closed:{span}'),
+            (len(span), 1, f'onset:{span}'),
+        ]
+    if single:
+        # The i of a iugum or iacio compound is one consonant, not the geminate the rule makes.
+        return [
+            (len(span), 0, f'onset:{span}'),
+            (0, 1, f'coda:{span}'),
+        ]
     if span in rules.singles:
         # Two letters written for one consonant: it heads the next syllable, or closes this one.
         # The reading that splits the digraph stays in the lattice, since gold uses it for a
@@ -427,14 +542,22 @@ def _boundary_choices(span: str, rules: SyllableRules) -> list[tuple[int, int, s
         if span[-length:] in rules.onsets:
             best = length
             break
-    options = [(best, 0, f'onset:{span[len(span) - best :]}')]
+    options: list[tuple[int, int, str]] = []
+    coda = len(span) - best
+    remaining = span[:coda]
+    if remaining not in ('mn', 'gn'):
+        options.append((best, 0, f'onset:{span[len(span) - best :]}'))
     if len(span) == 1 and best == 1:
         options.append((0, 1, f'coda_first:{span}'))
     return options
 
 
 def _boundary_options(
-    span: str, rules: SyllableRules, clusters: Clusters | None = None
+    span: str,
+    rules: SyllableRules,
+    clusters: Clusters | None = None,
+    single: frozenset[int] = frozenset(),
+    closed: bool = False,
 ) -> list[tuple[int, int, str]]:
     """Return the ways of sharing a run of consonants, with what each cut costs the corpus.
 
@@ -450,11 +573,13 @@ def _boundary_options(
         span: The consonants between two nuclei.
         rules: The rules in force.
         clusters: The corpus's record of each run's cuts, or None to price nothing.
+        single: The letter indices of the span whose i is a single consonant, not the geminate.
+        closed: Whether the boundary carries the unwritten consonantal i of a iacio compound.
 
     Returns:
         Each option as onset length, cost and a tag.
     """
-    options = _boundary_choices(span, rules)
+    options = _boundary_choices(span, rules, single, closed)
     if clusters is None or not span:
         return options
     out = []
@@ -488,17 +613,55 @@ def _keep(
         found[cuts] = (cost, tags, resolved)
 
 
+def _u_misplaced(chars: str, roles: tuple[str, ...], start: int, end: int) -> bool:
+    """Return whether a syllable spells a consonantal `u` where `/w/` cannot stand.
+
+    A `u` read as a consonant is `/w/`. It stands at the head of its syllable (`uir`) or as the
+    second letter of the `qu` digraph, where the `u` belongs to the `q`, or of the labiovelar `ngu`
+    before a vowel, where it is the same `/w/` off-glide; it is not the second member of any other
+    cluster and it never closes a syllable, because Latin has no `sv`, `hv` or a coda `u`. A `u`
+    before a vowel anywhere else is part of the nucleus, which is how `suauis` and `huic` take
+    their vowels.
+
+    Args:
+        chars: The word's normalised letters.
+        roles: The role each letter was resolved to.
+        start: The letter index where the syllable begins.
+        end: The letter index where the syllable ends, exclusive.
+
+    Returns:
+        True when the syllable would have to read a consonantal `u` in a cluster or a coda.
+    """
+    for index in range(start, end):
+        if chars[index] != 'u' or roles[index] != 'consonant':
+            continue
+        if index == start or chars[index - 1] == 'q':
+            continue
+        if (
+            chars[index - 1] == 'g'
+            and index >= 2
+            and chars[index - 2] == 'n'
+            and index + 1 < len(chars)
+            and chars[index + 1] in VOWELS
+        ):
+            continue
+        return True
+    return False
+
+
 def divisions(
     word: NormalisedWord,
     profile: OrthographyProfile,
     rules: SyllableRules,
     clusters: Clusters | None = None,
     known_long: frozenset[int] = frozenset(),
+    licensed: Mapping[str, int] | None = None,
+    strict_onsets: bool = False,
 ) -> WordLattice:
     """Return every division of *word* the rules allow, cheapest first.
 
     The enumeration is over the three things that are open: whether each ``u`` or ``i``
-    before a vowel is a glide or a nucleus, how the vowels group into nuclei, and where each
+    before a vowel is a consonant or a nucleus, how the vowels group into nuclei, and where each
     run of consonants is shared. Each choice has a cost, the costs add, and the result is the
     lattice the decoder will search.
 
@@ -509,6 +672,11 @@ def divisions(
         clusters: The corpus's record of each run of consonants, which prices a coda.
         known_long: The letter indices a source outside the text states are long, which a text
             without macra cannot say for itself.
+        licensed: The nuclei this word may coalesce into one syllable, with their prices, or None
+            to allow none. A licence is a statement about the word, not a general rule.
+        strict_onsets: Whether a word may begin only with an onset the inventory lists. The
+            inventory is mined from every work of the corpus; a text whose onsets it has never
+            shown names them for the run.
 
     Returns:
         The lattice, with a note when it is empty or truncated.
@@ -519,26 +687,74 @@ def divisions(
         note = 'non_latin_script' if foreign else 'no_letters'
         return WordLattice(word=word, divisions=(), notes=(note,))
     roles_of_letters = roles(word)
-    if 'vowel' not in roles_of_letters and 'ambiguous' not in roles_of_letters:
+    if not any(role in ('vowel', 'vocalic', 'ambiguous') for role in roles_of_letters):
         return WordLattice(word=word, divisions=(), notes=('no_nucleus',))
+    single_positions = frozenset(
+        index for index, role in enumerate(roles_of_letters) if role == 'single'
+    )
+    no_join = frozenset(
+        index for index, role in enumerate(roles_of_letters) if role == 'vocalic'
+    )
+    closed = frozenset(
+        index
+        for index in range(len(chars) - 2)
+        if chars[index] == 'i'
+        and chars[index + 1 : index + 3] == 'ci'
+        and any(
+            stem.startswith(chars[: index + 2])
+            for stem in (
+                'abicio',
+                'adicio',
+                'conicio',
+                'disicio',
+                'eicio',
+                'inicio',
+                'obicio',
+                'reicio',
+                'subicio',
+            )
+        )
+    )
     long_flags = tuple(
         letter.long or index in known_long for index, letter in enumerate(word.letters)
     )
     found: dict[tuple[int, ...], tuple[int, tuple[str, ...], tuple[str, ...]]] = {}
     for resolved, role_cost, role_tags in _resolutions(roles_of_letters, rules):
-        positions = tuple(index for index, role in enumerate(resolved) if role == 'vowel')
+        positions = tuple(
+            index for index, role in enumerate(resolved) if role in ('vowel', 'vocalic')
+        )
         if not positions:
             continue
+        onset = chars[: positions[0]]
+        if strict_onsets and profile.name == 'classical' and onset and onset not in rules.onsets:
+            # The inventory is mined from Latin words, so it constrains the Latin orthography: a
+            # word begins only with an onset the table lists, and a Greek transliteration, whose
+            # onsets the Latin table does not record, is read from its own letters. `diuum` read as
+            # one syllable heads the word with `diu`, which heads no Latin word, so that reading is
+            # not offered.
+            continue
         for nuclei, nucleus_cost, nucleus_tags in _groupings(
-            positions, chars, long_flags, profile
+            positions, chars, long_flags, profile, licensed, no_join
         ):
             tags = (*role_tags, *nucleus_tags)
             base_cost = role_cost + nucleus_cost
             if len(nuclei) == 1:
+                if _u_misplaced(chars, resolved, 0, len(chars)):
+                    continue
                 _keep(found, (), base_cost, tags, resolved)
                 continue
             options = [
-                _boundary_options(chars[left[-1] + 1 : right[0]], rules, clusters)
+                _boundary_options(
+                    chars[left[-1] + 1 : right[0]],
+                    rules,
+                    clusters,
+                    single=frozenset(
+                        index - (left[-1] + 1)
+                        for index in single_positions
+                        if left[-1] < index < right[0]
+                    ),
+                    closed=right[0] in closed,
+                )
                 for left, right in pairwise(nuclei)
             ]
             for combination in product(*options):
@@ -547,6 +763,9 @@ def divisions(
                     right[0] - option[0]
                     for right, option in zip(nuclei[1:], combination, strict=True)
                 )
+                spans = pairwise((0, *cuts, len(chars)))
+                if any(_u_misplaced(chars, resolved, start, end) for start, end in spans):
+                    continue
                 _keep(
                     found,
                     cuts,

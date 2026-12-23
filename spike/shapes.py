@@ -27,17 +27,17 @@ PROFILE = Path(__file__).resolve().parent.parent / 'knowledge' / 'profile' / 'de
 #: run applies its profile before the meter is built rather than after.
 NAMED: dict[str, str] = {
     'spondaic': 'SPONDAIC_COST',
+    'molossus': 'MOLOSSUS_COST',
     'loose_close': 'LOOSE_CLOSE_COST',
     'third_foot_caesura': 'THIRD_FOOT_CAESURA',
     'caesura': 'CAESURA_COST',
     'resolution_long': 'RESOLUTION_LONG',
     'resolution_first': 'RESOLUTION_FIRST',
     'anceps_heavy_first': 'ANCEPS_HEAVY_FIRST',
-    'anceps_heavy_mid': 'ANCEPS_HEAVY_MID',
     'anceps_heavy_rest': 'ANCEPS_HEAVY_REST',
     'anceps_heavy_open': 'ANCEPS_HEAVY_OPEN',
-    'anceps_heavy_dimeter': 'ANCEPS_HEAVY_DIMETER',
-    'anceps_heavy_close': 'ANCEPS_HEAVY_CLOSE',
+    'ionic_minore': 'IONIC_MINORE_COST',
+    'syncopated': 'SYNCOPATED_COST',
 }
 
 

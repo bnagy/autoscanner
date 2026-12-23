@@ -1,0 +1,22 @@
+# Known prefix quantities for forms the lexicon leaves silent.
+#
+# A prefix reading is offered only when the word itself has no lexicon reading, the remainder is a
+# known reading of the stated part of speech, and the prefix is a known morpheme rather than a
+# guess from a word's first letters.
+#
+# `dē-` is long. The corpus quantities table gives the first vowel of the 20 attested forms of
+# `dēsinō` heavy 168 times and light 0 times, measured 2026-12-20; `dēsissem` at Catullus 36.5 is
+# the syncopated pluperfect subjunctive built on `sissem` from `sinō`. The base verb `sinō` itself
+# has a short first vowel (1,485 light, 2 heavy), so the prefix quantity is not inherited from it.
+
+[[prefix]]
+text = "de"
+lengths = ["long"]
+pos = ["verb"]
+source = "dē-: 168 heavy, 0 light in the 20 attested desino forms of artefacts/quantities-corpus, measured 2026-12-20; Catullus 36.5"
+
+[[prefix]]
+text = "re"
+lengths = ["short"]
+pos = ["verb"]
+source = "rĕ-: Wiktionary refero, reicio and relinquo state short; 4,988 light against 128 heavy in corpus re-verb forms, measured 2026-12-20; lexical exceptions stay direct readings"

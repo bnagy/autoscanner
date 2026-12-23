@@ -23,7 +23,6 @@ import pytest
 
 from autoscanner.evaluate import forgiven
 from autoscanner.oracles import agree
-from autoscanner.text import VOWELS
 
 #: Where the runs write, which is gitignored and so absent on a machine that has not scanned.
 ARTEFACTS = Path('artefacts')
@@ -31,21 +30,30 @@ ARTEFACTS = Path('artefacts')
 #: The prices every figure in the experiments was measured at. A price that moves nothing still
 #: makes a run a different experiment, so the table is part of the lock.
 PRICES: dict[str, int] = {
-    'GEMINATE_COST': 10,
-    'EE_SPLIT_COST': 6,
-    'SPONDAIC_COST': 10,
-    'ELISION_COST': 1,
-    'PRODELISION_COST': 0,
-    'HIATUS_COST': 3,
-    'GLIDE_ONSET_COST': 0,
-    'GLIDE_U_COST': 2,
-    'GLIDE_I_COST': 2,
-    'JOIN_COST': 1,
+    'CAESURA_COST': 4,
+    'COMPRESSION_COST': 1,
+    'CONSONANTAL_I_COST': 1,
+    'CONSONANTAL_ONSET_COST': 1,
+    'CONSONANTAL_U_COST': 1,
+    'CORREPTION_COST': 1,
     'COUNT_PENALTY': 40,
     'DIVISION_PENALTY': 4,
+    'ELISION_COST': 1,
+    'FRAGMENT_COST': 19,
+    'HIATUS_COST': 8,
+    'HYPERMETRIC_COST': 1,
+    'HYPERMETRIC_OTHER_COST': 30,
+    'IONIC_MINORE_COST': 1000,
+    'JOIN_COST': 1,
+    'LEMMA_SHARE_COST': 3,
+    'NONIDENTICAL_H_SYNIZESIS_COST': 4,
+    'SOFT_POSITION_COST': 0,
+    'SPONDAIC_COST': 10,
+    'SYNCOPATED_COST': 1000,
+    'SYNIZESIS_COST': 40,
+    'THIRD_FOOT_CAESURA': 6,
     'UNSUPPORTED_LONG_COST': 4,
-    'CAESURA_COST': 4,
-    'COMPRESSION_COST': 40,
+    'VHV_SYNIZESIS_COST': 1000,
 }
 
 
@@ -78,56 +86,56 @@ LOCKED: tuple[Locked, ...] = (
     Locked(
         'aeneid',
         Figures(
-            digest='1a490828fa7f6e817f2f4971fcd9e15732fda6cdb6036eaa72af1394812d0645',
+            digest='235e9b01ae8788bf8c43b38427bae1e33eff0f98b204e949e5a6377a4dec1574',
             lines=9896,
-            status={'ok': 9824, 'hypermetric': 15, 'partial': 57},
-            gold=9809,
+            status={'ok': 9814, 'hypermetric': 24, 'partial': 58},
+            gold=9866,
             ped_lines=9840,
-            ped_agree=9723,
+            ped_agree=9777,
             cells={
-                'both': 9716,
-                'gold': 130,
-                'ped': 7,
-                'error': 41,
-                'quarrel': 2,
-                'forgiven': 37,
+                'both': 9773,
+                'gold': 104,
+                'ped': 4,
+                'error': 14,
+                'quarrel': 1,
+                'forgiven': 11,
             },
             pedecerto={
                 'words': 63183,
-                'agree': 143007,
-                'disagree': 87,
-                'count_mismatch': 454,
-                'elision_both': 5152,
-                'elision_ours_only': 103,
-                'elision_ped_only': 131,
+                'agree': 143360,
+                'disagree': 15,
+                'count_mismatch': 233,
+                'elision_both': 5275,
+                'elision_ours_only': 20,
+                'elision_ped_only': 8,
             },
         ),
     ),
     Locked(
         'satires',
         Figures(
-            digest='dd235603a40ee33c04fcaf012826ae3f0940189c27219f13634ce1e1c8246f62',
+            digest='122a8e44c35ba2fa9b72fb4b7ce4fa675cacb309848f5d36d3cdd328238fe4bb',
             lines=3878,
-            status={'ok': 3878},
-            gold=3832,
+            status={'ok': 3876, 'unscannable': 1, 'partial': 1},
+            gold=3863,
             ped_lines=3833,
-            ped_agree=3185,
+            ped_agree=3210,
             cells={
-                'both': 3185,
-                'gold': 673,
+                'both': 3210,
+                'gold': 658,
                 'ped': 0,
-                'error': 19,
-                'quarrel': 1,
-                'forgiven': 26,
+                'error': 8,
+                'quarrel': 2,
+                'forgiven': 5,
             },
             pedecerto={
                 'words': 20557,
-                'agree': 46367,
-                'disagree': 55,
-                'count_mismatch': 231,
-                'elision_both': 1030,
-                'elision_ours_only': 87,
-                'elision_ped_only': 97,
+                'agree': 46645,
+                'disagree': 26,
+                'count_mismatch': 54,
+                'elision_both': 1123,
+                'elision_ours_only': 7,
+                'elision_ped_only': 4,
             },
         ),
     ),
@@ -252,13 +260,12 @@ def test_the_two_epodes_lines_keep_the_cheaper_reading() -> None:
         for word in record['words']
         if word['text'] in ('Veja', 'hejulatio')
     }
-    assert readings['Veja'] == (24, 'Sw')
-    assert readings['hejulatio'] == (31, 'SwSww')
+    assert readings['Veja'] == (16, 'Sw')
+    assert readings['hejulatio'] == (15, 'SSSww')
 
 
 def test_no_scan_prints_a_consonant_before_a_consonantal_u() -> None:
-    """A `u` after another consonant keeps its spelling, so no syllable prints `cv`, `gv` or
-    `sv`."""
+    """A consonantal `u` heads its onset or is the `u` of `qu`, never the second of a cluster."""
     paths = [scan_of(name) for name in ('epodes', 'aeneid', 'satires')]
     present = [path for path in paths if path.exists()]
     if not present:
@@ -273,7 +280,7 @@ def test_no_scan_prints_a_consonant_before_a_consonantal_u() -> None:
                 for word in words:
                     for syllable in word['syllables'].split('|'):
                         for index, char in enumerate(syllable):
-                            if char == 'v' and index and syllable[index - 1] not in VOWELS:
+                            if char == 'v' and index and syllable[index - 1] not in 'aeiouy':
                                 raise AssertionError(f'{path} prints {syllable}')
 
 

@@ -13,32 +13,52 @@ fitted = "one amount at a time against the Aeneid, 2026-12-02"
 source = "docs/design/spike-report.md §4 and §7 carry the ladders"
 
 [price]
-geminate_cost       = 10
-ee_split_cost       = 6
 spondaic_cost       = 10
 elision_cost        = 1
-prodelision_cost    = 0
-hiatus_cost         = 3
-glide_onset_cost    = 0
-glide_u_cost        = 2
-glide_i_cost        = 2
+hiatus_cost         = 8
+correption_cost     = 1
+consonantal_onset_cost = 1
+consonantal_u_cost  = 1
+consonantal_i_cost  = 1
 join_cost           = 1
 count_penalty       = 40
 division_penalty    = 4
 unsupported_long_cost = 4
 caesura_cost        = 4
-compression_cost    = 40
-unknown_vowel_cost  = 4
+compression_cost    = 1
+hypermetric_cost    = 1
+hypermetric_other_cost = 30
+# A fragment taken instead of a whole verse that chose a completely unsupported internal weight;
+# measured across the 16 current scans, 2026-12-22.
+fragment_cost       = 19
+# The general synizesis licence, as `praeoptarit` heads with `praeop`.
+synizesis_cost      = 40
+# The VhV form, two identical vowels with an intervocalic `h`: at four the Aeneid takes it on
+# lines gold does not and loses eight, measured 2026-12-14, so the corpus-wide vector prices it
+# out of use at 1000 and `catullus.toml` lowers it to five where the licence is used.
+vhv_synizesis_cost  = 1000
+# The variant with two different vowels across `h`, as `dehinc` scans one syllable 27 times against
+# `de|hinc` 22, measured 2026-12-01. It is semi-normal rather than a one-word exception, so it is
+# offered beside the ordinary reading; an author profile may lower it where the practice is freer.
+nonidentical_h_synizesis_cost = 4
+# An ionic a minore foot in either of the first two galliambic feet is priced out of use by
+# default and lowered by Catullus' profile for 63.54, measured 2026-12-20.
+ionic_minore_cost   = 1000
+# The syncopated galliambic clausula is priced out of use by default and lowered by Catullus'
+# profile, where 63.78 is the one galliambic line that takes it, measured 2026-12-20.
+syncopated_cost     = 1000
+# Three rather than four gained five lines over the Aeneid and Satires, measured 2026-12-20.
+unknown_vowel_cost  = 3
+# A lemma at least 100:1 rarer than another lemma of the same form; one point below the unknown
+# vowel charge.
+lemma_share_cost    = 3
 silent_word_cost    = 8
 nucleus_max_cost    = 20
 cluster_max_cost    = 20
 loose_close_cost    = 20
-third_foot_caesura  = 8
+third_foot_caesura  = 6
 resolution_long     = 16
 resolution_first    = 16
 anceps_heavy_first  = 1
-anceps_heavy_mid    = 1
 anceps_heavy_rest   = 1
 anceps_heavy_open   = 1
-anceps_heavy_dimeter = 0
-anceps_heavy_close  = 1

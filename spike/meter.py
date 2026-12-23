@@ -12,13 +12,14 @@ spondaic fifth foot still scans at a price that names it.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from shapes import Variant, load, readings
 
-from autoscanner import profiles
+from autoscanner import prices, profiles
 from autoscanner.model import Weight
 
 #: Where the meter is stated, relative to the repository root rather than to the working directory.
@@ -78,6 +79,13 @@ BOUNDARIES: tuple[tuple[int, ...], ...] = ()
 BREAKS: tuple[tuple[tuple[int, bool, int], ...], ...] = ()
 BREAK_OFFSETS: frozenset[int] = frozenset()
 
+#: The shape the template was built from, and the offsets after the arsis of feet 2, 3 and 4.
+SHAPE: str = ''
+ARSIS_OFFSETS: frozenset[int] = frozenset()
+
+#: Every offset the search carries, whether a shape break or an arsis position.
+TRACKED_OFFSETS: frozenset[int] = frozenset()
+
 #: Every state the matcher can begin in: each variant at its first position.
 START: State = frozenset()
 
@@ -100,8 +108,15 @@ def build(profile: Path | None = None, name: str = 'hexameter') -> None:
             wants.
     """
     global READINGS, VARIANTS, VARIANT_COST, BOUNDARIES, BREAKS, BREAK_OFFSETS, START
+    global SHAPE, ARSIS_OFFSETS, TRACKED_OFFSETS
     if profile is not None:
-        profiles.apply(profiles.load(profile))
+        path = Path(profile)
+        if path.suffix == '.json':
+            vector = json.loads(path.read_text(encoding='utf-8'))
+            for key, value in vector.items():
+                setattr(prices, key.upper(), float(value))
+        else:
+            profiles.apply(profiles.load(path))
         _TEMPLATES.clear()
     if name not in _TEMPLATES:
         _TEMPLATES[name] = _build(name)
@@ -113,7 +128,18 @@ def build(profile: Path | None = None, name: str = 'hexameter') -> None:
         expanded.boundaries,
         expanded.breaks,
     )
+    SHAPE = name
     BREAK_OFFSETS = frozenset(offset for breaks in BREAKS for offset, _, _ in breaks)
+    ARSIS_OFFSETS = (
+        frozenset(
+            bounds[index] + 1
+            for bounds in BOUNDARIES
+            for index in range(min(3, len(bounds)))
+        )
+        if name == 'hexameter'
+        else frozenset()
+    )
+    TRACKED_OFFSETS = BREAK_OFFSETS | ARSIS_OFFSETS
     START = frozenset((index, 0) for index in range(len(VARIANTS)))
 
 
@@ -170,19 +196,52 @@ def break_charge(variant: int, met: frozenset[int]) -> int:
     return sum(cost for offset, wanted, cost in BREAKS[variant] if (offset in met) != wanted)
 
 
+def caesura_charge(variant: int, met: frozenset[int]) -> int:
+    """Return what a hexameter parse owes for a strong caesura lost to an elision.
+
+    A negative entry in *met* names the offset after an elided non-enclitic word; a non-negative
+    entry is a word end that survives. A strong caesura falls after the arsis of the second, third
+    or fourth foot. Losing a third-foot strong caesura to a non-enclitic elision pays the
+    third-foot amount, and where no strong third-foot caesura survives, losing a second- or
+    fourth-foot one pays the ordinary caesura amount for each.
+
+    Args:
+        variant: The reading of the template the parse completed on.
+        met: The tracked offsets, with negative entries for elided non-enclitic word ends.
+
+    Returns:
+        The charge, zero when the shape is not the hexameter or no strong caesura was lost.
+    """
+    if SHAPE != 'hexameter':
+        return 0
+    bounds = BOUNDARIES[variant]
+    if len(bounds) < 3:
+        return 0
+    strong3 = bounds[1] + 1
+    strong2 = bounds[0] + 1
+    strong4 = bounds[2] + 1
+    ends = {offset for offset in met if offset >= 0}
+    lost = {-offset - 1 for offset in met if offset < 0}
+    charge = prices.THIRD_FOOT_CAESURA if strong3 in lost else 0
+    if strong3 not in ends:
+        charge += prices.CAESURA_COST * sum(1 for offset in (strong2, strong4) if offset in lost)
+    return charge
+
+
 def completion_cost(state: State, met: frozenset[int] = frozenset()) -> int | None:
     """Return what the cheapest template in *state* costs, or None if none is complete.
 
     Args:
         state: The positions the matcher has reached.
-        met: The offsets at which the parse has a word end, which decide what its breaks owe.
+        met: The tracked offsets: surviving word ends and negative entries for elided
+            non-enclitic word ends, which decide what its breaks and caesurae owe.
 
     Returns:
-        The price of the cheapest completed variant together with what its breaks cost, or None
-        when the line is not filled.
+        The price of the cheapest completed variant together with what its breaks and caesurae
+        cost, or None when the line is not filled.
     """
     costs = [
-        VARIANT_COST[variant] + break_charge(variant, met)
+        VARIANT_COST[variant] + break_charge(variant, met) + caesura_charge(variant, met)
         for variant, offset in state
         if offset == len(VARIANTS[variant])
     ]

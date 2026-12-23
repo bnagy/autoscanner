@@ -169,6 +169,13 @@ def test_a_pair_the_profile_is_silent_about_costs_one(classical: OrthographyProf
     assert classical.join_cost('ii') == 1
 
 
+def test_the_profile_names_the_pairs_it_reads_as_one_nucleus(
+    classical: OrthographyProfile,
+) -> None:
+    """The pairs read as one nucleus at no cost are the profile's diphthongs."""
+    assert classical.diphthongs == frozenset({'ae', 'au', 'oe'})
+
+
 def test_the_loader_refuses_an_entry_without_a_source(tmp_path: Path) -> None:
     """An entry that cannot say where it came from is an error, not a default."""
     path = tmp_path / 'bad.toml'

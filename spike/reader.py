@@ -52,7 +52,6 @@ from lattice import (
     Split,
     Token,
     _elidable,
-    _final_m,
     _following,
     _kind,
     _OneWord,
@@ -67,14 +66,25 @@ from lattice import (
     load_compressions,
     opens_consonantally,
 )
-from lemma_final import LemmaFinalLexicon
+from lemma_final import LemmaFinalLexicon, LemmaSupportLexicon
+from lemma_shares import LemmaShares
 from lexicon_rules import LexiconRules
+from positions import Positions
+from prefixes import PrefixedLexicon, Prefixes
 from quantities import CENTRE, CHARGE, GATE, STEEPNESS, Curve, Quantities, Shape, StatedLexicon
 
 from autoscanner import clitics as enclitics
 from autoscanner import prices
 from autoscanner.clitics import load_clitics
-from autoscanner.counts import COUNTS_NAME, Count, Counts, cuts_of
+from autoscanner.counts import (
+    COUNTS_NAME,
+    SCANSIONS_NAME,
+    Count,
+    Counts,
+    Scansion,
+    Scansions,
+    cuts_of,
+)
 from autoscanner.model import Weight
 from autoscanner.nuclei import Nuclei, NucleusChoice
 from autoscanner.orthography import (
@@ -152,8 +162,13 @@ class ReaderSettings:
     cases: Cases | None = None
     case_charge: int = 0
     lemma_charge: int = 0
-    lemma_final_charge: int = 0
+    lemma_final_charge: float = prices.LEMMA_FINAL_COST
+    lemmas: Path | None = None
     entails: bool = True
+    strict_onsets: bool = False
+    soft_position: int = 0
+    #: Whether a final long syllable may be shortened before a following vowel (stichic hexameter).
+    correption: bool = False
 
 
 #: The corpus table an artefact name falls back to when the work has no table of its own.
@@ -163,6 +178,7 @@ CORPUS_TABLES: dict[str, str] = {
     'clusters': 'clusters-corpus',
     'nuclei': 'nuclei-corpus',
     'quantities': 'quantities-corpus',
+    'lemmas': 'lemmas-corpus',
 }
 
 
@@ -212,8 +228,12 @@ def settings_for(
     cases: Cases | None = None,
     case_charge: int = 0,
     lemma_charge: int = 0,
-    lemma_final_charge: int = 0,
+    lemma_final_charge: float = prices.LEMMA_FINAL_COST,
+    lemmas: Path | None = None,
     entails: bool = True,
+    strict_onsets: bool = False,
+    soft_position: int = 0,
+    correption: bool = False,
 ) -> ReaderSettings:
     """Return the settings every driver hands the shared reader.
 
@@ -242,7 +262,14 @@ def settings_for(
         case_charge: What a reading pays for contradicting the case table.
         lemma_charge: What a reading pays for stating a lemma the parse contradicts.
         lemma_final_charge: What a lone lemma's final vowel costs when made long.
+        lemmas: The lemma-share table the final-vowel view reads, or None to resolve the default.
         entails: Whether each reading pays what its structures entail.
+        strict_onsets: Whether a Latin word may begin only with an onset the inventory lists.
+        soft_position: What a run pays to read through a position one of whose consonants is a
+            continuant, or 0 to forbid the reading; a driver that offers it per shape sets the
+            reader's amount itself.
+        correption: Whether a final long syllable may be shortened before a following vowel; the
+            stichic hexameter driver enables it and the others leave it off.
 
     Returns:
         The settings the shared reader is built from.
@@ -269,7 +296,11 @@ def settings_for(
         case_charge=case_charge,
         lemma_charge=lemma_charge,
         lemma_final_charge=lemma_final_charge,
+        lemmas=_table('lemmas', work, lemmas, skipped),
         entails=entails,
+        strict_onsets=strict_onsets,
+        soft_position=soft_position,
+        correption=correption,
     )
 
 
@@ -295,8 +326,14 @@ def reader(settings: ReaderSettings) -> tuple[Reader, Informed | None]:
     settled: object = Lexicon.load(settings.lexicon / 'lexicon.jsonl')
     if settings.rules:
         settled = LexiconRules(settled)
+    prefix_path = KB_ROOT / 'quantity' / 'prefixes.toml'
+    if prefix_path.exists():
+        settled = PrefixedLexicon(settled, Prefixes.load(prefix_path))
+    shares = LemmaShares.load(settings.lemmas) if settings.lemmas is not None else None
     if settings.lemma_final_charge:
-        settled = LemmaFinalLexicon(settled, settings.lemma_final_charge)
+        settled = LemmaFinalLexicon(settled, settings.lemma_final_charge, shares)
+    if shares is not None:
+        settled = LemmaSupportLexicon(settled, shares, prices.LEMMA_SHARE_COST)
     if settings.quantities is not None:
         curve = Curve(
             shape=settings.shape,
@@ -335,12 +372,19 @@ def reader(settings: ReaderSettings) -> tuple[Reader, Informed | None]:
         ),
         load_clitics(KB_ROOT / 'clitics' / 'latin.toml'),
         load_compressions(KB_ROOT / 'exceptions.toml'),
+        Positions.load(KB_ROOT / 'exceptions.toml'),
         nuclei=Nuclei.load(settings.nuclei) if settings.nuclei is not None else None,
         clusters=(
             Clusters.load(settings.clusters) if settings.clusters is not None else None
         ),
         roles=Roles.load(settings.roles) if settings.roles is not None else None,
         entails=settings.entails,
+        strict_onsets=settings.strict_onsets,
+        soft_position=settings.soft_position,
+        correption=settings.correption,
+        scansions=(
+            Scansions.load(settings.names / SCANSIONS_NAME) if settings.names is not None else None
+        ),
     )
     return scan_reader, informed
 
@@ -398,6 +442,205 @@ def _stated_long(letters: str, evidence: Sequence[Evidence]) -> frozenset[int]:
     return frozenset(out)
 
 
+class _NameScansion:
+    """A lexicon that offers a name's attested scansions before its own readings."""
+
+    def __init__(self, inner: object, readings: Sequence[Evidence]) -> None:
+        self.inner = inner
+        self.name_readings = readings
+
+    def readings(self, letters: str) -> tuple[Evidence, ...]:
+        """Return the name's attested readings, then the readings of the lexicon inside.
+
+        Args:
+            letters: The word's normalised letters.
+
+        Returns:
+            The corpus's own scansions first, commonest division first, then whatever the inner
+            source holds, so that a tie on cost keeps the corpus's reading.
+        """
+        return (*self.name_readings, *self.inner.readings(letters))  # type: ignore[attr-defined]
+
+
+def _reading_slots(word: NormalisedWord, consonants: frozenset[int] = frozenset()) -> list[int]:
+    """Return the letter indices that correspond to a reading's vowel slots.
+
+    Args:
+        word: The normalised word.
+        consonants: Positions known to be consonants whatever the spelling.
+
+    Returns:
+        The vowel-letter indices, excluding the `u` of `qu` and explicit consonants.
+    """
+    letters = word.normalised
+    return [
+        index
+        for index, char in enumerate(letters)
+        if char in VOWELS
+        and not (char == 'u' and index and letters[index - 1] == 'q')
+        and index not in consonants
+    ]
+
+
+def _role_waiver(
+    word: NormalisedWord,
+    division: Division,
+    hits: Sequence[Evidence],
+    rules: SyllableRules,
+) -> int:
+    """Return the ambiguous-role charge waived by a lexicon reading that settles the vowel.
+
+    Args:
+        word: The normalised word.
+        division: The division whose role charges are being read.
+        hits: The lexicon readings compatible with the division.
+        rules: The syllable rules carrying the ambiguity charges.
+
+    Returns:
+        The portion of the division's role charge that a stated vowel length settles.
+    """
+    if not hits:
+        return 0
+    ambiguous = {
+        index for index, role in enumerate(roles(word)) if role == 'ambiguous'
+    }
+    if not ambiguous:
+        return 0
+    vowels = _reading_slots(word)
+    known: set[int] = set()
+    for reading in hits:
+        for slot, index in enumerate(vowels):
+            if index in ambiguous and reading.lengths[slot] is not Length.UNKNOWN:
+                known.add(index)
+    total = 0
+    for index in known:
+        if division.roles[index] in ('vowel', 'vocalic'):
+            total += rules.vocalic_cost
+        elif division.roles[index] in ('consonant', 'single'):
+            total += rules.consonantal_cost
+    return total
+
+
+def _reading_fits(
+    reading: Evidence, word: NormalisedWord, division: Division
+) -> bool:
+    """Return whether a reading's stated lengths contradict the division's roles.
+
+    A consonant role cannot carry a stated vowel length. An unknown vowel length is compatible
+    with either reading: it states no contradiction, only that the source is silent.
+
+    Args:
+        reading: One lexicon reading of the form.
+        word: The normalised word.
+        division: One of the word's divisions.
+
+    Returns:
+        True when no stated length falls on a consonant role.
+    """
+    slots = _reading_slots(word)
+    if len(slots) != len(reading.lengths):
+        return False
+    ambiguous = {
+        index for index, role in enumerate(roles(word)) if role == 'ambiguous'
+    }
+    return not any(
+        index in ambiguous
+        and division.roles[index] in ('consonant', 'single')
+        and length is not Length.UNKNOWN
+        for index, length in zip(slots, reading.lengths, strict=True)
+    )
+
+
+def _reading_matches(
+    reading: Evidence, word: NormalisedWord, division: Division
+) -> bool:
+    """Return whether a division's syllable roles are the ones a lexicon reading states.
+
+    A reading's lengths line up with the word's vowel letters in order. A letter the division
+    makes a consonant must carry no stated length, and a letter it makes a vowel must carry one,
+    so a length the dictionary leaves unknown keeps the division a guess.
+
+    Args:
+        reading: One lexicon reading of the form.
+        word: The normalised word.
+        division: One of the word's divisions.
+
+    Returns:
+        True when every vowel and consonant of the division agrees with the reading's slots.
+    """
+    letters = word.normalised
+    slots = [index for index, letter in enumerate(letters) if letter in VOWELS]
+    if len(slots) != len(reading.lengths):
+        return False
+    for index, length in zip(slots, reading.lengths, strict=True):
+        if division.roles[index] in ('consonant', 'single'):
+            if length is not Length.UNKNOWN:
+                return False
+        elif length is Length.UNKNOWN:
+            return False
+    return True
+
+
+class _LexiconIndex:
+    """A clitic vocabulary that also knows the prefix-derived lexicon readings."""
+
+    def __init__(self, inner: object, lexicon: object) -> None:
+        self._inner = inner
+        self._lexicon = lexicon
+
+    def is_form(self, key: str) -> bool:
+        """Return whether *key* is a form the splitter may use as a host.
+
+        Args:
+            key: A normalised key.
+
+        Returns:
+            True when the mined vocabulary knows the key or the lexicon derives a reading for it.
+        """
+        return bool(self._inner.is_form(key)) or bool(self._lexicon.readings(key))  # type: ignore[attr-defined]
+
+    def is_lemma(self, key: str) -> bool:
+        """Return whether the mined vocabulary knows *key* as a lemma.
+
+        Args:
+            key: A normalised key.
+
+        Returns:
+            True when the mined vocabulary knows the key as a lemma.
+        """
+        return bool(self._inner.is_lemma(key))  # type: ignore[attr-defined]
+
+
+def _is_final_variant(nom: Reading, other: Reading) -> bool:
+    """Return whether *nom* and *other* differ only in the final syllable's length."""
+    if (
+        'form:nominative-singular' not in nom.rules
+        or 'form:nominative-singular' in other.rules
+        or other.cost != nom.cost
+        or not nom.rules
+        or not other.rules
+        or not nom.syllables
+        or nom.rules[0] != other.rules[0]
+        or len(nom.syllables) != len(other.syllables)
+    ):
+        return False
+    return all(
+        left.nucleus.length is right.nucleus.length
+        for left, right in zip(nom.syllables[:-1], other.syllables[:-1], strict=True)
+    )
+
+
+def _prefer_nominatives(out: list[Reading]) -> None:
+    """Move each nominative singular before its equal-cost final-only counterpart."""
+    for index, reading in enumerate(out):
+        if 'form:nominative-singular' in reading.rules:
+            continue
+        for later in range(index + 1, len(out)):
+            if _is_final_variant(out[later], reading):
+                out[index], out[later] = out[later], out[index]
+                break
+
+
 class Reader:
     """Reads words into the options the line allows, caching the part that needs no context."""
 
@@ -410,10 +653,15 @@ class Reader:
         counts: Counts | None = None,
         clitics: tuple[enclitics.Clitic, ...] = (),
         compressions: Mapping[str, tuple[tuple[str, ...], tuple[Weight, ...]]] | None = None,
+        positions: Positions | None = None,
         nuclei: Nuclei | None = None,
         clusters: Clusters | None = None,
         entails: bool = False,
         roles: Roles | None = None,
+        scansions: Scansions | None = None,
+        strict_onsets: bool = False,
+        soft_position: int = 0,
+        correption: bool = False,
     ) -> None:
         """Store the knowledge a reading is built from.
 
@@ -426,12 +674,19 @@ class Reader:
             clitics: The enclitics a token may be split into, which is how a compound the
                 dictionaries miss reaches the form its host owns.
             compressions: The readings kept in the knowledge base for lines nothing else will scan.
+            positions: The stated position exceptions, or None for the general rule alone.
             nuclei: The corpus's record of each pair of adjacent vowels, which prices a join.
             clusters: The corpus's record of each run of consonants, which prices a coda.
             entails: Whether each reading pays what its vowel pairs entail as it is built, so that
                 the search optimises the charge rather than a re-rank adding it afterwards.
             roles: The corpus's record of what an `i` or `u` is at each position, which prices the
                 choice between the two roles, or None to price it with the flat amounts.
+            scansions: The standard division and weights the corpus gives each name form, or None
+                to read names like any other word.
+            strict_onsets: Whether a Latin word may begin only with an onset the inventory lists.
+            soft_position: What a strict shape pays to read through a position one of whose
+                consonants is a continuant, or 0 to forbid the reading.
+            correption: Whether a final long syllable may be shortened before a following vowel.
         """
         self.profiles = profiles
         self.rules = rules
@@ -440,11 +695,16 @@ class Reader:
         self.counts = counts if counts is not None else Counts.empty()
         self.clitics = clitics
         self.compressions = dict(compressions or {})
+        self.positions = positions if positions is not None else Positions(entries={})
         self.nuclei = nuclei
         self.clusters = clusters
         self.entails = entails
         self.roles = roles
-        self._index = enclitics.SetIndex(lexicon.entries)
+        self.scansions = scansions
+        self.strict_onsets = strict_onsets
+        self.soft_position = soft_position
+        self.correption = correption
+        self._index = _LexiconIndex(enclitics.SetIndex(lexicon.entries), lexicon)
         self._cache: dict[str, tuple[Reading, ...]] = {}
 
     def readings(self, text: str) -> tuple[Reading, ...]:
@@ -465,7 +725,15 @@ class Reader:
             return known
         profile = self.profiles.for_text(text)
         word: NormalisedWord = normalise(text, profile)
-        evidence = self.lexicon.readings(word.normalised)
+        scansion = None
+        if self.scansions is not None:
+            entry = self.scansions.of(word.normalised)
+            # A capital begins a name; a long form is mined because such words are mostly
+            # Greek-name-derived adjectives, and its length is evidence enough without the capital.
+            if entry is not None and (text[:1].isupper() or len(entry.syllables) >= 5):
+                scansion = entry
+        word_evidence = self.lexicon.readings(word.normalised)
+        evidence = word_evidence
         out: list[Reading] = []
         lattice = divisions(
             word,
@@ -473,16 +741,80 @@ class Reader:
             self.rules,
             clusters=self.clusters,
             known_long=_stated_long(word.normalised, evidence),
+            licensed=self._licensed(word.normalised),
+            strict_onsets=self.strict_onsets,
         )
+        matched: list[Division] = []
+        hits_by_id: dict[int, list[Evidence]] = {}
+        fits_by_id: dict[int, list[Evidence]] = {}
+        lemmas_by_count: dict[int, set[str]] = {}
+        available = [
+            division
+            for division in lattice.divisions
+            if scansion is not None
+            or not any(
+                word.normalised[index : index + 2] in profile.diphthongs
+                and index + 2 == len(word.normalised)
+                and index + 1 in division.cuts
+                for index in range(len(word.normalised) - 1)
+            )
+        ]
+        scansion_divisions: set[int] = set()
+        if scansion is not None:
+            attested: set[tuple[int, ...]] = set()
+            for variant in scansion.variants:
+                cut = cuts_of('|'.join(variant[0]), word.normalised)
+                if cut is not None:
+                    attested.add(cut)
+            # The scansion states the division as well as the weights. A division of the same
+            # span is stated whether the engine reads its first letter as a nucleus (`ia`) or a
+            # glide onset (`ja`), so the role a division gives that letter does not change what
+            # the scansion is worth.
+            scansion_divisions = {
+                id(division) for division in available if division.cuts in attested
+            }
+        for division in available:
+            hits = [
+                reading for reading in evidence if _reading_matches(reading, word, division)
+            ]
+            fits_by_id[id(division)] = [
+                reading for reading in evidence if _reading_fits(reading, word, division)
+            ]
+            hits_by_id[id(division)] = hits
+            if hits:
+                matched.append(division)
+                lemmas_by_count.setdefault(len(division.cuts) + 1, set()).update(
+                    reading.lemma for reading in hits
+                )
+        # The exemption is for a genuine cross-lemma homograph, so the counts must be supported
+        # by different sets of lemmas. Where the same lemmas admit both groupings, the corpus
+        # count is evidence rather than a lemma difference: `talia` is `ta|lia` or `ta|li|a`
+        # under talis, talio and talia alike, so the two-syllable division pays the count.
+        same_lemmas = len({frozenset(lemmas) for lemmas in lemmas_by_count.values()}) <= 1
+        stated_divisions = (
+            {id(division) for division in matched}
+            if len(lemmas_by_count) > 1 and not same_lemmas
+            else set()
+        )
+        stated_divisions |= scansion_divisions
         split = None if evidence else self._split(word)
         if split is not None:
             evidence = split.evidence
         hard: frozenset[int] = frozenset() if split is None else split.consonants
         view = _OneWord(evidence) if evidence else self.lexicon
+        if scansion is not None:
+            view = _NameScansion(view, scansion.readings(word.normalised))
         counted = self.counts.of(word.normalised)
         hosted = None if split is None else self.counts.of(split.host)
         recorded = None
-        if counted is not None and counted.share >= 0.9:
+        if scansion is not None:
+            # The corpus's scansion states the division, so its boundaries are the ones the
+            # corpus uses; a division that moves one pays what a division that moves a
+            # lexicon's boundaries pays.
+            recorded = scansion.cuts(word.normalised)
+        elif counted is not None and counted.share >= 0.9:
+            # Every division a name entry holds is one the corpus uses, so none of them is a
+            # deviation to be charged: the entry's own readings carry the evidence.
             recorded = cuts_of(counted.division, word.normalised)
         owed = _silence_owed(word, lattice, view, self.position)
         opens = opens_consonantally(word.normalised) or _spelt_consonant(word)
@@ -493,16 +825,35 @@ class Reader:
             # the line decides which, and the decision binds what the next word does.
             variants.append(hard | {0})
         for hard in variants:
-            for division in lattice.divisions:
+            for division in available:
                 if any(division.roles[index] != 'consonant' for index in hard):
                     # The enclitic is a known string, so a division that makes a vowel of one of its
                     # consonants is not a reading of this token, however cheap it would be.
                     continue
-                extra = self._licence(word, division, profile)
-                for weighting in weightings(word, division, view, self.position, consonants=hard):
+                extra = self._licence(word, division, profile, id(division) in stated_divisions)
+                fits = fits_by_id.get(id(division), [])
+                division_view = view
+                if word_evidence:
+                    division_view = _OneWord(tuple(fits))
+                    if scansion is not None:
+                        division_view = _NameScansion(
+                            division_view, scansion.readings(word.normalised)
+                        )
+                division_cost = 0 if id(division) in scansion_divisions else max(
+                    division.cost - _role_waiver(word, division, fits, self.rules), 0
+                )
+                for weighting in weightings(
+                    word,
+                    division,
+                    division_view,
+                    self.position,
+                    consonants=hard,
+                    soft_position=self.soft_position,
+                ):
+                    weighting = self.positions.override(word.normalised, weighting)
                     penalty = 0
                     charged: tuple[str, ...] = ()
-                    if counted is not None:
+                    if counted is not None and id(division) not in stated_divisions:
                         penalty = prices.COUNT_PENALTY * abs(
                             len(weighting.syllables) - counted.syllables
                         )
@@ -519,10 +870,10 @@ class Reader:
                         penalty = prices.COUNT_PENALTY * abs(host_syllables - hosted.syllables)
                         if penalty:
                             charged = (f'count:{hosted.syllables}',)
-                    if recorded is not None:
+                    if recorded is not None and id(division) not in stated_divisions:
                         # The division the corpus uses the form with is evidence about the
                         # boundaries, and a boundary one side draws and the other does not is
-                        # what it costs.
+                        # what it costs. A stated division is the lexicon's, not a guess.
                         penalty += prices.DIVISION_PENALTY * len(set(division.cuts) ^ set(recorded))
                     silence = _silence(weighting.syllables)
                     # Every weighting of a word whose evidence is silent owes the flat charge,
@@ -542,21 +893,18 @@ class Reader:
                             syllables=weighting.syllables,
                             cost=weighting.cost
                             + licence
-                            + division.cost
+                            + division_cost
                             + extra
                             + penalty
                             - silence
                             + charge,
                             cuts=division.cuts,
                             rules=rules,
-                            elidable=_elidable(weighting.syllables[-1]),
+                            elidable=_elidable(weighting.syllables[-1], profile.diphthongs),
                         )
                     )
-        # By cost, and by nothing else: a reading's length was once the secondary key here, on the
-        # theory that the shortest reading of an equal cost is the likeliest. Measured 2026-12-11
-        # over Horace's strophe, Seneca's senarii and the Aeneid it changed no line on any of the
-        # three, so it is gone rather than kept on faith.
         out.sort(key=lambda reading: reading.cost)
+        _prefer_nominatives(out)
         self._cache[text] = tuple(out)
         return self._cache[text]
 
@@ -590,7 +938,21 @@ class Reader:
             if analysis.clitic is None or len(analysis.words) != 2:
                 continue
             host, clitic = analysis.words
-            found = self.lexicon.readings(host)
+            lexicon_readings = self.lexicon.readings(host)
+            # A name's mined scansion is looked up on the host as well as on a whole token:
+            # `Trojanoque` is the host `Trojano`, which the scansion states, plus an enclitic
+            # the lattice cannot make the name evidence reach. Read the host's name readings
+            # before its lexicon readings, and keep their rank.
+            scansion = self.scansions.of(host) if self.scansions is not None else None
+            if scansion is not None and (
+                word.surface[:1].isupper() or len(scansion.syllables) >= 5
+            ):
+                found = (
+                    *self._host_readings(host, scansion, lexicon_readings),
+                    *lexicon_readings,
+                )
+            else:
+                found = lexicon_readings
             if not found:
                 continue
             tail = tuple(Length(value) for value in analysis.clitic.lengths)
@@ -615,6 +977,10 @@ class Reader:
                         source=reading.source,
                         evidence=f'split:{clitic}',
                         provisional=reading.provisional,
+                        # Only the mined name reading carries a rank. The host lexicon's amount
+                        # was never part of the split's price, and charging it moves ordinary
+                        # enclitics such as `centenaque` and `opacaque`.
+                        cost=reading.cost if reading.source == 'names' else 0,
                     )
                 )
             if out:
@@ -627,87 +993,153 @@ class Reader:
                 )
         return None
 
+    def _host_readings(
+        self, host: str, scansion: Scansion, lexicon_readings: Sequence[Evidence]
+    ) -> tuple[Evidence, ...]:
+        """Return a host's scansion readings, with its last length the lexicon states.
+
+        The scansion leaves a name's last syllable open because a word-final weight belongs to
+        the line. A host carrying an enclitic is not word-final: `Trojanoque` needs its `nō`
+        heavy before `-que`, and the lexicon states that length. When every lexicon reading of
+        the host agrees on that vowel, the scansion's open length is filled from it; otherwise
+        it stays open for the line, as it would at a word end.
+
+        Args:
+            host: The host's normalised letters.
+            scansion: The mined scansion of the host.
+            lexicon_readings: The host's readings from the lexicon, before the clitic.
+
+        Returns:
+            One reading per attested division, with a unanimous final length supplied.
+        """
+        out: list[Evidence] = []
+        for reading in scansion.readings(host):
+            if reading.lengths and reading.lengths[-1] is Length.UNKNOWN:
+                endings = {
+                    other.lengths[-1]
+                    for other in lexicon_readings
+                    if other.lengths and len(other.lengths) == len(reading.lengths)
+                }
+                if len(endings) == 1:
+                    ending = next(iter(endings))
+                    if ending is not Length.UNKNOWN:
+                        reading = replace(
+                            reading, lengths=(*reading.lengths[:-1], ending)
+                        )
+            out.append(reading)
+        return tuple(out)
+
+    def _licensed(self, letters: str) -> dict[str, int]:
+        """Return the nuclei this word may coalesce, one per licensed preverb.
+
+        A preverb named in the rules may run its final vowel into the vowel that begins the stem,
+        so that the two make one heavy syllable: `praeoptarit` heads with `praeop`. The licence is
+        anchored to the head of the word, so no other run of three or more vowels can join, and a
+        poetry that does not take the licence is never offered the reading.
+
+        Args:
+            letters: The word's normalised letters.
+
+        Returns:
+            The nucleus and its price for each licence the word's opening satisfies.
+        """
+        out: dict[str, int] = {}
+        for prefix in self.rules.synizesis:
+            if not letters.startswith(prefix):
+                continue
+            following = letters[len(prefix) : len(prefix) + 1]
+            if following not in VOWELS:
+                continue
+            start = len(prefix)
+            while start and letters[start - 1] in VOWELS:
+                start -= 1
+            run = letters[start : len(prefix) + 1]
+            if len(run) > 2:
+                out[run] = prices.SYNIZESIS_COST
+        return out
+
     def _licence(
-        self, word: NormalisedWord, division: Division, profile: OrthographyProfile
+        self,
+        word: NormalisedWord,
+        division: Division,
+        profile: OrthographyProfile,
+        stated: bool = False,
     ) -> int:
         """Return what the decoder charges for the readings a division takes.
 
         A vowel pair the profile calls a diphthong is not charged: the lattice already says the two
         letters stand as one nucleus, and the meter has nothing to add. A pair it does not is a
-        synizesis, and that is the decoder's to price.
+        synizesis, and that is the decoder's to price. A division a lexicon reading states pays no
+        role or nucleus charge, because those price a guess and this division is not one; the
+        consonantal onset amount and the doubled and split letters are orthographic and remain.
 
         Args:
             word: The normalised word the division belongs to.
             division: One of the word's divisions, with the rules that produced it.
             profile: The orthography the word is read in.
+            stated: Whether a lexicon reading states this division's roles.
 
         Returns:
-            The cost of the glides it resolved, the vowels it joined and the doubled ones it split.
+            The cost of the consonantal readings it chose and the vowels it joined.
         """
         open_roles = roles(word)
         letters = word.normalised
-        glides = 0
-        for index, (before, after) in enumerate(zip(open_roles, division.roles, strict=True)):
-            if before != 'ambiguous' or index + 1 in division.cuts:
-                # A pair the division parts has a nucleus for its first letter, so the role is not
-                # a choice there; only a joined pair asks whether it is a diphthong or a glide.
-                continue
-            letter = letters[index]
-            if self.roles is not None:
-                price = self.roles.charge(letter, index == 0, after == 'consonant')
-                if price is not None:
-                    glides += price
+        consonants = 0
+        if not stated:
+            for index, (before, after) in enumerate(zip(open_roles, division.roles, strict=True)):
+                if before != 'ambiguous' or index + 1 in division.cuts:
+                    # A pair the division parts has a nucleus for its first letter, so the role is
+                    # not a choice there; only a joined pair asks how the merged nucleus is weighed.
                     continue
-            if after != 'consonant':
-                continue
-            following = letters[index + 1 : index + 2]
-            price = None
-            if self.nuclei is not None and following in VOWELS:
-                pair = letters[index : index + 2]
-                price = self.nuclei.charge(
-                    pair, letters.endswith(pair), NucleusChoice.JOINED
-                )
-            if price is not None:
-                # A consonantal i or u before a vowel is the same merge a join prices, read with
-                # the consonant in the onset, so the corpus's share for the pair is the price of
-                # the merge whichever of the two readings takes it.
-                glides += price
-            elif index == 0:
-                glides += prices.GLIDE_ONSET_COST
-            else:
-                glides += prices.GLIDE_I_COST if letter == 'i' else prices.GLIDE_U_COST
+                letter = letters[index]
+                if self.roles is not None:
+                    price = self.roles.charge(letter, index == 0, after == 'consonant')
+                    if price is not None:
+                        consonants += price
+                        continue
+                if after != 'consonant':
+                    continue
+                following = letters[index + 1 : index + 2]
+                price = None
+                if self.nuclei is not None and following in VOWELS:
+                    pair = letters[index : index + 2]
+                    price = self.nuclei.charge(
+                        pair, letters.endswith(pair), NucleusChoice.JOINED
+                    )
+                if price is not None:
+                    # A consonantal i or u before a vowel is the same merge a join prices, read
+                    # with the consonant in the onset, so the corpus's share for the pair is the
+                    # price of the merge whichever of the two readings takes it.
+                    consonants += price
+                elif index == 0:
+                    consonants += prices.CONSONANTAL_ONSET_COST
+                else:
+                    consonants += (
+                        prices.CONSONANTAL_I_COST if letter == 'i' else prices.CONSONANTAL_U_COST
+                    )
         joins = 0
-        for rule in division.rules:
-            if not rule.startswith('join:'):
-                continue
-            pair = rule[5:]
-            if profile.join_cost(pair) == 0:
-                # The profile already reads this pair as one nucleus, which is its preferred
-                # analysis rather than evidence, so the corpus's share has nothing to add. Charging
-                # it anyway costs the Aeneid two lines in a two-thousand-line sample, measured
-                # 2026-12-11, because `oe` at 89% joined is charged two.
-                continue
-            price = (
-                self.nuclei.charge(pair, word.normalised.endswith(pair), NucleusChoice.JOINED)
-                if self.nuclei
-                else None
-            )
-            joins += prices.JOIN_COST if price is None else price
+        if not stated:
+            for rule in division.rules:
+                if not rule.startswith('join:'):
+                    continue
+                pair = rule[5:]
+                if profile.join_cost(pair) == 0:
+                    # The profile already reads this pair as one nucleus, which is its preferred
+                    # analysis rather than evidence, so the corpus's share has nothing to add.
+                    # Charging it anyway costs the Aeneid two lines in a two-thousand-line sample,
+                    # measured 2026-12-11, because `oe` at 89% joined is charged two.
+                    continue
+                price = (
+                    self.nuclei.charge(
+                        pair, word.normalised.endswith(pair), NucleusChoice.JOINED
+                    )
+                    if self.nuclei
+                    else None
+                )
+                joins += prices.JOIN_COST if price is None else price
         letters = word.normalised
-        geminates = sum(
-            prices.GEMINATE_COST
-            for rule in division.rules
-            if rule.startswith('join:') and len(rule) == 7 and rule[5] == rule[6] != 'e'
-        )
-        splits = sum(
-            prices.EE_SPLIT_COST
-            for index in range(len(letters) - 1)
-            if letters[index] == 'e'
-            and letters[index + 1] == 'e'
-            and index + 1 in division.cuts
-        )
         opening = 0
-        if self.nuclei is not None and len(letters) > 1 and 1 in division.cuts:
+        if not stated and self.nuclei is not None and len(letters) > 1 and 1 in division.cuts:
             pair = letters[:2]
             if pair[0] in VOWELS and pair[1] in VOWELS:
                 # A pair the corpus keeps whole wherever it opens a word is one a division
@@ -721,7 +1153,7 @@ class Reader:
                 )
                 if price is not None:
                     opening = price
-        return glides + joins + geminates + splits + opening
+        return consonants + joins + opening
 
 
     def options(
@@ -747,7 +1179,7 @@ class Reader:
         Returns:
             The options, cheapest first.
         """
-        soft = next_token is not None and next_token.soft
+        soft = next_token is not None and (next_token.soft or following == '')
         tail = next_token.letters[1:] if next_token is not None and next_token.est else ''
         found: dict[tuple[tuple[Weight, ...], str], Option] = {}
         if prodelided:
@@ -771,10 +1203,13 @@ class Reader:
             )
         for reading in self.readings(token.text):
             self._plain(found, token, reading, following, soft, after_silent)
-            if soft and reading.elidable:
+            # Before `est` or `es`, prodelision is the only elision the language takes.
+            if soft and reading.elidable and not tail:
                 self._elided(found, reading, following, token, after_silent)
             if tail and reading.elidable:
                 self._prodelided(found, reading, tail, after_silent, token)
+        for option in list(found.values()):
+            self._contracted(found, token, option, after_silent)
         if desperate:
             licence = self.compressions.get(token.letters)
             if licence is not None:
@@ -793,6 +1228,56 @@ class Reader:
                     )
                 found[(weights, 'compression')] = option
         return tuple(sorted(found.values(), key=lambda option: option.cost))
+
+    def _contracted(
+        self,
+        found: dict[tuple[tuple[Weight, ...], str], Option],
+        token: Token,
+        option: Option,
+        after_silent: bool,
+    ) -> None:
+        """Offer a reading that scans two vowels across an intervocalic `h` as one long position.
+
+        The letters are not respelt: the merged syllable carries both vowels and the `h` between
+        them, and the position is heavy because the contraction lengthens the vowel it keeps. Two
+        identical vowels are the `VhV` licence; two different vowels are the semi-normal variant,
+        as `dehinc` scans one syllable. The reading is offered beside the uncontracted one, at the
+        amount the licence pays.
+
+        Args:
+            found: The options gathered so far.
+            token: The word the option belongs to.
+            option: One uncontracted option to try contracting.
+            after_silent: Whether the next word is expected to leave no syllable.
+        """
+        if option.elision is not None:
+            return
+        for index in range(len(option.syllables) - 1):
+            first, second = option.syllables[index], option.syllables[index + 1]
+            if len(first) < 2 or len(second) < 2 or not second.startswith('h'):
+                continue
+            first_vowel = first[-1].lower()
+            second_vowel = second[1].lower()
+            if first_vowel not in 'aeiouy' or second_vowel not in 'aeiouy':
+                continue
+            price = (
+                prices.VHV_SYNIZESIS_COST
+                if second_vowel == first_vowel
+                else prices.NONIDENTICAL_H_SYNIZESIS_COST
+            )
+            boundary = sum(len(part) for part in option.syllables[: index + 1])
+            merged = Option(
+                weights=(*option.weights[:index], Weight.LONG, *option.weights[index + 2 :]),
+                syllables=(*option.syllables[:index], first + second,
+                           *option.syllables[index + 2 :]),
+                cost=option.cost + price,
+                cuts=tuple(cut for cut in option.cuts if cut != boundary),
+                rules=(*option.rules, 'synizesis:h'),
+                after_silent=after_silent,
+                starts=option.starts,
+            )
+            self._keep(found, token, merged)
+
 
     def _keep(
         self,
@@ -815,7 +1300,12 @@ class Reader:
             option = replace(
                 option, cost=option.cost + audit.pair_cost(token, option, self.nuclei)
             )
-        key = (option.weights, option.elision.kind if option.elision else '')
+        marker = (
+            option.elision.kind
+            if option.elision
+            else ('prodelides' if option.prodelides else '')
+        )
+        key = (option.weights, marker)
         known = found.get(key)
         if known is None or option.cost < known.cost:
             found[key] = option
@@ -845,26 +1335,26 @@ class Reader:
         last = reading.syllables[-1]
         starts = starts_of(token, reading)
         licence = prices.HIATUS_COST if soft and reading.elidable else 0
-        if soft and last.coda.endswith('m'):
-            # A final -m before a vowel is not a consonant of the next syllable: it elides, or in
-            # hiatus the syllable is heavy by the rule for final -m (Allen p. 30). Anything else
-            # would make `circum` light before `dea`.
-            for weight, extra, tag in _final_m(last):
-                self._keep(
-                    found,
-                    token,
-                    Option(
-                        weights=(*_weights(reading.syllables[:-1]), weight),
-                        syllables=(*_texts(reading.syllables[:-1]), _text(last, last.coda)),
-                        cost=reading.cost + extra + licence,
-                        cuts=reading.cuts,
-                        rules=(*reading.rules, tag),
-                        after_silent=after_silent,
-                        starts=starts,
-                    ),
-                )
-            return
-        weights = weight_options(last.nucleus, last.coda, following, False, self.position, True)
+        weights = weight_options(
+            last.nucleus,
+            last.coda,
+            following,
+            False,
+            self.position,
+            True,
+            soft_position=self.soft_position,
+        )
+        if (
+            self.correption
+            and soft
+            and reading.elidable
+            and not last.coda
+            and last.nucleus.length is Length.LONG
+            and all(weight is not Weight.SHORT for weight, _, _ in weights)
+        ):
+            # A final long vowel or diphthong may be shortened before a following vowel in hiatus
+            # (correption), at the price of the rare licence rather than the diphthong's weight.
+            weights = (*weights, (Weight.SHORT, prices.CORREPTION_COST, 'correption'))
         for weight, extra, tag in weights:
             self._keep(
                 found,
@@ -905,6 +1395,9 @@ class Reader:
         kind = _kind(token)
         onset = last.onset
         residual = last.nucleus.letters + last.coda
+        # The elided syllable's onset belongs to this word and counts in full; the consonants of
+        # the next word count one at most, because a word break hides no part of the onset.
+        tail = following.replace('h', '')[:1]
         if not kept:
             self._keep(
                 found,
@@ -922,7 +1415,13 @@ class Reader:
             )
             return
         for weight, extra, tag in weight_options(
-            kept[-1].nucleus, kept[-1].coda, last.onset + following, False, self.position, True
+            kept[-1].nucleus,
+            kept[-1].coda,
+            last.onset + tail,
+            False,
+            self.position,
+            False,
+            soft_position=self.soft_position,
         ):
             self._keep(
                 found,
@@ -950,7 +1449,9 @@ class Reader:
         """Record the readings that keep the word and absorb the next word's tail.
 
         Prodelision runs the other way round from an elision: the host keeps its own vowel and
-        the consonants of ``est`` close it, so ``data est`` scans ``da|tast``.
+        the consonants of ``est`` close it, so ``data est`` scans ``da|tast``. The record shows
+        the surviving consonants on the ``est`` word, which prints ``(e)st``, so the host's
+        syllable prints only its own letters and its weight is the one the closing gives it.
 
         Args:
             found: The options gathered so far.
@@ -961,17 +1462,20 @@ class Reader:
         """
         last = reading.syllables[-1]
         closing = last.coda + tail
-        for weight, extra, tag in weight_options(last.nucleus, '', closing, False, self.position):
+        for weight, extra, tag in weight_options(
+            last.nucleus, '', closing, False, self.position, soft_position=self.soft_position
+        ):
             self._keep(
                 found,
                 token,
                 Option(
                     weights=(*_weights(reading.syllables[:-1]), weight),
-                    syllables=(*_texts(reading.syllables[:-1]), _text(last, closing)),
-                    cost=reading.cost + extra + prices.PRODELISION_COST,
+                    syllables=(*_texts(reading.syllables[:-1]), _text(last, last.coda)),
+                    cost=reading.cost + extra,
                     cuts=reading.cuts,
                     rules=(*reading.rules, tag, 'prodelision'),
                     after_silent=after_silent,
+                    prodelides=True,
                 ),
             )
 
@@ -1009,11 +1513,12 @@ def _option_sets(
                 ):
                     if requires is not None:
                         option = replace(option, requires=requires)
-                    key = (
-                        option.weights,
-                        option.elision.kind if option.elision else '',
-                        option.after_silent,
+                    marker = (
+                        option.elision.kind
+                        if option.elision
+                        else ('prodelides' if option.prodelides else '')
                     )
+                    key = (option.weights, marker, option.after_silent)
                     known = found.get(key)
                     if known is None or option.cost < known.cost:
                         found[key] = option

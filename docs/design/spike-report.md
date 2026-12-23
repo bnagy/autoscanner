@@ -167,16 +167,24 @@ a hiatus costs 3, and prodelision costs nothing because it is the expected analy
 These are decoder prices and not evidence. Nothing in §4 is a statement about Latin; it is a
 statement about which reading a scanner should prefer when the meter has nothing to say.
 
-The constants as the scanner now runs, all in `spike/hexameter.py`: an interior glide 2 and an
-opening one 0, a joined vowel 1, an elision 1, a hiatus 3, a geminate join 10, a split `e|e` 6, a
-spondaic fifth foot 10, a contradicted syllable count 40, a silent vowel refunded 4 with 8 charged
-once per word, a boundary the corpus draws elsewhere 4, and a compression 40. `CLUSTER_MAX_COST` sits
-beside them in `spike/syllabify.py` at 20, and it is the ceiling a coda of two or more consonants is
-charged against rather than a flat price, because the charge is the share of the run the corpus does
-not give that cut. Every one of these was set by a sweep of the kind above rather than by argument,
-and §7 records the last four and largest of them. The division price is the exception to the rule this
-section states, because it is not a decoder preference at all: it prices evidence, and §7 says what
-evidence.
+The constants as the scanner now runs live in `src/autoscanner/prices.py`, with the corpus-wide
+amounts in `knowledge/profile/default.toml`: an interior glide 2 and an opening one 0, a joined
+vowel 1, an elision 1, a hiatus 8, a prodelision 0, a geminate join 10, a split `e|e` 6, a
+synizesis 40, a VhV synizesis 40, a non-identical `h` synizesis 4, a light-long maximum 1000, a
+soft position 0 (16 in the Catullan profile), a spondaic fifth foot 10, a molossus 4, a
+contradicted syllable count 40, a division penalty 4, an unsupported long 4, a fragment or lost
+strong caesura 4, a third-foot caesura lost to a non-enclitic elision 6, a correption 1, a lone
+lemma's long final vowel 0.5, a hypermetric syllable 10 (30 when it is not `-que`), a compression
+40, an unknown vowel 4, a silent
+word 8, a nucleus or role ceiling 20 with the nucleus exponent 1.0, a macron join 12, a cluster
+ceiling 20, a loose close 20, a resolution 16 for either element, a vowel onset 4, and the heavy
+anceps at 1 for the priced positions; the dimeter's second metron, the trimeter's second metron and
+the close are unpriced. `CLUSTER_MAX_COST` is
+the ceiling a coda of two or more consonants is charged against rather than a flat price, because
+the charge is the share of the run the corpus does not give that cut. Every one of these was set by
+a sweep of the kind above rather than by argument, and §7 records the last four and largest of them.
+The division price is the exception to the rule this section states, because it is not a decoder
+preference at all: it prices evidence, and §7 says what evidence.
 
 ## 5. The two oracles
 
@@ -414,7 +422,13 @@ counts alone. Beside its 7,846 forms it writes 3,712 lemmas over 116,042 tokens 
 division kept as printed, which is the record that can reach an inflection the corpus never shows
 once the scanner is taught to consume it. And `knowledge/exceptions.toml` keeps the
 readings no rule can produce, `dehinc` as one syllable so far, offered only after every ordinary
-reading of a line has failed and named in the record of each line it rescues.
+reading of a line has failed and named in the record of each line it rescues. `spike/mine_lemmas.py`
+adds the dominant `(lemma, part of speech)` for each form from the cached LatinPipe parse in
+`artefacts/lemmas-corpus`; `spike/lemma_shares.py` reads it and the final-vowel view uses it when a
+single analysis holds more than 80% of a form's tokens, which measured 2026-12-15 takes Catullus'
+glycpher from 243 to 250 of 259 (and to 252 once the glyconic shape excludes a `ww` Aeolic base and
+the hypermetric parse competes with the whole verse at every cost) and the hendecasyllables from 536
+to 539 with no change to the elegiacs, Catullus 64, the hexameter set or the Aeneid.
 
 The artefact's second field is the division, and it is the only phonotactic knowledge the project has
 that was learned from the whole corpus rather than from the work being scanned. Until 2026-12-02 only

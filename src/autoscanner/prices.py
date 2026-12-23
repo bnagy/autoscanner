@@ -17,36 +17,71 @@ Nothing here imports anything, so any module may read it.
 
 from __future__ import annotations
 
-#: A letter that stands in two syllables at once, as `nn` in `annus`.
-#:
-#: A doubled letter closes the syllable it sits in and heads the next, which is worth something to a
-#: reading that wants both a heavy syllable and a light one out of it.
-GEMINATE_COST = 10
-
-#: Two vowels side by side read as two syllables when the meter wants one.
-EE_SPLIT_COST = 6
-
 #: A spondaic fifth foot, which 23 of 9,833 Aeneid lines and 35 of 3,878 Juvenal lines use, measured
 #: 2026-12-04. Fitted by ladder: it is the price that keeps the spondaic reading available without
 #: letting it compete with a dactyl.
 SPONDAIC_COST = 10
 
-#: An elision, a hiatus, and a prodelision. Elision is expected, so it is cheap; hiatus is marked
-#: because it is the reading a scribe would not have written; prodelision is free because where it
-#: applies it is the reading the language takes.
+#: The hendecasyllable's first choriamb replaced by a molossus, `S w w S` -> `S S S`. Catullus uses
+#: it in fourteen of the 552 hendecasyllables, measured 2026-12-13, and it is rare enough to price:
+#: at four the full eleven-position reading wins 2b.3, where the contracted reading would otherwise
+#: be one point cheaper, while the fourteen molossus lines, which have no full alternative, still
+#: scan.
+MOLOSSUS_COST = 4
+
+#: An elision and a hiatus. Elision is expected, so it is cheap; hiatus is marked because it is the
+#: reading a scribe would not have written. Prodelision is not priced: where it applies it is the
+#: reading the language takes. Measured 2026-12-14 against the Aeneid with the third-foot caesura
+#: charge: at six 10.136 is lost; at eight the six caesura-linked lines all agree with gold and
+#: 4.266 is fixed, giving `line ~ gold` 9,847 and 47 gold gaps with no new gap.
 ELISION_COST = 1
-HIATUS_COST = 3
-PRODELISION_COST = 0
+HIATUS_COST = 8
 
-#: A `u` or `i` read as a consonant. One that opens a word is free, because `uērus`, `uentus` and
-#: `uia` are consonantal in the overwhelming majority; one inside the word costs two. Charging the
-#: same for both positions cost 63 lines in one book.
-GLIDE_ONSET_COST = 0
-GLIDE_U_COST = 2
-GLIDE_I_COST = 2
+#: A `u` or `i` read as a consonant where the nuclei table does not price the choice. All three
+#: fallback positions are charged one; the corpus's nuclei table supplies the price wherever it
+#: has a record, and measured 2026-12-20 these fallbacks reach no line of the eleven works.
+CONSONANTAL_ONSET_COST = 1
+CONSONANTAL_U_COST = 1
+CONSONANTAL_I_COST = 1
 
-#: Joining two vowels into one nucleus, when the pair has no table of its own to price it.
+#: Joining two vowels into one nucleus when the nuclei table has no record for the pair.
 JOIN_COST = 1
+
+#: A licensed coalescence of a preverb's vowel with the vowel that begins the stem, one heavy
+#: syllable where the letters otherwise stay apart, as `praeoptarit` heads with `praeop`. The
+#: licence list is what keeps the reading out of poetry that does not take it; the price is the
+#: general dial for synizesis, and the two `h` variants below have amounts of their own.
+SYNIZESIS_COST = 40
+
+#: The `VhV` form: two identical vowels with an intervocalic `h`, scanned as one heavy position.
+#: It is early and informal: at four the Aeneid takes it on lines gold does not and loses eight
+#: lines, measured 2026-12-14, so the corpus-wide vector prices it out at 1000 and
+#: `knowledge/profile/catullus.toml` lowers it to five.
+VHV_SYNIZESIS_COST = 1000
+
+#: The variant with two different vowels across an intervocalic `h`, as `dehinc` scans one syllable
+#: in the corpus 27 times against 22 two-syllable tokens, measured 2026-12-01. The licence is
+#: semi-normal rather than a one-word exception, so it is offered beside the uncontracted reading
+#: and priced per profile. The corpus-wide vector starts at four; an author profile may lower it
+#: where the practice is freer, as the early poets are expected to be.
+NONIDENTICAL_H_SYNIZESIS_COST = 4
+
+#: An ionic a minore foot (wwSS) retained without the galliambic's usual anaclasis, as an
+#: alternative to either of the two opening feet. The default vector prices it out of use;
+#: Catullus' profile lowers it to sixteen for 63.54, which Ellis's account scans with both opening
+#: feet un-anaclastic, measured 2026-12-20.
+IONIC_MINORE_COST = 1000
+
+#: The syncopated galliambic clausula, which omits the final `w S` after the third pair. Catullus
+#: uses it at 63.78, the one line of the 93 whose gold weights fit the shortened eleven-component
+#: shape, measured 2026-12-20. The corpus-wide vector prices it out of use and an author profile
+#: lowers it where the shortened form is licensed.
+SYNCOPATED_COST = 1000
+
+#: A syllable whose coda and next onset make position, when one of the consonants that count is a
+#: continuant, may be read light at this charge. 0 means the licence is not offered; a poet's
+#: profile sets the amount where his practice licenses the reading, as Catullus' does at 116.8.
+SOFT_POSITION_COST = 0
 
 #: A reading whose syllable count the corpus contradicts, charged per syllable of difference.
 #:
@@ -68,18 +103,35 @@ DIVISION_PENALTY = 4
 #: two, 9,813 at four, 9,812 at six and 9,812 at eight, measured 2026-12-02.
 UNSUPPORTED_LONG_COST = 4
 
-#: A fragment that stops at a foot end rather than inside one.
+#: A fragment that stops at a foot end rather than inside one, or a strong second- or fourth-foot
+#: caesura lost to a non-enclitic elision when no strong third-foot caesura survives.
 #:
 #: Of the fifty-eight fragments in the Aeneid, gold ends one syllable into a foot forty-eight times
 #: and at a foot end eight times. Four is where the charge stops changing anything.
 CAESURA_COST = 4
 
 #: A reading the rules cannot produce, offered only after every ordinary reading of the line failed.
-COMPRESSION_COST = 40
+COMPRESSION_COST = 1
 
-#: A vowel the evidence never spoke about, and the silence charged once per word rather than per
-#: syllable. Refunding the per-syllable charge leaves the divisions to compete on their own merits.
-UNKNOWN_VOWEL_COST = 4
+#: A syllable handed to the next verse. Only a syllable that could elide may be, so the licence is
+#: always for an open syllable or one closing in `m`; the ordinary case is the enclitic `-que` at a
+#: line end, and any other syllable is a claim the corpus rarely makes there, so it costs more.
+#: Both are charged once per line, not once per metre.
+HYPERMETRIC_COST = 1
+HYPERMETRIC_OTHER_COST = 30
+
+#: The charge for taking a fragment instead of a whole verse whose chosen readings contain a
+#: completely unsupported internal weight. Measured 2026-12-22 across the 16 current scans: at 19
+#: the unsupported-weight trigger fixes Catullus 95b.1 and Aeneid 9.721 with no agreement loss; at
+#: 18 an Epodes line also switches and loses agreement, and at 19.5 95b.1 no longer switches.
+FRAGMENT_COST = 19
+
+#: The refund the reader takes back per unknown syllable, twice: once for the length evidence and
+#: once for the unknown-vowel weight. `quantity.py` still charges its own `UNKNOWN_COST` of four,
+#: so at this value three a word with an unknown vowel pays the flat `SILENT_WORD_COST` plus two
+#: per unknown syllable; at four the per-syllable charge cancels exactly. Three gained five lines
+#: over four on the Aeneid and Satires, measured 2026-12-20.
+UNKNOWN_VOWEL_COST = 3
 SILENT_WORD_COST = 8
 
 #: The ceiling a joined pair of vowels is charged against, in proportion to the share of the corpus
@@ -89,10 +141,6 @@ SILENT_WORD_COST = 8
 #: 98% of 1,306 and `oe` in 89% of 380, but `ia` in 12 of 1,868 and `iu` in 8 of 743. A single
 #: amount cannot serve both ends of that, which is why the price is drawn from the share.
 NUCLEUS_MAX_COST = 20
-
-#: The ceiling a role choice is charged against, on the same curve as the pair prices. Provisional:
-#: the role table is opt-in and the amount is a dial until a ladder has fitted it.
-ROLE_MAX_COST = 20
 
 #: How sharply the price rises as a pair's record falls away from unanimous. An exponent above one
 #: keeps a pair the corpus uses both ways cheap while making a pair it never joins expensive, which
@@ -129,9 +177,28 @@ CLUSTER_MAX_COST = 20
 #: Provisional: the price has not been through a ladder.
 LOOSE_CLOSE_COST = 20
 
-#: A hexameter whose third foot carries no strong caesura, or a weak one where the corpus prefers a
-#: strong. Provisional, and not yet charged by anything.
-THIRD_FOOT_CAESURA = 8
+#: A hexameter eliding a non-enclitic word over what would otherwise be a strong third-foot caesura.
+#: Measured 2026-12-14 against the Aeneid with `HIATUS_COST` at eight: at six the six lines whose
+#: caesura turns on the elision all agree with gold, and the run gives `line ~ gold` 9,847 and 47
+#: gold gaps; at eight two of them turn back into alternatives. Provisional; an older author's
+#: profile may also charge the enclitic `-que`.
+THIRD_FOOT_CAESURA = 6
+
+#: A final long vowel or diphthong shortened before a following vowel in hiatus (correption).
+#: Measured 2026-12-14 against the Aeneid: at zero 8.280 ties; at one 3.211 agrees with gold
+#: and no new gap appears, giving `line ~ gold` 9,848 and 44 gold gaps.
+CORREPTION_COST = 1
+
+#: A lone lemma's final vowel made long where another reading of the same lemma makes it short.
+#: Half a point by default from 2026-12-15, so it only breaks literal ties; measured at one point
+#: the rule gains 13 lines on the iambic metron and no Aeneid line, and on Catullus' glycpher
+#: 34.6 it makes `magna` `Sw` against the ablative `SS`.
+LEMMA_FINAL_COST = 0.5
+
+#: A reading whose lemma is at least 100:1 less frequent than another lemma of the same form in the
+#: corpus parse. Three points is one below the four-point unknown-vowel charge, so it is a strong
+#: penalty without equalling a reading with no lexical support.
+LEMMA_SHARE_COST = 3
 
 #: A long element of a metron that two short syllables fill instead of one.
 #:
@@ -148,8 +215,8 @@ RESOLUTION_LONG = 16
 
 #: The same licence at an anceps element, which is the first foot of a metron: Watson's anapaest,
 #: two shorts in the anceps with a long element after them, which the Epodes use four times in 366
-#: lines, once on `laqueō` at 2.35, measured 2026-12-12 with `spike/scan_iambics.py --shape epode`.
-#: Fitted with `RESOLUTION_LONG`, whose note carries the ladder.
+#: lines, once on `laqueō` at 2.35, measured 2026-12-12 on the Epodes. Fitted with
+#: `RESOLUTION_LONG`, whose note carries the ladder.
 RESOLUTION_FIRST = 16
 
 #: A word-initial `i` or `u` read as a vowel where the letter usually stands for a consonant.
@@ -163,17 +230,15 @@ VOWEL_ONSET_COST = 4
 #:
 #: The meter admits either weight at an anceps, so a parse that writes the heavy one claims more
 #: than the meter does, and a token charge makes the light reading the cheaper of two otherwise
-#: equal parses while staying visible in the score. The positions are named separately so that a
-#: shape can price one and not another and a profile can tune them one at a time: the Epodes'
-#: dimeter fills its second metron's anceps heavy 166 times in 183, measured 2026-12-12 against
-#: gold, so that position is zero and the light reading is not the likely one there. The hexameter
-#: prices none: its only anceps is the line's last position, where the syllable's own weight stands
-#: and the report does not compare it. Ablated 2026-12-13: zeroing them costs the Epodes ten lines
-#: of agreement; leaving each word's final syllable unpriced costs the same ten, and both together
-#: eighteen, so the two claims share two lines and neither carries the other.
+#: equal parses while staying visible in the score. The Epodes' first and third metra in the
+#: trimeter and the first metron in the dimeter are priced; the dimeter's second metron and the
+#: line close are left as `x`, and the trimeter's second metron was retired after pricing it lost
+#: three Epodes lines with no gain elsewhere and gold filled it heavy in 102 of 165 aligned lines,
+#: measured 2026-12-20. The hexameter prices none: its only anceps is the line's last position,
+#: where the syllable's own weight stands and the report does not compare it. Ablated 2026-12-13:
+#: zeroing the six then-priced positions costs the Epodes ten lines of agreement; leaving each
+#: word's final syllable unpriced costs the same ten, and both together eighteen, so the two
+#: claims share two lines and neither carries the other.
 ANCEPS_HEAVY_FIRST = 1
-ANCEPS_HEAVY_MID = 1
 ANCEPS_HEAVY_REST = 1
 ANCEPS_HEAVY_OPEN = 1
-ANCEPS_HEAVY_DIMETER = 0
-ANCEPS_HEAVY_CLOSE = 1

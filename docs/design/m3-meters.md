@@ -213,17 +213,19 @@ the audit prices the role: measured 2026-12-12, 165 of the Epodes' 366 records p
 `u` or `i` and 5,156 of the Aeneid's 9,896, across the cheapest parses and their alternatives.
 
 An anceps is a position that admits either weight, and the heavy reading claims more than the meter
-does, so the Epodes' shapes price it: the first element of each metron is written `S@anceps_heavy_* |
-w` rather than `x`, and the close is written as its heavy and its light reading with the heavy one
-charged. The amount is a token, so the light reading is the cheaper of two parses that are otherwise
-equal; the claim is in the score rather than in a tie-break, the names are per position so a profile
-can tune one without the others, and the amounts are fitted like any other. The
-dimeter's second metron names `anceps_heavy_dimeter`, which is zero because gold fills that anceps
-heavy 166 times in 183, measured 2026-12-12; the plain `ia` shapes, and so the senarius, price
-nothing, because Seneca fills the metron's first element with a spondee often enough that the same
-preference would cost 553 of 8,510 lines. Measured 2026-12-12, the priced positions take the
-Epodes' agreement from 323 of 366 to 330, `quālis` at 2.41 among them, where the heavy `lis` now
-costs a point more than the light one and gold takes the light.
+does, so the Epodes' shapes price it at the first and third metra of the trimeter and the first metron
+of the dimeter: those first elements are written `S@anceps_heavy_* | w` rather than `x`. The amount
+is a token, so the light reading is the cheaper of two parses that are otherwise equal; the claim is
+in the score rather than in a tie-break, the names are per position so a profile can tune one
+without the others, and the amounts are fitted like any other. The dimeter's second metron, the
+trimeter's second metron and the close are left as `x`: gold fills the dimeter's second anceps heavy
+166 times in 183, measured 2026-12-12, and the trimeter's second anceps heavy 102 times in 165
+aligned lines, measured 2026-12-20, where unpricing it gained three Epodes lines without a loss. The
+plain `ia` shapes, and so the senarius, price nothing, because Seneca fills the metron's first
+element with a spondee often enough that the same preference would cost 553 of 8,510 lines.
+Measured 2026-12-12, the priced positions took the Epodes' agreement from 323 of 366 to 330,
+`quālis` at 2.41 among them, where the heavy `lis` now costs a point more than the light one and
+gold takes the light.
 
 The word ends a shape states are read: `#` asks for one at the offset where it stands, `~` refuses
 one, and either may be priced inline, `#caesura` taking the profile's `caesura` amount. The offsets a

@@ -12,6 +12,7 @@ claim about the meter rather than about Latin, and the two halves can be tested 
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 
@@ -200,11 +201,19 @@ def _alternatives(
             if following is None:
                 continue
             charge, after = edge(before, option)
+            start = min(offset for _, offset in state)
             seen = met
-            if option.weights:
-                ends_at = next(iter(following))[1]
-                if ends_at in meter.BREAK_OFFSETS:
-                    seen = met | {ends_at}
+            kind = option.elision.kind if option.elision is not None else None
+            ends_at = start + len(option.weights)
+            if kind is Elision.PRODELISION:
+                seen = seen - {start}
+                if start in meter.ARSIS_OFFSETS:
+                    seen = seen | {-(start + 1)}
+            elif kind is Elision.STANDARD:
+                if ends_at in meter.ARSIS_OFFSETS:
+                    seen = seen | {-(ends_at + 1)}
+            elif option.weights and ends_at in meter.TRACKED_OFFSETS:
+                seen = seen | {ends_at}
             ends = option.weights[-1] if option.weights else last
             rest = best(index + 1, following, _pending_for(option), ends, seen, after)
             for rank, path in rest:
@@ -217,7 +226,7 @@ def _alternatives(
 
 
 
-def fragment_cost(state: meter.State, ahead: int = 0) -> int:
+def fragment_cost(state: meter.State) -> int:
     """Return what a fragment pays for where it stops.
 
     A break one syllable into a foot falls after the arsis, which is where a caesura falls, so it is
@@ -226,15 +235,12 @@ def fragment_cost(state: meter.State, ahead: int = 0) -> int:
 
     Args:
         state: The positions the matcher has reached.
-        ahead: How many syllables the line's last syllable is beyond the state, which a parse that
-            leaves it outside the template has not counted.
 
     Returns:
         The charge, zero when every live variant stops after an arsis.
     """
     found = prices.CAESURA_COST
     for variant, offset in state:
-        offset += ahead
         starts = (0, *meter.BOUNDARIES[variant])
         if offset in starts:
             continue
@@ -243,18 +249,63 @@ def fragment_cost(state: meter.State, ahead: int = 0) -> int:
     return found
 
 
+def _heavy_final_options(options: Sequence[Option]) -> tuple[Option, ...]:
+    """Allow a final syllable to be heavy when it could be heavy.
+
+    A final syllable may become heavy by position if it has a coda and a hypothetical following
+    consonant closes the next syllable. It may also be heavy when another lexical reading of the
+    same word states a heavy final, as the ablative `Trōjā` does for `Troja`. The heavy variant
+    costs no more than the reading it extends; the old trimming branch left the syllable outside
+    the template entirely, which hid the quantity instead of placing it.
+
+    Args:
+        options: The readings offered for the line's last word.
+
+    Returns:
+        The original readings plus a heavy-final variant where one is licensed.
+    """
+    known_heavy = any(
+        option.weights
+        and option.weights[-1] is Weight.LONG
+        and not any(rule == 'unknown' for rule in option.rules)
+        for option in options
+    )
+    out: list[Option] = []
+    for option in options:
+        out.append(option)
+        if not option.weights or option.weights[-1] is Weight.LONG or not option.syllables:
+            continue
+        text = ''.join(
+            char
+            for char in unicodedata.normalize('NFD', option.syllables[-1].lower())
+            if char.isalpha()
+        )
+        coda = ''
+        for char in reversed(text):
+            if char in 'aeiouy':
+                break
+            coda = char + coda
+        if known_heavy or any(char != 'h' for char in coda):
+            out.append(
+                replace(
+                    option,
+                    weights=(*option.weights[:-1], Weight.LONG),
+                    rules=(*option.rules, 'heavy-final'),
+                )
+            )
+    return tuple(out)
+
+
 def _fragment(
     options: Sequence[Sequence[Option]], boundary: Boundary | None = None
 ) -> tuple[int, tuple[Option, ...]] | None:
-    """Return the cheapest parse of a line that is a fragment, or None when none places.
+    """Return the cheapest parse of a line that is a proper prefix of the template.
 
-    A fragment is a verse whose words stop before the template is filled, so its last syllable
-    stands where the verse stops and nothing follows to settle it. The words before it are still
-    held to the template, but the last syllable is left outside it rather than made to carry a
-    weight the meter only wants in order to fill a foot: `audierit!` is four syllables, `Swww`, and
-    a reading that made `di` and `e` long would fill two spondees, which is a worse account of the
-    word than one that leaves its final syllable open. Both placements are tried and the cheaper
-    kept, so a fragment the template admits more cheaply whole is scanned exactly as it was.
+    A fragment is a verse whose words stop before the template is filled. Its last syllable is
+    still placed in the template when it could be heavy by position or a lexical reading gives it a
+    heavy final; only then is the line a readable prefix. The old trimming branch left the final
+    syllable outside the template, which let a full line become artificially cheap and hid a
+    quantity the fragment could carry.
 
     Args:
         options: One tuple of options per word.
@@ -263,32 +314,8 @@ def _fragment(
     Returns:
         The cost of the parse and the option chosen for each word, or None when no parse places.
     """
-    whole = _solve(options, lambda state, _met: fragment_cost(state), boundary)
-    head, last = options[:-1], options[-1]
-    originals: list[Option] = []
-    trimmed: list[Option] = []
-    for option in last:
-        if len(option.weights) <= 1:
-            continue
-        originals.append(option)
-        trimmed.append(
-            replace(option, weights=option.weights[:-1], syllables=option.syllables[:-1])
-        )
-    open_end = (
-        _solve((*head, tuple(trimmed)), lambda state, _met: fragment_cost(state, 1), boundary)
-        if trimmed
-        else None
-    )
-    if open_end is None:
-        return whole
-    if whole is not None and whole[0] <= open_end[0]:
-        # Placing the last syllable whole costs no more, so the fragment stands as it was.
-        return whole
-    cost, path = open_end
-    for index, option in enumerate(trimmed):
-        if option == path[-1]:
-            return cost, (*path[:-1], originals[index])
-    return cost, path
+    augmented = (*options[:-1], _heavy_final_options(options[-1]))
+    return _solve(augmented, lambda state, _met: fragment_cost(state), boundary)
 
 
 def _prune(option: Option) -> Option | None:
@@ -501,6 +528,35 @@ def _stretched(path: Sequence[Option]) -> bool:
         state is not None
         and _spondaic(state)
         and any(rule.startswith('count:') for option in path for rule in option.rules)
+    )
+
+
+def _unsupported(path: Sequence[Option], options: Sequence[Sequence[Option]]) -> bool:
+    """Return whether a whole verse chose a completely unsupported internal weight.
+
+    A generic unknown reading can override a lexical reading of the same word when the meter needs
+    an internal weight the lexicon does not license. `mihi` as `SS` at Catullus 95b.1 is the case:
+    the first syllable is long against the lexical short, while the fragment has the lexical
+    reading. A final-syllable difference alone is not this trigger, because the final syllable is
+    where a fragment may legitimately stop.
+
+    Args:
+        path: The option chosen for each word.
+        options: The options each word offers.
+
+    Returns:
+        True when some chosen option is a generic unknown reading whose internal weight differs
+        from a lexical alternative of the same word.
+    """
+    return any(
+        any(rule == 'unknown' for rule in chosen.rules)
+        and any(
+            all(rule != 'unknown' for rule in alternative.rules)
+            and len(alternative.weights) == len(chosen.weights)
+            and alternative.weights[:-1] != chosen.weights[:-1]
+            for alternative in choices
+        )
+        for chosen, choices in zip(path, options, strict=False)
     )
 
 

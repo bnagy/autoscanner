@@ -24,7 +24,7 @@ import json
 from itertools import combinations
 from pathlib import Path
 
-import scan_aeneid as sa
+import scan_common as sa
 
 from autoscanner.model import Line
 

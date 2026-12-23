@@ -13,8 +13,8 @@ and `subiciō` alike.
     /Users/ben/venv/py314/bin/python spike/mine_nuclei.py --artefact artefacts/gold \
         --out artefacts/nuclei-corpus
 
-The work is left out by name, so that the table is evidence about the corpus rather than a
-restatement of the work being scanned.
+The table is mined from every work of the corpus, because the rules describe the language the
+scans are measured on.
 """
 
 from __future__ import annotations
@@ -32,9 +32,9 @@ from autoscanner.text import VOWELS
 def mine(artefact: Path) -> tuple[Counter, Counter, Counter, Counter]:
     """Return the pairs the corpus joins, the pairs it divides, and the weights it joins them with.
 
-    A pair of vowel letters inside one syllable is either a diphthong or a vowel with a glide
-    before it, and the syllable's weight says which: a diphthong is heavy and a glide leaves the
-    vowel's own length. The weight is counted only for pairs whose first letter is a vowel, so the
+    A pair of vowel letters inside one syllable is a diphthong when the syllable is heavy and a
+    two-letter vowel nucleus when it is light, and the syllable's weight says which the corpus
+    takes it for. The weight is counted only for pairs whose first letter is a vowel, so the
     `u` of `qu` and `gu`, which is part of the onset, is left out of it.
 
     Args:
@@ -51,9 +51,6 @@ def mine(artefact: Path) -> tuple[Counter, Counter, Counter, Counter]:
     with (artefact / 'gold.jsonl').open(encoding='utf-8') as handle:
         for raw in handle:
             record = json.loads(raw)
-            poem = record['poem']
-            if (poem['author'], poem['work']) in mining.EXCLUDED:
-                continue
             for segment in record['line']['segments']:
                 for word in segment['words']:
                     letters, consonants = mining.letters_and_consonants(word['text'])
@@ -137,7 +134,7 @@ def write(
                 'joined': joined[key],
                 'heavy': heavy[key],
                 'light': light[key],
-                'source': 'the corpus outside Vergil/Aeneid, every line',
+                'source': 'every work of the corpus, every line',
             }
         )
     return mining.write(

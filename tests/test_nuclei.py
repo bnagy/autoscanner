@@ -85,6 +85,21 @@ def test_a_pair_the_corpus_never_shows_is_unknown_rather_than_free(tmp_path: Pat
     assert table.charge('eu', False, NucleusChoice.JOINED) is None
 
 
+def test_only_a_weighed_pair_the_spelling_leaves_open_can_be_light(tmp_path: Path) -> None:
+    """A profile diphthong and a pair with no weighed token are not offered a light reading."""
+    table = Nuclei.load(
+        write(
+            tmp_path,
+            [
+                record('ae', False, 10, 10) | {'heavy': 9, 'light': 1},
+                record('ui', False, 10, 10) | {'heavy': 8, 'light': 2},
+                record('io', False, 10, 0),
+            ],
+        )
+    )
+    assert table.light_pairs('aeui', frozenset({'ae'})) == frozenset({'ui'})
+
+
 def test_an_absent_artefact_knows_nothing(tmp_path: Path) -> None:
     """A directory with no nuclei file is an empty table, not an error."""
     assert Nuclei.load(tmp_path).charge('ae', False, NucleusChoice.JOINED) is None

@@ -13,6 +13,7 @@ The figure is `artefacts/epodes-inferred.png`.
 from __future__ import annotations
 
 import argparse
+import json
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -21,7 +22,7 @@ import matplotlib
 matplotlib.use('Agg')
 
 import numpy
-import scan_aeneid as sa
+import scan_common as sa
 from matplotlib import colormaps, font_manager
 from matplotlib.cm import ScalarMappable
 from matplotlib.colors import ListedColormap, Normalize
@@ -105,6 +106,7 @@ def _panel(
     height: float,
     label: str,
     shape: Shape,
+    watson: str | None = None,
 ) -> None:
     """Draw one shape's pattern row, with Watson's pattern of the same line beneath it.
 
@@ -119,6 +121,7 @@ def _panel(
         height: How tall the panel is.
         label: What the shape is called, such as `odd lines`.
         shape: What the inference returned.
+        watson: The handbook pattern to print beneath, or None to print none.
     """
     customary = shape.customary()
     breaks = shape.caesurae()
@@ -158,7 +161,8 @@ def _panel(
     for number, place in enumerate(labels):
         if place:
             axes.text(number + 0.5, 0.8, place, ha='center', va='bottom', fontsize=9)
-    axes.text(0, 2.5, f'Watson   {WATSON[label]}', ha='left', va='center', fontsize=11)
+    if watson is not None:
+        axes.text(0, 2.5, f'Watson   {watson}', ha='left', va='center', fontsize=11)
     axes.text(
         0,
         0.2,
@@ -189,8 +193,92 @@ def draw(path: Path, lines: Sequence) -> None:
         shape = infer.study(group)
         if shape is None:
             continue
-        _panel(figure, 0.13, 0.6 - row * 0.42, 0.8, 0.34, label, shape)
+        _panel(figure, 0.13, 0.6 - row * 0.42, 0.8, 0.34, label, shape, WATSON[label])
     bar = figure.add_axes((0.13, 0.09, 0.4, 0.018))
+    figure.colorbar(ScalarMappable(norm=Normalize(0, 1), cmap=RAMP), cax=bar,
+                    orientation='horizontal')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(path, facecolor='white')
+    print(f'figure: {path}')
+
+
+def draw_one(path: Path, title: str, lines: Sequence, label: str) -> None:
+    """Draw one inferred shape and save the figure.
+
+    Args:
+        path: Where the figure is written.
+        title: The title across the top of the figure.
+        lines: The lines the shape is inferred from.
+        label: What the shape is called, such as `hendecasyllables`.
+    """
+    figure = Figure(figsize=(15, 3.4), dpi=150)
+    figure.suptitle(title, fontsize=14, y=0.97)
+    shape = infer.study(lines)
+    if shape is None:
+        print(f'no shape from {len(lines)} lines')
+        return
+    _panel(figure, 0.13, 0.28, 0.8, 0.5, label, shape)
+    bar = figure.add_axes((0.13, 0.10, 0.4, 0.018))
+    figure.colorbar(ScalarMappable(norm=Normalize(0, 1), cmap=RAMP), cax=bar,
+                    orientation='horizontal')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(path, facecolor='white')
+    print(f'figure: {path}')
+
+
+def scan_shape(path: Path, positions: int) -> Shape | None:
+    """Return the shape inferred from the weights our own scans chose.
+
+    Args:
+        path: The scan JSONL file a driver wrote.
+        positions: How many weights a line must carry to be used.
+
+    Returns:
+        The inferred shape, or None when no line carries that many weights.
+    """
+    weights: list[tuple[str, ...]] = []
+    for raw in path.read_text(encoding='utf-8').splitlines():
+        if not raw.strip():
+            continue
+        record = json.loads(raw)
+        marks = str(record.get('marks', '')).replace('.', '').replace('|', '')
+        if len(marks) == positions:
+            weights.append(tuple('S' if mark == 'S' else 'w' for mark in marks))
+    result = infer.infer(weights, positions)
+    if result is None:
+        return None
+    pattern, groupings, loss = result
+    return Shape(
+        positions=positions,
+        pattern=pattern,
+        groupings=groupings,
+        ends=tuple(() for _ in groupings),
+        loss=loss,
+        trials={positions: loss},
+    )
+
+
+def draw_compare(
+    path: Path, title: str, lines: Sequence, scan_path: Path, positions: int
+) -> None:
+    """Draw the gold-inferred shape above the shape inferred from our own scans.
+
+    Args:
+        path: Where the figure is written.
+        title: The title across the top of the figure.
+        lines: The lines the gold shape is inferred from.
+        scan_path: The scan records the second shape is inferred from.
+        positions: How many weights each line fills.
+    """
+    figure = Figure(figsize=(15, 5.8), dpi=150)
+    figure.suptitle(title, fontsize=14, y=0.975)
+    gold = infer.study(lines)
+    if gold is not None:
+        _panel(figure, 0.13, 0.58, 0.8, 0.3, 'gold weights', gold)
+    ours = scan_shape(scan_path, positions)
+    if ours is not None:
+        _panel(figure, 0.13, 0.16, 0.8, 0.3, 'our scans', ours)
+    bar = figure.add_axes((0.13, 0.06, 0.4, 0.018))
     figure.colorbar(ScalarMappable(norm=Normalize(0, 1), cmap=RAMP), cax=bar,
                     orientation='horizontal')
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -212,6 +300,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--author', default='Horace')
     parser.add_argument('--work', default='Epodes')
     parser.add_argument('--meter', default='iambic_strophe')
+    parser.add_argument(
+        '--weights', type=int, default=0, help='keep only lines with this many weights'
+    )
+    parser.add_argument('--one', action='store_true', help='draw one panel from every line read')
+    parser.add_argument(
+        '--scan', type=Path, default=None, help='a scan file to infer our weights from'
+    )
     parser.add_argument('--out', type=Path, default=Path('artefacts/epodes-inferred.png'))
     args = parser.parse_args(argv)
     read = [
@@ -219,7 +314,26 @@ def main(argv: list[str] | None = None) -> int:
         for _, line in sa.read_lines(args.artefact, 0, None, args.author, args.work)
         if line.meter == args.meter
     ]
-    draw(args.out, read)
+    if args.weights:
+        read = [line for line in read if len(infer.weights_of(line) or ()) == args.weights]
+    if args.one:
+        if args.scan is not None:
+            draw_compare(
+                args.out,
+                f'{args.author}, {args.work}: inferred from gold and from our scans',
+                read,
+                args.scan,
+                args.weights or 11,
+            )
+        else:
+            draw_one(
+                args.out,
+                f'{args.author}, {args.work}: the pattern inferred from gold weights',
+                read,
+                args.meter,
+            )
+    else:
+        draw(args.out, read)
     return 0
 
 

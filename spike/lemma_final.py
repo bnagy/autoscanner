@@ -29,12 +29,29 @@ thing without the lemma field, and is worth 13. The third asks both and is also 
 the one left standing. Those counts are from the plain `metron` shapes, where no anceps price
 competes.
 
-The charge is a dial and both drivers default to 0. On the plain `metron` shapes the rule is worth
-13 lines at a charge of 1 (324 against 311) and the alternatives were 12 at 2 and 9 at 6. On the
-epode shapes, whose anceps price is the general tiebreak, a charge of 1 gives 337 against 338 at 0,
-so the view is not used there. On the Aeneid it moves 61 line-final syllables and no line. Measured
-2026-12-13 with `spike/scan_iambics.py --shape epode` and `--shape metron`, and
-`spike/scan_aeneid.py`.
+The charge is a dial; from 2026-12-15 the drivers default to half a point, so it breaks literal ties
+only. On the plain `metron` shapes the rule is worth 13 lines at a charge of 1 (324 against 311) and
+the alternatives were 12 at 2 and 9 at 6. On the epode shapes, whose anceps price is the general
+tiebreak, a charge of 1 gives 337 against 338 at 0, so the view is not used there. On the Aeneid it
+moves 61 line-final syllables and no line. Measured 2026-12-13 on the Epodes and the Aeneid.
+
+When the lexicon row holds more than one lemma, the mined lemma-share table can choose between them:
+if one `(lemma, pos)` holds more than `lemma_shares.SHARE` of the parse cache's tokens for the form
+and the form has at least `lemma_shares.ENOUGH` tokens, only its readings are considered. Where the
+chosen readings are a tie the rule can settle — they agree before the final vowel and offer both
+lengths there — their long reading pays; where they offer only one final length the chosen analysis
+is kept only when every other reading belongs to the same lemma or is tagged a spelling variant
+(`<alternative>` or `<Old-Latin>`). A genuine homograph with another lemma, as `hoc` beside `hic`,
+is therefore left untouched rather than pruned to the tagger's majority, which can be wrong about a
+pronoun form. Measured 2026-12-15 with the table enabled and the drivers at half a point: Catullus'
+glycpher rises from 243 to 250 of 259 (61.1, 61.17, 61.73, 61.107, 61.162, 61.178 and 61.228; the
+glyconic base exclusion lifts this to 251 with 61.103 and the hypermetric comparison to 252 with
+61.122), the hendecasyllables from 536 to 539 (9.8, 45.8, 45.17 and 45.25 gained, 28.5 lost where
+gold reads the masculine vocative `vappā` long), and the elegiacs, Catullus 64, the hexameter set
+and the Aeneid keep their line counts. With the same-lemma/variant condition the scazon's `sed`
+reads short (the long `sēd`/`se` readings are variants or same-lemma), the Aeneid gains 12.185 and
+12.772 with no loss, Catullus' hexameter set gains eight `Hymen` lines against pedecerto's opposite
+verdict, and low-support forms (`mulio`, three tokens; `prurigo`, one) are left untouched.
 """
 
 from __future__ import annotations
@@ -42,6 +59,7 @@ from __future__ import annotations
 import unicodedata
 from dataclasses import dataclass, replace
 
+from lemma_shares import LemmaShares
 from wrappers import LexiconView
 
 from autoscanner.quantity import Length, Reading
@@ -115,10 +133,39 @@ def _heads(readings: tuple[Reading, ...], key: str) -> set[str]:
 
 
 @dataclass(frozen=True, slots=True)
+class LemmaSupportLexicon(LexiconView):
+    """A lexicon that charges readings supported only by an overwhelmingly rare lemma."""
+
+    shares: LemmaShares
+    charge: float
+
+    def readings(self, key: str) -> tuple[Reading, ...]:
+        """Return the inner readings, charging an overwhelmingly rare lemma's readings.
+
+        Args:
+            key: The word's normalised letters.
+
+        Returns:
+            The readings, with *charge* added to a reading whose lemma is at least 100:1 less
+            frequent than another lemma of the same form.
+        """
+        base = self.inner.readings(key)
+        if self.charge <= 0:
+            return base
+        return tuple(
+            replace(reading, cost=reading.cost + self.charge)
+            if self.shares.overwhelmingly_rare(key, reading.lemma)
+            else reading
+            for reading in base
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class LemmaFinalLexicon(LexiconView):
     """A lexicon that charges a lone lemma's long final vowel and leaves the short one free."""
 
-    charge: int
+    charge: float
+    shares: LemmaShares | None = None
 
     def readings(self, key: str) -> tuple[Reading, ...]:
         """Return the readings, with the long final vowel charged where one lemma stands behind it.
@@ -130,19 +177,39 @@ class LemmaFinalLexicon(LexiconView):
             The readings, with *charge* added to each reading that makes the final vowel long when a
             reading of the same lemma makes it short. A form whose readings disagree anywhere but
             the last slot, whose readings come from more than one lemma, or whose last two letters
-            are one nucleus is returned untouched.
+            are one nucleus is returned untouched; when *shares* names a dominant analysis, that
+            analysis supplies the readings the rule considers, and they are returned charged only
+            where the rule can charge them.
         """
         base = self.inner.readings(key)
         if self.charge <= 0 or len(base) < 2 or key.endswith(DIPHTHONGS):
             return base
-        shaped = [reading.lengths for reading in base if reading.lengths]
-        if len(shaped) != len(base) or len({len(lengths) for lengths in shaped}) != 1:
-            return base
+        readings = base
+        chosen = False
+        family = True
+        if self.shares is not None:
+            dominant = self.shares.dominant(key)
+            if dominant is not None:
+                mine = tuple(
+                    reading
+                    for reading in base
+                    if _lemma(reading.lemma) == dominant.lemma and reading.pos == dominant.pos
+                )
+                if mine:
+                    readings = mine
+                    chosen = True
+                    family = all(
+                        _lemma(reading.lemma) == dominant.lemma or _tags(reading) & VARIANTS
+                        for reading in base
+                    )
+        shaped = [reading.lengths for reading in readings if reading.lengths]
+        if len(shaped) != len(readings) or len({len(lengths) for lengths in shaped}) != 1:
+            return readings if chosen and family else base
         final = [lengths[-1] for lengths in shaped]
         if Length.LONG not in final or Length.SHORT not in final:
-            return base
+            return readings if chosen and family else base
         agreed = len({lengths[:-1] for lengths in shaped}) == 1
-        one = len(_heads(base, key)) <= 1
+        one = chosen or len(_heads(base, key)) <= 1
         if RULE == 'lemma' and not one:
             return base
         if RULE == 'agree' and not agreed:
@@ -153,5 +220,5 @@ class LemmaFinalLexicon(LexiconView):
             replace(reading, cost=reading.cost + self.charge)
             if reading.lengths and reading.lengths[-1] is Length.LONG
             else reading
-            for reading in base
+            for reading in readings
         )

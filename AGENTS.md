@@ -118,6 +118,10 @@ under `datasets/`, which is gitignored. Nothing derived from the pedecerto scans
 published, because their licence forbids derivative works; artefacts derived from the
 hypotactic corpus carry CC-BY-SA-4.0. Any published artefact states which corpus it came from.
 
+The review marks in `artefacts/gap-marks.json` are the reviewer's alone. They are made in the gap
+review page and never by an agent, a script or a test fixture: code may read the marks and add a
+new verdict, but a line is marked only after a person has reviewed it.
+
 ## Writing in project documents
 
 Documents in this repository are read by people who were not present when the work was

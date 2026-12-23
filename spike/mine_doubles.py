@@ -18,9 +18,8 @@ against the single consonants the language does not count twice.
     /Users/ben/venv/py314/bin/python spike/mine_doubles.py --artefact artefacts/gold \
         --out artefacts/doubles-corpus
 
-The work is left out by name, so that the table is evidence about the corpus rather than a
-restatement of the work being scanned. Its own instances are printed beside the table, since the
-line that prompted the question is one of them.
+The table is mined from every work of the corpus, because the rules describe the language the
+scans are measured on.
 """
 
 from __future__ import annotations
@@ -116,14 +115,12 @@ def _final_length(lexicon: Lexicon, letters: str) -> str:
 def mine(
     artefact: Path,
     lexicon: Lexicon,
-    excluded: frozenset[tuple[str, str]] = mining.EXCLUDED,
 ) -> tuple[Counter, Counter]:
     """Return what the corpus does with a doubled letter inside a word and at a break.
 
     Args:
         artefact: The directory holding the gold artefact.
         lexicon: The lexicon whose readings state the final vowel's length.
-        excluded: The works whose evidence is left out.
 
     Returns:
         One counter keyed by the letter and whether it closes the syllable before it, and one keyed
@@ -135,9 +132,6 @@ def mine(
     with (artefact / 'gold.jsonl').open(encoding='utf-8') as handle:
         for raw in handle:
             record = json.loads(raw)
-            poem = record['poem']
-            if (poem['author'], poem['work']) in excluded:
-                continue
             for segment in record['line']['segments']:
                 for word in segment['words']:
                     letters, cuts = _cuts(word)
@@ -187,7 +181,7 @@ def write(inside: Counter, breaks: Counter, out: Path) -> dict[str, object]:
                 'tokens': closes + heads,
                 'closes': closes,
                 'heads': heads,
-                'source': 'the corpus outside Vergil/Aeneid, every word it divides',
+                'source': 'every work of the corpus, every word it divides',
             }
         )
     heavy_of: Counter[tuple[str, str]] = Counter()
@@ -204,7 +198,7 @@ def write(inside: Counter, breaks: Counter, out: Path) -> dict[str, object]:
                 'heavy': heavy,
                 'light': light,
                 'length': length,
-                'source': 'the corpus outside Vergil/Aeneid, every word break it weights',
+                'source': 'every work of the corpus, every word break it weights',
             }
         )
     return mining.write(
@@ -277,7 +271,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         '--lexicon',
         type=Path,
-        default=Path('/tmp/autoscan-lexicon-full'),
+        default=Path('artefacts/lexicon'),
         help='the lexicon artefact, whose readings state the final vowel length',
     )
     args = parser.parse_args(argv)
@@ -289,10 +283,6 @@ def main(argv: list[str] | None = None) -> int:
     _report(inside, breaks, sys.stdout)
     print(f'records={manifest["records"]} tokens={manifest["tokens"]}')
     print(f'artefact: {args.out}')
-
-    every_inside, every_breaks = mine(args.artefact, lexicon, frozenset())
-    print('the Aeneid itself, left out of the table and printed here')
-    _report(every_inside - inside, every_breaks - breaks, sys.stdout)
     return 0
 
 

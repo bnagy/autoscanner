@@ -365,6 +365,26 @@ consonants they stand for without the spelling being touched — `lax|is`, `gāz
 letter-wise and mostly open, 8,940 against 3,331, so this is where the analyser departs from the
 annotation on purpose; §7 records the departure and §10 what it costs.
 
+**The intervocalic `i`.** A single consonantal `i` written between vowels stands for a double
+consonant, so the syllable before it is closed: `ai|io`, `mai|ior`, `Troi|ia`, `ei|ius`, `hu|ius`
+(Allen, *Vox Latina*, 2nd edn, 2004, pp. 38-39, "the avoidance of single intervocalic i"). The spelling
+is not touched; the written `i` is one letter, and the syllabifier treats it as a consonant whose first
+half closes the preceding syllable and whose second heads the next. The rule is an option in the
+lattice, not a forced reading: the written `i` stays ambiguous, the consonantal branch takes the
+double at cost 0, the vowel branch keeps the old division at cost 1, and a coda `i` weighs the
+syllable heavy wherever the consonantal branch places it in the coda
+(`knowledge/quantity/position.toml`). The `u` before a vowel that belongs to `qu` or to the
+labiovelar `ngu` is a consonant of the onset, so the `i` of `pinguia` is its own syllable's vowel
+and the syllable stays light. Allen states three exceptions: the compounds of *iugum* (`bi-iugis`,
+`quadri-iugis`), where the `i` is single and the preceding vowel light; the compounds of *iaciō*
+(`abiciō`, `coniciō`, `ēiciō`, `iniciō`, `obicio`, `reiciō`, `subiciō`, `disiciō`), where the
+first `i` is the consonantal half of the original double `ii` and closes the prefix (`ab|i|ci|ō`),
+which the weightings read with the unwritten consonantal `i` in the prefix coda; and the vocalic
+`i` of the names (`Gāius`, `Deianira`, `Achāia`, `Trōius`, `Dārīus`), where the `i` is a vowel and
+joins neither neighbour. The final `i` of the endings `-ēī`, `-āī` and `-iī` is a vowel by its
+position at the end of the word. The exceptions are stated on the word, so a general rule does not
+re-divide them.
+
 **Ranking.** Cost is the number of departures from the corpus's preferred reading, so the corpus
 convention costs 0, the alternative costs 1, and a division needing two alternatives costs 2. Cost
 is additive and comparable across words, which is the property M3's decoder needs.

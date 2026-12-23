@@ -27,6 +27,11 @@ h_makes_position = false
 x_counts_as = 2
 z_counts_as = 2
 
+# The written `i` of the single intervocalic consonant stands for double [jj] (aio, maior,
+# Troia stand for aiio, maiior, Troiia), and its first half closes the syllable before it, so
+# a coda `i` counts as two consonants and that syllable is heavy (Allen, pp. 38-39).
+i_counts_as = 2
+
 # qu and gu are single sounds, so their u never makes position.
 qu_counts_as = 1
 gu_counts_as = 1
@@ -35,7 +40,12 @@ gu_counts_as = 1
 # vowel, and a heavy one implies nothing; in comedy a heavy one implies a long vowel unless the group
 # is divided by a compound boundary (Allen p. 64 n. 1). A division that puts the group in the onset
 # reads the syllable light on a short vowel, with the heavy reading behind it at a cost.
+# `gl` is not one of the groups that takes the light reading: the corpus weighs the syllable before
+# intervocalic `gl` heavy in 110 of 115 occurrences (97 of 99 in the `negl-` family), measured
+# 2026-12-15, and the five light cases are Plautine, prefixed or Greek (`reglūtinā`, `deglupta`,
+# `anaglypta`). The syllable before `gl` is therefore heavy by position with no light alternative.
 stop_plus_liquid = "both"
+stop_plus_liquid_except = ["gl"]
 
 # A word-final m makes the last syllable heavy before an initial consonant and elides before a vowel.
 final_m = "position_before_consonant"
