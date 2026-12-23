@@ -74,14 +74,19 @@ import signal
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 import gap_marks
-import ray
 import scan_common as sa
 import shapes
 from quantities import CENTRE, CHARGE, GATE, STEEPNESS
+
+try:
+    import ray
+except ModuleNotFoundError:  # optional dependency used only by the distributed search
+    ray = None
 
 from autoscanner import prices, profiles
 from autoscanner.oracles import agree
@@ -572,7 +577,12 @@ def base_amounts(paths: list[Path]) -> dict[str, float]:
     return amounts
 
 
-@ray.remote
+def _remote(function: Callable[..., object]) -> Callable[..., object]:
+    """Return the ray remote wrapper, or the plain function when ray is absent."""
+    return function if ray is None else ray.remote(function)
+
+
+@_remote
 def _scan_remote(
     name: str,
     argv: list[str],
