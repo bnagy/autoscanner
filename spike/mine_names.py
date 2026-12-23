@@ -7,7 +7,7 @@ merged forms under the lemma the lexicon gives them, with the scansion the corpu
 inflection the corpus never shows can still be reached through the name it belongs to.
 
     /Users/ben/venv/py314/bin/python spike/mine_names.py --artefact artefacts/gold \\
-        --lexicon /tmp/autoscan-lexicon-full --out artefacts/names-aeneid
+        --lexicon artefacts/lexicon --out artefacts/names-aeneid
 
 Every claim the artefact makes names its source: the counts say how many tokens they rest on and
 what share of them agree, and the manifest beside them says what corpus and thresholds produced
@@ -28,7 +28,7 @@ from autoscanner.quantity import Lexicon
 
 #: Where the gold artefact and the lexicon artefact live by default.
 DEFAULT_ARTEFACT = Path('artefacts/gold')
-DEFAULT_LEXICON = Path('/tmp/autoscan-lexicon-full')
+DEFAULT_LEXICON = Path('artefacts/lexicon')
 
 #: How many of a form's tokens one count must account for before it is recorded.
 SHARE = 0.9

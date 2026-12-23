@@ -1,0 +1,35 @@
+# Shape-specific scanning settings stated as data, keyed by line shape name.
+
+# Shapes that may take the soft-position licence when the profile prices it.
+[soft_position]
+pentameter = true
+priapean = true
+galliambic = true
+
+# Report templates for shapes whose template cannot be read directly from the weight expression.
+# Literal templates live here as one or more `|`-separated alternatives.
+[report_template]
+hexameter = "SRSRSRSRSRSx"
+pentameter = "SRSRSSRSRx"
+hendecasyllable = "xxSwwSwSwSx"
+hendecasyllable_catullus = "xxSwwSwSwSx | xxSSSwSwSx"
+scazon = "xRwRxRwRwRSS"
+senarius = "xRwRxRwRxRwS"
+pure_ia3 = "xSwSwSwSwSwS"
+epode_ia3 = "xRwRxRwSxSwx"
+epode_ia2 = "xRwRxSwx"
+sapphic_hendecasyllable = "SwSxSwwSwSx"
+adonic = "SwwSx"
+iambic_tetrameter_catalectic = "xRwRxRwRxRwRxRS"
+fifth_asclepiadean = "SSSwwSSwwSSwwSwS"
+galliambic = "RRwRwSSRRwRwS | wwSSwwSSRRwRwS | wwSSRwSSRRwRwS | RRwwwSSRRwRwS | RRwRwSSRRwR"
+glyconic = "xxSwwSwS"
+pherecratean = "xxSwwSS"
+glycpher = "xxSwwSwS | xxSwwSS"
+priapean = "xxSwwSwSxxSwwSS"
+
+# Positions of an `x` where two light syllables may fill one position, counted from zero.
+[pair_x]
+scazon = [0, 4]
+senarius = [0, 4, 8]
+iambic_tetrameter_catalectic = [0, 4, 8, 12]

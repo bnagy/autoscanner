@@ -32,10 +32,10 @@ between two vectors found by different procedures is not attributable to the poe
 
 | parameter | interacts with | why |
 |---|---|---|
-| `GLIDE_U_COST` | `JOIN_COST` | a `u` before a vowel is a consonant or a joined nucleus, and the two prices decide one question |
+| `CONSONANTAL_U_COST` | `JOIN_COST` | a `u` before a vowel is a consonant or a joined nucleus, and the two prices decide one question |
 | `COUNT_PENALTY` | `DIVISION_PENALTY` | both price corpus evidence, and the count plateau moved from forty to twenty when the division price arrived |
 | `ELISION_COST` | `HIATUS_COST`, `PRODELISION_COST` | one boundary decision priced three ways |
-| `GLIDE_ONSET_COST` | `GLIDE_U_COST` | position against identity |
+| `CONSONANTAL_ONSET_COST` | `CONSONANTAL_U_COST` | position against identity |
 | `COMPRESSION_COST` | `COUNT_PENALTY` | both are last-resort charges |
 | `GEMINATE_COST` | `EE_SPLIT_COST` | both are about doubled vowels |
 

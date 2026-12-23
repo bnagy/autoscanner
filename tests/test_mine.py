@@ -49,13 +49,13 @@ def test_a_cluster_is_counted_where_gold_splits_it() -> None:
 
 
 def test_the_open_letters_are_counted_by_their_reading() -> None:
-    """A vocalic `i` before a vowel counts as a nucleus, a glide counts as an onset."""
+    """A vocalic `i` before a vowel counts as a nucleus, a consonantal one as an onset."""
     vocalic = mine_syllable_rules([_line('gratia', ('gra', 'ti', 'a'))], _profiles())
-    glide = mine_syllable_rules([_line('gratia', ('gra', 'tia'))], _profiles())
+    consonantal = mine_syllable_rules([_line('gratia', ('gra', 'tia'))], _profiles())
     assert vocalic.vocalic == 1
     assert vocalic.consonantal == 0
-    assert glide.consonantal == 1
-    assert glide.vocalic == 0
+    assert consonantal.consonantal == 1
+    assert consonantal.vocalic == 0
 
 
 def test_a_greek_word_is_mined_as_its_transliteration() -> None:
@@ -114,7 +114,7 @@ def test_a_syllable_with_no_vowel_has_no_boundary() -> None:
     assert mine_syllable_rules([_line('silva', ('s', 'ilva'))], _profiles()).sounds == 1
 
 
-def test_the_glide_inside_qu_and_gu_is_counted() -> None:
+def test_the_consonantal_letter_inside_qu_and_gu_is_counted() -> None:
     """A division inside `qu` or `gu` is counted rather than treated as an onset."""
     assert mine_syllable_rules([_line('quae', ('q', 'uae'))], _profiles()).sounds == 1
 

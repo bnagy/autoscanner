@@ -20,11 +20,29 @@ def test_the_effective_profile_is_the_amounts_it_sets() -> None:
     assert profile.effective() is not amounts
 
 
+def test_the_catullus_profile_buys_the_soft_position() -> None:
+    """Catullus' profile moves the soft position and keeps its licences cheap."""
+    default = load(PROFILE)
+    assert 'soft_position_cost' not in default.amounts
+    profile = load(Path('knowledge/profile/catullus.toml'))
+    assert profile.amounts == {
+        'soft_position_cost': 16,
+        'synizesis_cost': 4,
+        'vhv_synizesis_cost': 5,
+        'nonidentical_h_synizesis_cost': 4,
+        'ionic_minore_cost': 16,
+        'syncopated_cost': 16,
+    }
+    assert profile.effective() == profile.amounts
+
+
 def test_the_default_profile_holds_the_amounts_the_code_holds() -> None:
     """The file and the constants say the same thing until a profile moves one."""
     profile = load(PROFILE)
     for name, value in profile.amounts.items():
         assert getattr(prices, name.upper()) == value
+    assert profile.amounts['unknown_vowel_cost'] == 3
+    assert profile.amounts['vhv_synizesis_cost'] == 1000
 
 
 def test_every_name_a_profile_may_use_is_one_the_price_table_holds() -> None:

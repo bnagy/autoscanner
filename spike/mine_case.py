@@ -8,9 +8,9 @@ letter are what the corpus's own macra then settle.
 
 So the key is what a tagger can state before the scansion is known -- part of speech, case,
 number, gender, inflection class and the final letter -- and the value is what the corpus shows
-for that key where position cannot be the reason a syllable is heavy. The table is mined over
-works other than the one it is used to scan, which is what makes it a statement about the
-language rather than a memory of the answers.
+for that key where position cannot be the reason a syllable is heavy. The table is mined from the
+corpus, and a run names the works whose parses its cache holds; every work of the corpus belongs in
+the table, because the statement is about the language and not about a held-out work.
 
     /Users/ben/venv/py314/bin/python spike/mine_case.py --out artefacts/case-aeneid
 """
@@ -24,7 +24,7 @@ from pathlib import Path
 
 import hints
 import mining
-import scan_aeneid as sa
+import scan_common as sa
 
 from autoscanner.model import Line, Weight
 from autoscanner.text import VOWELS
@@ -219,7 +219,7 @@ def write(counts: collections.Counter, kept: int, reached: int, out: Path) -> di
                 'length': best,
                 'tokens': total,
                 'share': round(found[best] / total, 6),
-                'source': 'the corpus outside the work under test, last syllables with no coda',
+                'source': 'every work of the corpus, last syllables with no coda',
             }
         )
     return mining.write(

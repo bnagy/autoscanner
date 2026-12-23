@@ -34,6 +34,9 @@ from autoscanner.text import VOWELS, decompose, is_greek_letter
 #: The letters that count as consonants when a syllable is closed or a class is tested.
 CONSONANTS = frozenset('bcdfghjklmnpqrstvwxz')
 
+#: The consonants that are continuants, whose position a strict pentameter may read through.
+CONTINUANTS = frozenset('fslrvj')
+
 #: The stops, with the liquids below, whose group Allen leaves open (p. 64 n. 1).
 STOPS = frozenset('bcdfgpt')
 LIQUIDS = frozenset('lr')
@@ -46,6 +49,10 @@ RULE_COST = 2
 TEXT_COST = 3
 GOLD_COST = 3
 UNKNOWN_COST = 4
+
+#: A mined name scansion ranks below every lexicon reading: the corpus's own scansion of a name is
+#: the standard, and a dictionary's reading of it is the fallback.
+SCANSION_COST = -1
 
 #: The largest set of weightings any division may produce, as M1 bounds its own lattice.
 MAX_WEIGHTINGS = 64
@@ -106,6 +113,7 @@ class PositionRules:
     doubles: Mapping[str, int]
     single_sounds: Mapping[str, int]
     stop_plus_liquid: str
+    stop_plus_liquid_except: frozenset[str]
     lengthenings: tuple[Lengthening, ...]
     evidence: Mapping[str, str]
 
@@ -128,7 +136,8 @@ class PositionRules:
         """Return how many consonants *run* contributes to closing a syllable.
 
         A letter that stands for two consonants counts twice, a digraph that stands for one sound
-        counts once, and `h` counts not at all.
+        counts once, and `h` counts not at all. The written `i` of the intervocalic double counts
+        twice, as `x` and `z` do (Allen, Vox Latina, 2nd edn, 2004, pp. 38-39 and p. 45).
 
         Args:
             run: A run of letters, either a coda or the head of the next syllable.
@@ -266,7 +275,7 @@ class Reading:
     evidence: str = ''
     provisional: bool = False
     #: What this reading pays beyond its source's rank, for a caller that has a reason.
-    cost: int = 0
+    cost: float = 0
 
 
 class NucleusKind(StrEnum):
@@ -296,7 +305,7 @@ class Syllable:
     nucleus: Nucleus
     coda: str                    # may be empty
     weight: Weight
-    cost: int
+    cost: float
     rules: tuple[str, ...]       # what the nucleus's length and the weight rest on
 
 
@@ -305,7 +314,7 @@ class Weighting:
     """One way of weighting a division, with what it cost and what justified it."""
 
     syllables: tuple[Syllable, ...]
-    cost: int
+    cost: float
     rules: tuple[str, ...]
 
     @property
@@ -413,6 +422,28 @@ def _text(entry: Mapping[str, object], key: str, where: str) -> str:
     return str(entry[key])
 
 
+def _texts(entry: Mapping[str, object], key: str, where: str) -> frozenset[str]:
+    """Return *entry[key]* as a set of strings, or raise.
+
+    Args:
+        entry: One table from the rules file.
+        key: The field that must be present.
+        where: A description of the table, for the error message.
+
+    Returns:
+        The strings of the field.
+
+    Raises:
+        QuantityError: If the field is missing or is not a list of strings.
+    """
+    if key not in entry:
+        raise QuantityError(f'{where} has no {key!r}')
+    value = entry[key]
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        raise QuantityError(f'{where} has a non-text list {key!r}: {value!r}')
+    return frozenset(str(item) for item in value)
+
+
 def _integer(entry: Mapping[str, object], key: str, where: str) -> int:
     """Return *entry[key]* as an integer, or raise.
 
@@ -482,12 +513,14 @@ def load_position_rules(path: Path) -> PositionRules:
         doubles={
             'x': _integer(head, 'x_counts_as', 'the position table'),
             'z': _integer(head, 'z_counts_as', 'the position table'),
+            'i': _integer(head, 'i_counts_as', 'the position table'),
         },
         single_sounds={
             'qu': _integer(head, 'qu_counts_as', 'the position table'),
             'gu': _integer(head, 'gu_counts_as', 'the position table'),
         },
         stop_plus_liquid=_text(head, 'stop_plus_liquid', 'the position table'),
+        stop_plus_liquid_except=_texts(head, 'stop_plus_liquid_except', 'the position table'),
         lengthenings=lengthenings,
         evidence={'position': _text(head, 'source', 'the position table')},
     )
@@ -574,17 +607,19 @@ def kind_of(nucleus: str) -> NucleusKind:
 def structure(
     word: NormalisedWord,
     division: Division,
-    lengths: Sequence[tuple[Length, str, int]],
+    lengths: Sequence[tuple[Length, str, float]],
     rules: PositionRules,
     consonants: frozenset[int] = frozenset(),
+    soft_position: int = 0,
 ) -> tuple[tuple[Syllable, ...], ...]:
     """Return every way of building *division* into syllables under one assignment of lengths.
 
-    Each syllable's nucleus is what the division put between its consonants, so a nucleus of two
-    adjacent vowel letters is a diphthong because the division joined them, whatever the profile
-    charged for the join. A diphthong is long by nature; a single vowel takes the length the
-    assignment states for it. A syllable whose weight is open offers more than one reading, so the
-    result is one syllable sequence per combination.
+    Each syllable's nucleus is what the division put between its consonants. A nucleus of two
+    adjacent vowel letters is one heavy syllable: a diphthong, or a true synizesis, is never made
+    light. A consonantal `i` or `u` is part of the onset and leaves a one-vowel nucleus, so a glide
+    syllable remains free to be light. A single vowel takes the length the assignment states for
+    it. A syllable whose weight is open offers more than one reading, so the result is one syllable
+    sequence per combination.
 
     Args:
         word: The normalised word.
@@ -593,6 +628,8 @@ def structure(
         rules: The position rules in force.
         consonants: Positions known to be consonants whatever the letter is, which are not slots
             a length is stated for.
+        soft_position: What a strict shape pays to read through a position one of whose consonants
+            is a continuant, or 0 to forbid the reading.
 
     Returns:
         The syllable sequences, in the order the weight options were tried; empty when the
@@ -607,17 +644,38 @@ def structure(
     if not vowels:
         return ()
     ordinals = {index: ordinal for ordinal, index in enumerate(vowels)}
-    built: list[tuple[str, Nucleus, str, int, str]] = []
+    built: list[list[tuple[str, Nucleus, str, float, str]]] = []
     for start, end in spans:
-        inside = [index for index in vowels if start <= index < end and roles[index] == 'vowel']
+        inside = [
+            index
+            for index in vowels
+            if start <= index < end and roles[index] in ('vowel', 'vocalic')
+        ]
         if not inside:
-            return ()
-        if len(inside) > 2 or inside[-1] - inside[0] != len(inside) - 1:
             return ()
         places = tuple(inside)
         text = ''.join(letters[index] for index in places)
-        if kind_of(text) is NucleusKind.DIPHTHONG:
+        licensed = f'licence:{text}' in division.rules
+        if not licensed and (len(inside) > 2 or inside[-1] - inside[0] != len(inside) - 1):
+            return ()
+        onset_text = letters[start : places[0]]
+        coda_text = letters[places[-1] + 1 : end]
+        variants: list[tuple[str, Nucleus, str, float, str]] = []
+        if len(inside) > 2:
+            # A licensed run the ordinary rules cannot reach: a preverb's vowel and the vowel that
+            # begins the stem are one heavy syllable, and the licence that admitted the run is what
+            # sets the weight.
             nucleus = Nucleus(
+                letters=text,
+                places=places,
+                ordinals=tuple(ordinals[index] for index in places),
+                kind=NucleusKind.VOWEL,
+                length=Length.LONG,
+                evidence='licence',
+            )
+            variants.append((onset_text, nucleus, coda_text, 0, 'licence'))
+        elif kind_of(text) is NucleusKind.DIPHTHONG:
+            heavy = Nucleus(
                 letters=text,
                 places=places,
                 ordinals=tuple(ordinals[index] for index in places),
@@ -625,9 +683,22 @@ def structure(
                 length=Length.LONG,
                 evidence='diphthong',
             )
-            cost, evidence = 0, 'diphthong'
+            variants.append((onset_text, heavy, coda_text, 0, 'diphthong'))
         else:
-            length, evidence, cost = lengths[ordinals[places[0]]]
+            # A joined pair takes the strongest length any of its vowels states: a long vowel
+            # anywhere in the syllable makes it heavy, and a synizesis may not turn `ce|ās` into
+            # a light `ceas`. Any two-vowel nucleus is heavy; the glides are consonant roles with
+            # one-vowel nuclei, not joined pairs.
+            if len(places) > 1:
+                length, evidence, cost = max(
+                    (lengths[ordinals[place]] for place in places),
+                    key=lambda item: (
+                        item[0] is Length.LONG,
+                        item[0] is Length.UNKNOWN,
+                    ),
+                )
+            else:
+                length, evidence, cost = lengths[ordinals[places[0]]]
             nucleus = Nucleus(
                 letters=text,
                 places=places,
@@ -636,26 +707,41 @@ def structure(
                 length=length,
                 evidence=evidence,
             )
-        built.append(
-            (
-                letters[start : places[0]],
-                nucleus,
-                letters[places[-1] + 1 : end],
-                cost,
-                evidence,
-            )
-        )
-    per_syllable = []
-    for place, (_, nucleus, coda, _, _) in enumerate(built):
-        following = built[place + 1][0] if place + 1 < len(built) else ''
-        per_syllable.append(
-            weight_options(nucleus, coda, following, place == len(built) - 1, rules)
+            variants.append((onset_text, nucleus, coda_text, cost, evidence))
+        built.append(variants)
+    boundary_tags = [
+        tag
+        for tag in division.rules
+        if tag.startswith(('closed:', 'onset:', 'split:', 'coda:', 'coda_first:'))
+    ]
+    if len(boundary_tags) != len(spans) - 1:
+        boundary_tags = []
+    choices: list[
+        list[tuple[tuple[str, Nucleus, str, float, str], tuple[Weight, int, str]]]
+    ] = []
+    for place, variants in enumerate(built):
+        following = built[place + 1][0][0] if place + 1 < len(built) else ''
+        final = place == len(built) - 1
+        closed = place < len(boundary_tags) and boundary_tags[place].startswith('closed:')
+        choices.append(
+            [
+                (variant, option)
+                for variant in variants
+                for option in weight_options(
+                    variant[1],
+                    variant[2] + ('j' if variant[2] else 'jj') if closed else variant[2],
+                    following,
+                    final,
+                    rules,
+                    soft_position=soft_position,
+                )
+            ]
         )
     out: list[tuple[Syllable, ...]] = []
-    for choice in product(*per_syllable):
+    for choice in product(*choices):
         syllables = []
-        for place, (weight, extra, weight_tag) in enumerate(choice):
-            onset, nucleus, coda, cost, evidence = built[place]
+        for variant, (weight, extra, weight_tag) in choice:
+            onset, nucleus, coda, cost, evidence = variant
             syllables.append(
                 Syllable(
                     onset=onset,
@@ -671,21 +757,26 @@ def structure(
 
 
 
-def _stop_plus_liquid(onset: str) -> bool:
+def _stop_plus_liquid(onset: str, excepted: frozenset[str] = frozenset()) -> bool:
     """Return whether *onset* is a plosive followed by a liquid, the group Allen leaves open.
 
     `h` is not a consonant for position, so it is skipped when the liquid is looked for: `thr`,
     `phr` and `chr` are a plosive and a liquid, `th` and `ph` and `ch` being single sounds, and a
-    reading that made `ra` in `barathrī` heavy before `thr` would break a line gold scans.
+    reading that made `ra` in `barathrī` heavy before `thr` would break a line gold scans. The
+    position table names the groups it excepts from the choice, such as `gl`, whose preceding
+    syllable the corpus weighs heavy without a light alternative.
 
     Args:
         onset: The consonants that open a syllable.
+        excepted: Groups the position table does not treat as a stop plus liquid.
 
     Returns:
-        True if the first two consonants are a plosive and a liquid.
+        True if the first two consonants are a plosive and a liquid not in *excepted*.
     """
     consonants = [char for char in onset if char != 'h']
-    return len(consonants) >= 2 and consonants[0] in STOPS and consonants[1] in LIQUIDS
+    if len(consonants) < 2 or consonants[0] not in STOPS or consonants[1] not in LIQUIDS:
+        return False
+    return f'{consonants[0]}{consonants[1]}' not in excepted
 
 
 
@@ -707,8 +798,8 @@ def rank_of(reading: Reading) -> int:
 
 
 def _reading_lengths(
-    reading: Reading, vowels: int, cost: int
-) -> tuple[tuple[tuple[Length, str, int], ...], tuple[str, ...]] | None:
+    reading: Reading, vowels: int, cost: float
+) -> tuple[tuple[tuple[Length, str, float], ...], tuple[str, ...]] | None:
     """Return a reading's lengths per vowel letter, or None when it does not fit the word.
 
     Args:
@@ -724,12 +815,17 @@ def _reading_lengths(
     lengths = tuple(
         (length, '', cost if index == 0 else 0) for index, length in enumerate(reading.lengths)
     )
-    return lengths, (f'{reading.lemma}:{reading.pos}',)
+    tags = [f'{reading.lemma}:{reading.pos}']
+    if any(
+        'nominative' in tag.split('+') and 'singular' in tag.split('+') for tag in reading.tags
+    ):
+        tags.append('form:nominative-singular')
+    return lengths, tuple(tags)
 
 
 def _rule_lengths(
     word: NormalisedWord, vowels: tuple[int, ...], rules: PositionRules
-) -> tuple[tuple[Length, str, int], ...]:
+) -> tuple[tuple[Length, str, float], ...]:
     """Return the lengths the rules can state without a lexicon, and what each cost.
 
     Args:
@@ -769,6 +865,7 @@ def weight_options(
     final: bool,
     rules: PositionRules,
     break_after: bool = False,
+    soft_position: int = 0,
 ) -> tuple[tuple[Weight, int, str], ...]:
     """Return the weights a syllable may carry, with the cost of each reading.
 
@@ -797,6 +894,8 @@ def weight_options(
         final: Whether this is the word's last syllable, whose weight is deferred.
         rules: The position rules in force.
         break_after: Whether *next_onset* begins the next word.
+        soft_position: What a strict shape pays to read through a position one of whose consonants
+            is a continuant, or 0 to forbid the reading.
 
     Returns:
         Each weight with its cost and a tag naming what decided it.
@@ -808,10 +907,15 @@ def weight_options(
         following = min(following, 1)
     closed = rules.closing(coda)
     if closed >= 1 and closed + following >= 2:
+        if soft_position and any(char in CONTINUANTS for char in coda + next_onset):
+            return (
+                (Weight.LONG, 0, 'closed'),
+                (Weight.SHORT, soft_position, 'soft-position'),
+            )
         return ((Weight.LONG, 0, 'closed'),)
     tag = 'diphthong' if nucleus.kind is NucleusKind.DIPHTHONG else 'long-vowel'
     if following >= 2:
-        if _stop_plus_liquid(next_onset):
+        if _stop_plus_liquid(next_onset, rules.stop_plus_liquid_except):
             if nucleus.length is Length.LONG:
                 return ((Weight.LONG, 0, tag),)
             return ((Weight.SHORT, 0, 'muta-cum-liquida'), (Weight.LONG, 1, 'position'))
@@ -834,14 +938,16 @@ def weightings(
     rules: PositionRules,
     morphology: Morphology | None = None,
     consonants: frozenset[int] = frozenset(),
+    soft_position: int = 0,
 ) -> tuple[Weighting, ...]:
     """Return every way of weighting *division*, cheapest first.
 
     A vowel's length comes from the lexicon, then from the morphology, then from one of Allen's
     classes, then from the Greek script, then from a printed macron, and otherwise it is unknown.
     Each assignment becomes a weighting, and every syllable's weight follows from its vowel and its
-    letters. The last syllable is left unweighted, since the word alone does not say what onset
-    follows it in the line.
+    letters; a two-vowel nucleus is always heavy, while a glide consonant leaves a one-vowel
+    nucleus that may be light. The last syllable is left unweighted, since the word alone does not
+    say what onset follows it in the line.
 
     Args:
         word: The normalised word.
@@ -851,6 +957,8 @@ def weightings(
         morphology: The morphology, when one is in use.
         consonants: Positions known to be consonants whatever the letter is, which are not slots
             a length is stated for.
+        soft_position: What a strict shape pays to read through a position one of whose consonants
+            is a continuant, or 0 to forbid the reading.
 
     Returns:
         The weightings, cheapest first; empty when a syllable has no vowel to weight.
@@ -865,7 +973,7 @@ def weightings(
         len(letters) > 1 and letters[:1] in ('i', 'u') and letters[1] in VOWELS
     )
     skip = 1 if opens_consonantally and 0 in consonants else 0
-    candidates: list[tuple[tuple[tuple[Length, str, int], ...], int, tuple[str, ...]]] = []
+    candidates: list[tuple[tuple[tuple[Length, str, float], ...], float, tuple[str, ...]]] = []
     for reading in lexicon.readings(letters):
         stated = reading
         if skip and len(reading.lengths) == len(vowels) + skip:
@@ -881,10 +989,12 @@ def weightings(
     candidates.append((_rule_lengths(word, vowels, rules), 0, ()))
     found: dict[
         tuple[tuple[Length, ...], tuple[Weight, ...]],
-        tuple[int, tuple[str, ...], tuple[Syllable, ...]],
+        tuple[float, tuple[str, ...], tuple[Syllable, ...]],
     ] = {}
     for lengths, extra, tags in candidates:
-        for syllables in structure(word, division, lengths, rules, consonants):
+        for syllables in structure(
+            word, division, lengths, rules, consonants, soft_position
+        ):
             key = (
                 tuple(syllable.nucleus.length for syllable in syllables),
                 tuple(syllable.weight for syllable in syllables),

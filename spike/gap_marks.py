@@ -1,24 +1,33 @@
 """Persistent marks a gap review writes beside a scan.
 
-A line marked `grammar-only` is one whose disagreement the syntax can settle: the scan's reading is
-supported by the tagger, so the report leaves it out unless it is run with the grammar check. A line
-marked `gold-error` is one whose gold is wrong, and every report leaves it out. The marks are keyed
-by the scan record's book and line, which is the key the reports use, and live in a JSON sidecar
-beside the scan so a review survives a rerun of the scan or the report.
+A line marked `grammar-only` is one whose correct reading a syntax oracle would recover: with
+syntax the scanner would score it right. The mark is a fix-later task, not a claim that the current
+scan is right, and the report leaves it out unless it is run with the grammar check. A line
+marked `gold-error` is one whose gold is wrong, and every report leaves it out. A line marked
+`unscannable` is one whose text has no legal scansion in its meter; every report leaves it out, and
+the benchmark counts it correct only when the scanner reports `unscannable`. The marks are keyed by
+the scan record's book and line, which is the key the reports use, and live in a JSON sidecar
+beside the scan so a review survives a rerun of the scan or the report. A mark is always the
+reviewer's decision, made through the review page, and is never written by an agent.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-#: The two verdicts a reviewer may give a line.
+#: The verdicts a reviewer may give a line: the gold is wrong, a syntax oracle would make the scan
+#: right, the scanner itself is at fault, or the text has no legal scansion in its meter.
 GRAMMAR = 'grammar-only'
 GOLD = 'gold-error'
+PROBLEM = 'my-problem'
+UNSCANNABLE = 'unscannable'
 
 #: Every mark the file may hold.
-VALID = frozenset({GRAMMAR, GOLD})
+VALID = frozenset({GRAMMAR, GOLD, PROBLEM, UNSCANNABLE})
 
 #: The sidecar's layout version, raised whenever the record shape changes.
 SCHEMA = 1
@@ -58,6 +67,25 @@ def line_key(author: str, work: str, poem: str, line: str) -> str:
         The author and the canonical title, such as ``Catullus/Carmina 64.15``.
     """
     return f'{author}/{title_of(work, poem, line)}'
+
+
+def add_marks_arguments(parser: argparse.ArgumentParser) -> None:
+    """Add the shared review-mark options to a gap-report parser.
+
+    Args:
+        parser: The parser to extend with the marks path and grammar-check flag.
+    """
+    parser.add_argument(
+        '--marks',
+        type=Path,
+        default=None,
+        help='the review marks beside the scan, `artefacts/<scan>.marks.json` by default',
+    )
+    parser.add_argument(
+        '--grammar',
+        action='store_true',
+        help='read the grammar-only lines again, leaving only the gold errors out',
+    )
 
 
 @dataclass
@@ -138,6 +166,34 @@ class Marks:
             raise ValueError(f'unknown mark {mark!r}')
         self.save()
 
+    def clear(self, keys: Iterable[str]) -> None:
+        """Remove every mark the given keys carry, writing the file once.
+
+        Args:
+            keys: The lines to unmark.
+        """
+        before = len(self.marks)
+        for key in keys:
+            self.marks.pop(str(key), None)
+        if len(self.marks) != before:
+            self.save()
+
+    def clear_fixed(self, keys: Iterable[str]) -> None:
+        """Clear fix-later marks on lines that now match.
+
+        A line that matches is no longer a gap, so a `grammar-only` or `my-problem` mark on it is
+        stale. `unscannable` and `gold-error` marks are not cleared by this.
+
+        Args:
+            keys: The mark keys of the lines that now match.
+        """
+        before = len(self.marks)
+        for key in keys:
+            if self.marks.get(str(key)) in (GRAMMAR, PROBLEM):
+                self.marks.pop(str(key), None)
+        if len(self.marks) != before:
+            self.save()
+
     def excluded(self, key: str, grammar: bool = False) -> bool:
         """Return whether a report should leave a line out.
 
@@ -147,7 +203,9 @@ class Marks:
                 lines again.
 
         Returns:
-            True for a gold error, always, and for a grammar-only line unless *grammar* is set.
+            True for a gold error and an unscannable line, always, and for a grammar-only line
+            unless *grammar* is set. A line marked as the scanner's own problem is never left out,
+            because it is the work.
         """
         mark = self.marks.get(key)
-        return mark == GOLD or (mark == GRAMMAR and not grammar)
+        return mark in (GOLD, UNSCANNABLE) or (mark == GRAMMAR and not grammar)

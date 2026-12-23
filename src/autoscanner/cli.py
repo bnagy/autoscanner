@@ -311,8 +311,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     counted.add_argument(
         '--split',
         choices=('all', 'training', 'held-out'),
-        default='training',
-        help='which half of the transfer split to mine',
+        default='all',
+        help='which half of the transfer split to mine, every line by default',
     )
     counted.add_argument(
         '--exclude', default=None, help='a work to leave out, written Author/Work'

@@ -61,7 +61,7 @@ def line(*words: Word) -> Line:
 
 
 def test_ambiguous_reads_the_letters() -> None:
-    """A glide and a vowel pair open the count; a plain word does not."""
+    """A consonantal i or u and a vowel pair open the count; a plain word does not."""
     assert ambiguous('maria')
     assert ambiguous('troia')
     assert ambiguous('cui')

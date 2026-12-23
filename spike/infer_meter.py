@@ -14,7 +14,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-import scan_aeneid as sa
+import scan_common as sa
 from matplotlib import colormaps
 
 from autoscanner import infer

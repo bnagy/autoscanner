@@ -1,0 +1,65 @@
+# Catullus, Poems: poem-level shape structures.
+
+[work]
+author = "Catullus"
+title = "Poems"
+
+[[poem]]
+numbers = ["4", "29"]
+structure = "pure_iambic_trimeter"
+source = "Ellis describes 4 and 29 as pure iambic trimeter; gold agreement measured 2026-12-21"
+
+[[poem]]
+numbers = ["52"]
+structure = "iambic_trimeter"
+source = "Catullus 52 has spondaic first and third feet, as gold shows"
+
+[[poem]]
+numbers = ["1", "2", "2b", "3", "5", "6", "7", "9", "10", "12", "13", "14", "14b", "15", "16", "21", "23", "24", "26", "27", "28", "32", "33", "35", "36", "38", "40", "41", "42", "43", "45", "46", "47", "48", "49", "50", "53", "54", "55", "56", "57", "58", "58b"]
+structure = "hendecasyllables"
+source = "Catullus's Phalaecean hendecasyllables"
+
+[[poem]]
+numbers = ["62", "64"]
+structure = "dactylic_hexameter"
+source = "gold labels these poems hexameter"
+
+[[poem]]
+numbers = ["34", "61"]
+structure = "glyconic_pherecratean"
+source = "gold labels these poems glycpher; the shape is the glyconic or pherecratean line"
+
+[[poem]]
+numbers = ["11", "51"]
+structure = "sapphic_adonic_stanza"
+source = "gold labels these poems sapadon; each stanza is three Sapphic lines and an Adonic"
+
+[[poem]]
+numbers = ["25"]
+structure = "iambic_tetrameter_catalectic"
+source = "gold labels poem 25 iamtetcata; its 13 lines are iambic tetrameter catalectic"
+
+[[poem]]
+numbers = ["30"]
+structure = "fifth_asclepiadean"
+source = "gold labels poem 30 asc5; all 12 lines are fifth Asclepiadean"
+
+[[poem]]
+numbers = ["17"]
+structure = "priapean"
+source = "gold labels poem 17 priapean"
+
+[[poem]]
+numbers = ["8", "22", "31", "37", "39", "44", "59", "60"]
+structure = "limping_iambic"
+source = "gold labels these poems scazon"
+
+[[poem]]
+numbers = ["63"]
+structure = "galliambic"
+source = "gold labels poem 63 galliamb"
+
+[[poem]]
+numbers = ["65-116", "78b", "95b"]
+structure = "elegiac_couplets"
+source = "gold labels these poems elegy"

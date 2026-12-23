@@ -102,6 +102,19 @@ class OrthographyProfile:
                 return nucleus.join_cost
         return 1
 
+    @property
+    def diphthongs(self) -> frozenset[str]:
+        """Return the pairs the profile reads as one nucleus at no cost.
+
+        Those are the profile's diphthongs, which are long as a unit. A pair it charges for is a
+        join whose weight the corpus decides, and a pair it says nothing about is not evidence
+        for a diphthong at all.
+
+        Returns:
+            The pairs whose `join_cost` is zero.
+        """
+        return frozenset(nucleus.letters for nucleus in self.nuclei if nucleus.join_cost == 0)
+
 
 @dataclass(frozen=True, slots=True)
 class Letter:

@@ -4,67 +4,117 @@
 <meta charset="utf-8">
 <title>Gap review</title>
 <style>
-  :root { color-scheme: light dark; --line: #8884; --mark: #b58900; --gold: #cb4b16; }
+  :root { color-scheme: light dark; --line: #8884; --mark: #ef6c00; --gold: #2e7d32; --problem: #c62828; --unscannable: #4527a0; }
   * { box-sizing: border-box; }
   body { margin: 0; font: 14px/1.4 system-ui, sans-serif; }
   header { position: sticky; top: 0; z-index: 2; background: Canvas; padding: 8px 12px; border-bottom: 1px solid var(--line); display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
   header h1 { font-size: 16px; margin: 0; }
   header .source { color: #888; font-size: 12px; }
+  header .pick { display: flex; gap: 6px; align-items: center; }
+  header .pick .dir { color: #888; font: 12px ui-monospace, monospace; }
   header select { font: inherit; }
+  header button { font: inherit; padding: 4px 9px; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
   header .count { color: #888; margin-left: auto; }
   main { padding: 12px; display: grid; gap: 12px; }
   .gap { border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; }
   .gap.marked-grammar-only { border-left: 4px solid var(--mark); }
   .gap.marked-gold-error { border-left: 4px solid var(--gold); }
+  .gap.marked-my-problem { border-left: 4px solid var(--problem); }
+  .gap.marked-unscannable { border-left: 4px solid var(--unscannable); }
   .head { display: flex; gap: 10px; align-items: baseline; margin-bottom: 6px; flex-wrap: wrap; }
   .head .key { font-weight: 600; }
   .head .kind { color: #888; font-size: 12px; }
   .head .mark { font-size: 11px; padding: 0 5px; border-radius: 3px; }
   .head .mark.grammar-only { background: var(--mark); color: #000; }
   .head .mark.gold-error { background: var(--gold); color: #fff; }
+  .head .mark.my-problem { background: var(--problem); color: #fff; }
+  .head .mark.unscannable { background: var(--unscannable); color: #fff; }
   pre { margin: 0 0 6px; padding: 8px; border: 1px solid var(--line); border-radius: 4px; overflow: auto; font: 12px/1.35 ui-monospace, monospace; }
   .actions { display: flex; gap: 8px; align-items: center; }
   .actions button { font: inherit; padding: 4px 9px; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
-  .actions button.on.grammar-only { background: var(--mark); color: #000; }
-  .actions button.on.gold-error { background: var(--gold); color: #fff; }
+  .actions button.grammar-only { background: rgba(239, 108, 0, 0.3); border-color: rgba(239, 108, 0, 0.5); }
+  .actions button.grammar-only.on { background: var(--mark); color: #000; border-color: var(--mark); }
+  .actions button.gold-error { background: rgba(46, 125, 50, 0.3); border-color: rgba(46, 125, 50, 0.5); }
+  .actions button.gold-error.on { background: var(--gold); color: #fff; border-color: var(--gold); }
+  .actions button.my-problem { background: rgba(198, 40, 40, 0.3); border-color: rgba(198, 40, 40, 0.5); }
+  .actions button.my-problem.on { background: var(--problem); color: #fff; border-color: var(--problem); }
+  .actions button.unscannable { background: rgba(69, 39, 160, 0.3); border-color: rgba(69, 39, 160, 0.5); }
+  .actions button.unscannable.on { background: var(--unscannable); color: #fff; border-color: var(--unscannable); }
+  .actions button.on { outline: 2px solid #0006; outline-offset: 1px; font-weight: 600; }
   .actions .hint { color: #888; font-size: 12px; }
   .empty { padding: 20px; color: #888; }
+  .summary { border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; }
+  .summary summary { cursor: pointer; font-weight: 600; }
+  .summary pre { margin: 6px 0 0; border: 0; padding: 0; max-height: 45vh; }
+  #gaps { display: grid; gap: 12px; }
 </style>
 </head>
 <body>
 <header>
   <h1>Gap review</h1>
+  <label class="pick" title="which scan to review">
+    <span class="dir" id="dir">artefacts/</span>
+    <select id="scan"></select>
+  </label>
   <span class="source" id="source"></span>
   <select id="filter" title="which lines to show">
     <option value="unmarked" selected>unmarked</option>
     <option value="all">all lines</option>
     <option value="grammar-only">grammar-only</option>
     <option value="gold-error">gold-error</option>
+    <option value="my-problem">my-problem</option>
+    <option value="unscannable">unscannable</option>
   </select>
+  <button id="refresh" title="drop the lines marked since the last refresh">Refresh</button>
+  <button id="unmark" title="clear every mark on the lines in this scan">Unmark all</button>
   <span class="count" id="count"></span>
 </header>
-<main id="gaps"></main>
+<main>
+  <details class="summary" id="summary-box" open>
+    <summary>Summary</summary>
+    <pre id="summary"></pre>
+  </details>
+  <div id="gaps"></div>
+</main>
 <script>
-const state = { gaps: [], filter: 'unmarked' };
+const state = { gaps: [], shown: new Set(), filter: 'unmarked' };
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (text) => text.replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-function visible() {
-  return state.gaps.filter((gap) => {
-    if (state.filter === 'all') return true;
-    if (state.filter === 'unmarked') return !gap.mark;
-    return gap.mark === state.filter;
-  });
+function matches(gap) {
+  if (state.filter === 'all') return true;
+  if (state.filter === 'unmarked') return !gap.mark;
+  return gap.mark === state.filter;
+}
+
+function snapshot() {
+  state.shown = new Set(state.gaps.filter(matches).map((gap) => gap.mark_key));
+}
+
+const LABELS = {'grammar-only': 'grammar', 'gold-error': 'gold', 'my-problem': 'problem', 'unscannable': 'unscannable'};
+
+function show_summary(lines) {
+  const text = lines || [];
+  $('summary-box').hidden = !text.length;
+  $('summary').textContent = text.join('\n');
+}
+
+function apply(data) {
+  state.gaps = data.gaps;
+  $('source').textContent = data.source;
+  show_summary(data.summary);
+  snapshot();
+  render();
 }
 
 function badge(gap) {
   if (!gap.mark) return '';
-  const label = gap.mark === 'grammar-only' ? 'grammar' : 'gold';
+  const label = LABELS[gap.mark] || gap.mark;
   return `<span class="mark ${gap.mark}">${label}</span>`;
 }
 
 function render() {
-  const gaps = visible();
+  const gaps = state.gaps.filter((gap) => state.shown.has(gap.mark_key));
   $('count').textContent = `${gaps.length} shown / ${state.gaps.length} lines`;
   $('gaps').innerHTML = gaps.map((gap) => `
     <article class="gap ${gap.mark ? 'marked-' + gap.mark : ''}" data-key="${escapeHtml(gap.mark_key)}">
@@ -72,13 +122,31 @@ function render() {
         <span class="kind">${escapeHtml(gap.key)} · ${escapeHtml(gap.kind)}</span>${badge(gap)}</div>
       <pre>${escapeHtml(gap.block)}</pre>
       <div class="actions">
-        <button data-mark="grammar-only" class="${gap.mark === 'grammar-only' ? 'on grammar-only' : ''}">Grammar-only</button>
-        <button data-mark="gold-error" class="${gap.mark === 'gold-error' ? 'on gold-error' : ''}">Gold error</button>
-        <button data-mark="" class="${gap.mark ? '' : 'on'}">Clear</button>
+        <button data-mark="grammar-only" class="grammar-only ${gap.mark === 'grammar-only' ? 'on' : ''}">Grammar-only</button>
+        <button data-mark="gold-error" class="gold-error ${gap.mark === 'gold-error' ? 'on' : ''}">Gold error</button>
+        <button data-mark="my-problem" class="my-problem ${gap.mark === 'my-problem' ? 'on' : ''}">My problem</button>
+        <button data-mark="unscannable" class="unscannable ${gap.mark === 'unscannable' ? 'on' : ''}">Unscannable</button>
         <span class="hint">${gap.mark ? 'marked ' + gap.mark : 'unmarked'}</span>
       </div>
     </article>`).join('');
-  if (!gaps.length) $('gaps').innerHTML = '<p class="empty">No lines match this filter.</p>';
+  if (!gaps.length) {
+    const marked = state.gaps.filter((gap) => gap.mark).length;
+    const hidden = marked && state.filter === 'unmarked'
+      ? ` ${marked} marked line${marked === 1 ? ' is' : 's are'} hidden.`
+      : '';
+    $('gaps').innerHTML = `<p class="empty">No lines match this filter.${hidden}</p>`;
+    if (hidden) {
+      const button = document.createElement('button');
+      button.textContent = `Show all ${state.gaps.length} lines`;
+      button.onclick = () => {
+        state.filter = 'all';
+        $('filter').value = 'all';
+        snapshot();
+        render();
+      };
+      $('gaps').querySelector('.empty').append(' ', button);
+    }
+  }
   for (const button of document.querySelectorAll('.gap .actions button')) {
     const article = button.closest('.gap');
     button.onclick = () => mark(article.dataset.key, button.dataset.mark);
@@ -88,24 +156,65 @@ function render() {
 async function mark(key, value) {
   const gap = state.gaps.find((item) => item.mark_key === key);
   if (!gap) return;
+  const chosen = gap.mark === value ? null : value;
   const response = await fetch('/api/mark', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ key, mark: value || null }),
+    body: JSON.stringify({ key, mark: chosen }),
   });
   if (!response.ok) return;
-  gap.mark = value || null;
+  const data = await response.json();
+  gap.mark = chosen;
+  show_summary(data.summary);
   render();
+}
+
+async function refresh() {
+  const data = await fetch('/api/gaps').then((response) => response.json());
+  apply(data);
+}
+
+async function unmark_all() {
+  const keys = state.gaps.map((gap) => gap.mark_key);
+  if (!keys.length) return;
+  if (!window.confirm(`Clear the marks on all ${keys.length} lines in this scan?`)) return;
+  const response = await fetch('/api/unmark', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ keys }),
+  });
+  if (!response.ok) return;
+  const data = await response.json();
+  apply(data);
 }
 
 async function load() {
-  const data = await fetch('/api/gaps').then((response) => response.json());
-  state.gaps = data.gaps;
-  $('source').textContent = data.source;
-  render();
+  await refresh();
+  const listing = await fetch('/api/scans').then((response) => response.json());
+  $('dir').textContent = listing.directory;
+  $('scan').innerHTML = listing.scans.map((name) =>
+    `<option value="${escapeHtml(name)}"${name === listing.current ? ' selected' : ''}>${escapeHtml(name)}</option>`
+  ).join('');
 }
 
-$('filter').onchange = (event) => { state.filter = event.target.value; render(); };
+async function open_scan(name) {
+  const response = await fetch('/api/scan', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ scan: name }),
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    window.alert(data.error || 'the scan would not load');
+    return;
+  }
+  apply(data);
+}
+
+$('filter').onchange = (event) => { state.filter = event.target.value; snapshot(); render(); };
+$('refresh').onclick = () => refresh();
+$('unmark').onclick = () => unmark_all();
+$('scan').onchange = (event) => { if (event.target.value) open_scan(event.target.value); };
 load();
 </script>
 </body>

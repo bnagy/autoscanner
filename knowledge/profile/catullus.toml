@@ -1,0 +1,38 @@
+# The amounts Catullus is charged at, written against the default vector.
+#
+# The unknown-vowel amount is the default vector's three, which makes an unknown vowel dearer than
+# the four did; see `knowledge/profile/default.toml`.
+#
+# The one amount this profile changes is the soft position: a syllable whose coda and next onset
+# make position, one of the consonants being a continuant, may be read light at sixteen. The
+# corpus-wide practice is to count that position; Catullus licenses the light reading in
+# `suppernāta` at 17.19 (priapean), `sequuntur` at 63.34 (galliambic) and `dabis` at 116.8
+# (pentameter), the last being the case that brought it in. The amount is the profile's; which
+# shapes may take it is the driver's, which offers it to the pentameter, priapean and galliambic,
+# because applying it to Catullus' hexameters cost two poem-64 lines (299 and 302). Early Latin
+# uses the licence much more
+# freely and Lucretius occasionally; neither is scanned yet.
+#
+# The second amount group is the synizesis licences. The general licence, a preverb's vowel running
+# into the vowel that begins the stem, is `praeoptarit` at 64.120-121, which heads with `praeop`.
+# The VhV form, two identical vowels with an intervocalic `h`, scans 50.21 `vehemens` as `vē|mens`,
+# and `mihi` and `nihil` are the common forms of it. The non-identical `h` variant is `dehinc`
+# scanned as one syllable. The corpus-wide vector prices the VhV form out of use, since it is an
+# early and informal licence the Aeneid takes on lines gold does not; Catullus lowers it to five
+# and keeps the other two at four.
+# The ionic a minore opening and the syncopated galliambic clausula are priced out of use in the
+# default vector and discounted here for 63.54 and 63.78, the two lines of poem 63 whose scans
+# take those forms.
+
+[about]
+name = "catullus"
+fitted = "set against the default vector of 2026-12-13"
+source = "Catullus 17.19, 63.34, 63.78 and 116.8; Catullus 64.120-121; the corpus's position counts"
+
+[price]
+soft_position_cost = 16
+synizesis_cost = 4
+vhv_synizesis_cost = 5
+nonidentical_h_synizesis_cost = 4
+ionic_minore_cost = 16
+syncopated_cost = 16

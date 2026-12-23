@@ -145,10 +145,11 @@ def test_each_class_of_allen_lengthens_its_vowel(
 
 
 def test_the_closing_count_follows_the_letters(position: PositionRules) -> None:
-    """`h` adds nothing, `x` and `z` add two, `qu` and `gu` one, and a cluster adds its letters."""
+    """`h` adds nothing, `x` and `z` and doubled `i` two, `qu`/`gu` one, a cluster its letters."""
     assert position.closing('h') == 0
     assert position.closing('x') == 2
     assert position.closing('z') == 2
+    assert position.closing('i') == 2
     assert position.closing('qu') == 1
     assert position.closing('st') == 2
 
@@ -229,6 +230,27 @@ def test_a_closed_syllable_is_heavy_on_any_vowel(
     assert found[0].weights[0] is Weight.LONG
     assert found[0].weights[1] is Weight.UNKNOWN
     assert 'closed' in found[0].rules
+
+
+def test_the_intervocalic_i_closes_the_syllable_before_it(
+    classical: OrthographyProfile, latin: SyllableRules, position: PositionRules
+) -> None:
+    """`hujus` is `huj|us` with `hu` heavy by the double consonant, as Aeneid 1.733 has it.
+
+    The written `i` stands for two consonants (Allen, pp. 38-39), so the coda `j` weighs the
+    syllable before it heavy. The `u` of the labiovelar `ngu` is a consonant of the onset, so the
+    `i` of `pinguia` is its nucleus and the syllable stays light.
+    """
+    word, division = _division('hujus', classical, latin, ('hui', 'us'))
+    found = weightings(word, division, Lexicon.empty(), position)
+    assert found[0].weights[0] is Weight.LONG
+    assert 'closed' in found[0].rules
+    gu_word, gu_division = _division('pinguia', classical, latin, ('pin', 'gui', 'a'))
+    lexicon = Lexicon(
+        {'pinguia': (_reading(Length.SHORT, Length.SHORT, Length.SHORT, Length.SHORT),)}
+    )
+    gu_found = weightings(gu_word, gu_division, lexicon, position)
+    assert gu_found[0].weights == (Weight.LONG, Weight.SHORT, Weight.UNKNOWN)
 
 
 def test_a_lone_coda_consonant_before_h_is_not_position(
@@ -498,6 +520,24 @@ def test_a_greek_short_vowel_is_short(
     assert found[0].lengths[0] is Length.SHORT
 
 
+def test_a_joined_pair_is_never_light(
+    classical: OrthographyProfile, latin: SyllableRules, position: PositionRules
+) -> None:
+    """A two-vowel nucleus is heavy whatever the pair's spelling or corpus weight."""
+    word, division = _division('caelum', classical, latin, ('cae', 'lum'))
+    found = weightings(word, division, Lexicon.empty(), position)
+    assert {weighting.weights[0] for weighting in found} == {Weight.LONG}
+
+
+def test_a_join_the_corpus_has_not_weighed_keeps_the_diphthong(
+    classical: OrthographyProfile, latin: SyllableRules, position: PositionRules
+) -> None:
+    """With no weighed token there is no charge to pay, so only the heavy reading stands."""
+    word, division = _division('caelum', classical, latin, ('cae', 'lum'))
+    found = weightings(word, division, Lexicon.empty(), position)
+    assert {weighting.weights[0] for weighting in found} == {Weight.LONG}
+
+
 def test_a_long_vowel_before_muta_cum_liquida_is_long(position: PositionRules) -> None:
     """A long vowel is heavy before a stop plus liquid without a choice."""
     nucleus = Nucleus(
@@ -509,6 +549,40 @@ def test_a_long_vowel_before_muta_cum_liquida_is_long(position: PositionRules) -
         evidence='',
     )
     assert weight_options(nucleus, '', 'tr', False, position) == ((Weight.LONG, 0, 'long-vowel'),)
+
+
+def test_a_short_vowel_before_gl_is_heavy_by_position(position: PositionRules) -> None:
+    """`gl` is excluded from the stop-plus-liquid choice, so it makes position only."""
+    nucleus = Nucleus(
+        letters='e',
+        places=(0,),
+        ordinals=(0,),
+        kind=NucleusKind.VOWEL,
+        length=Length.SHORT,
+        evidence='',
+    )
+    assert weight_options(nucleus, '', 'gl', False, position) == (
+        (Weight.LONG, 0, 'position'),
+    )
+
+
+def test_a_position_with_a_continuant_is_soft_when_a_shape_pays_for_it(
+    position: PositionRules,
+) -> None:
+    """A strict shape may read through a continuant position at its own charge."""
+    short = Nucleus(
+        letters='a',
+        places=(0,),
+        ordinals=(0,),
+        kind=NucleusKind.VOWEL,
+        length=Length.SHORT,
+        evidence='',
+    )
+    hard = weight_options(short, 'p', 't', False, position)
+    assert hard == ((Weight.LONG, 0, 'closed'),)
+    assert weight_options(short, 'p', 't', False, position, soft_position=16) == hard
+    soft = weight_options(short, 's', 'sup', False, position, soft_position=16)
+    assert soft == ((Weight.LONG, 0, 'closed'), (Weight.SHORT, 16, 'soft-position'))
 
 
 def test_a_word_with_no_vowel_has_no_weighting(

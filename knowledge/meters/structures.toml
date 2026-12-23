@@ -1,0 +1,22 @@
+# Poem-level structures, built from line shapes in `knowledge/meters/latin.toml`.
+#
+# Each value is a stanza: line-shape names separated by `;`. A poem repeats its stanza by line
+# index, so `iambic_strophe = "ia3 ; ia2"` reads ia3, ia2, ia3, ia2, ... and a one-line structure
+# repeats its single line shape. The names on the left are human-facing poem descriptors; they are
+# read from this file and never named in Python.
+
+[structure]
+dactylic_hexameter = "hexameter"
+elegiac_couplets = "hexameter ; pentameter"
+pure_iambic_trimeter = "pure_ia3"
+iambic_trimeter = "senarius"
+iambic_strophe = "ia3 ; ia2"
+epode_iambic_strophe = "epode_ia3 ; epode_ia2"
+glyconic_pherecratean = "glycpher"
+hendecasyllables = "hendecasyllable_catullus"
+priapean = "priapean"
+limping_iambic = "scazon"
+galliambic = "galliambic"
+sapphic_adonic_stanza = "sapphic_hendecasyllable ; sapphic_hendecasyllable ; sapphic_hendecasyllable ; adonic"
+iambic_tetrameter_catalectic = "iambic_tetrameter_catalectic"
+fifth_asclepiadean = "fifth_asclepiadean"

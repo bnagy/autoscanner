@@ -29,12 +29,11 @@ from typing import TextIO
 import audit
 import meter
 import reader
-import scan_aeneid as sa
+import scan_common as sa
 import scanner
 import shapes
 from reader import Reader
 
-from autoscanner import prices
 from autoscanner.marks import marks_of
 from autoscanner.model import Line
 from autoscanner.oracles import agree
@@ -234,15 +233,7 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help='the roles artefact, which prices an i or u by the role the corpus gives it',
     )
-    parser.add_argument(
-        '--role-max',
-        type=int,
-        default=None,
-        help='the ceiling a choice between the two roles of an i or u is charged against',
-    )
     args = parser.parse_args(argv)
-    if args.role_max is not None:
-        prices.ROLE_MAX_COST = args.role_max
 
     meters = tuple(args.meter) if args.meter else DEFAULT
     meter.build(shapes.PROFILE)

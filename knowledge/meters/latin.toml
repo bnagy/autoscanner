@@ -5,9 +5,10 @@
 # word end the meter wants and `~` one it does not, each taking a price written after it as
 # `#caesura` does, and `;` ends a line.
 #
-# The hexameter is read by the scanner, and so are the two lines of the iambic strophe. The
-# pentameter and the couplet are here because they are written and measured, not because anything
-# consumes them yet.
+# The hexameter is read by the scanner, and so are the pentameter and the two lines of the iambic
+# strophe. `spike/scan_elegiacs.py` reads the two shapes of a couplet, choosing a line's shape from
+# the corpus's line meter; the `;` that states the couplet is the file's record of the pairing rather
+# than an expression a run expands.
 
 [shape]
 dactyl       = "Sww"
@@ -19,7 +20,68 @@ half_open    = "foot foot S"
 half_closed  = "dactyl dactyl x | foot foot x@loose_close"
 hexameter    = "foot*4 fifth close"
 pentameter   = "half_open # half_closed"
-elegy        = "hexameter ; pentameter"
+
+
+# The hendecasyllable as the standard states it, the Phalaecean: x x -- u u -- u -- u -- --.
+# The ground-up inference (`autoscanner.infer.study`) over the 536 lines of `artefacts/gold/gold.jsonl`
+# whose gold scans carry eleven weights recovers `xxSwwSwSwSS` with no loss, measured 2026-12-13,
+# which is this pattern; no position resolves among those lines and no word end reaches the 75
+# percent a customary caesura needs, so the shape carries no resolution price and no `#`. The final
+# position is written anceps rather than the reference's long: gold marks all 552 line-final
+# syllables long, but 87 of them are open short vowels that are long only by the line-final
+# licence, measured 2026-12-13, and the hexameter's `close` and the pentameter's end are stated the
+# same way.
+hendecasyllable = "x x S w w S w S w S x"
+
+# The hendecasyllable as Catullus writes it. The fourteen lines whose gold scans carry ten weights
+# all have the weights `xxSSSwSwSS`, measured 2026-12-13: the first choriamb `S w w S` replaced by a
+# molossus `S S S`. That licence is Catullus' and not the standard's, so it is stated here rather
+# than in `hendecasyllable`, and a Catullus run selects this shape. It is priced at four because it
+# is rare even for Catullus: at four the full eleven-position reading wins 2b.3, where the
+# contracted reading was one point cheaper, while the fourteen molossus lines still scan. The
+# seven-weight line 55.11, which is a lacuna, and the twelve-weight line 55.10, which carries an
+# extra syllable, stand outside both shapes.
+hendecasyllable_catullus = "x x S w w S w S w S x | x x S S S w S w S x@molossus"
+
+# The glyconic and pherecratean cola, and the `glycpher` label under which the corpus gives both.
+# `docs/reference/meter-labels.md`: glyconic is `x x -- u u -- u --`, pherecratean is
+# `x x -- u u -- --`; the two differ in syllable count, 8 and 7, and neither admits a resolution.
+# The Aeolic base admits any of the three pairs `SS`, `Sw` and `wS`; two shorts are excluded, which
+# the gold corpus's Catullan glycphers show with 228 `Sw`, 22 `SS`, 2 `wS` and no `ww`, measured
+# 2026-12-15. Listing the three pairs is how the shape language states the exclusion.
+aeolic_base   = "SS | Sw | wS"
+glyconic      = "aeolic_base S w w S w S"
+pherecratean  = "aeolic_base S w w S S"
+glycpher      = "glyconic | pherecratean"
+
+# The priapean as Catullus 17 writes it: a glyconic and a pherecratean joined into one 15-position
+# line, as the corpus gives each of poem 17's 26 lines (17.1 is `SwSwwSwS` + `SwSwwSS`), measured
+# 2026-12-15. Every one of the 26 has a word end after the eighth sounded syllable, so the diaeresis
+# between the cola is stated as a required break.
+priapean      = "glyconic # pherecratean"
+
+# The Sapphic hendecasyllable and the Adonic colon. Gold gives `SwSSSwwSwSS` for 613 of the 820
+# `sapadon` lines in Horace's Odes and 26 of the 40 lines in Catullus 11 and 51; the remaining
+# Sapphic lines vary only at position four or the final position, giving `S w S x S w w S w S x`.
+# A word end after position 5 is customary: 566 of 615 Horace lines and 18 of 30 Catullus lines,
+# 584 of 645 combined, above the 75% threshold, measured 2026-12-21; the caesura is a priced
+# preference, not a requirement. The short lines are `SwwSS` in 204 of Horace's Odes and 9 of
+# Catullus, with one `SwwSw`, giving `S w w S x`, measured 2026-12-21. The one empty Catullus
+# record is a lacuna in the corpus.
+sapphic_hendecasyllable = "S w S x S #caesura w w S w S x"
+adonic                  = "S w w S x"
+
+# The iambic tetrameter catalectic, labelled `iamtetcata` by the corpus. It is three ordinary
+# iambic metra followed by the catalectic close `x S S`. Catullus 25 has 13 lines, 12 with 15
+# weights and one with a resolution; gold's patterns are the 15-weight alternating sequence with
+# the first anceps heavy in seven lines, and a resolved long element in 25.5, measured 2026-12-21.
+iamtetcata_close = "first_element long_element S"
+iambic_tetrameter_catalectic = "iambic_metron*3 iamtetcata_close"
+
+# The fifth Asclepiadean, labelled `asc5` by the corpus. All 12 lines of Catullus 30 and all 32
+# `asc5` lines in Horace's Odes give exactly `SSSwwSSwwSSwwSwS` with no resolution or variation,
+# measured 2026-12-21.
+fifth_asclepiadean = "S S S w w S S w w S S w w S w S"
 
 # The iambic metron, and the two lines of Horace's iambic strophe. A metron is four positions, its
 # first element anceps, so a spondee fills an odd foot and an iamb an even one. Either kind of long
@@ -49,6 +111,46 @@ ia3           = "iambic_metron*3"
 iambic_metron_close = "first_element long_element w S"
 senarius            = "iambic_metron iambic_metron iambic_metron_close"
 
+# The pure iambic trimeter as a Platonic ideal: six iambs built from three pure metra. The first
+# line position may be heavy at `anceps_heavy_first`, and no other licence is offered (no
+# resolution, no heavy position later). Gold gives `wSwSwSwSwSwS` for all 27 lines of Catullus 4
+# and for 22 of the 24 lines of Catullus 29, measured 2026-12-21; the other two (29.3 and 29.20)
+# have `SS` at the opening. The priced opening agrees with all 51 lines of poems 4 and 29,
+# measured 2026-12-21.
+pure_iambic_metron  = "w S w S"
+pure_iambic_first   = "S@anceps_heavy_first | w"
+pure_iambic_opening = "pure_iambic_first S w S"
+pure_ia3            = "pure_iambic_opening pure_iambic_metron*2"
+
+# The scazon, or limping iambic trimeter: the first two metra are the ordinary iambic metron, and
+# the last metron replaces the final iamb with a spondee, so its four positions are the first
+# syllable of the fifth foot, its long second syllable, and `S S` for the spondaic sixth foot. The
+# gold corpus's scazon lines bear this out: all 126 Catullus lines have 12 or 13 sounded weights and
+# end `wSSS` (the 13th weight is a resolution in an earlier long element), and 1,023 of the 1,032
+# scazon lines in the corpus match `iambic_metron*2` plus `w long_element S S`, measured 2026-12-15.
+scazon_close = "w long_element S S"
+scazon       = "iambic_metron*2 scazon_close"
+
+# The galliambic as Catullus 63 writes it: a sixteen-weight base, `wwSwSwSSwwSwwwwS`,
+# with three ionic pairs that may contract to a single heavy (`w w | S`) and three long elements
+# that may take a resolution (`S | w w`). The corpus's 93 galliamb lines give 90 that fit the base
+# with those licences alone: contractions occur at the first pair (10 lines), the third colon's
+# opening pair (5) and the last pair of the fourth colon (4), and resolutions at positions 3 (4),
+# 5 (9) and 11 (1); the remaining three lines are 63.34, 63.54 and 63.78, measured 2026-12-20.
+galliambic_pair = "w w | S"
+# An ionic a minore foot (wwSS) retained without the usual anaclasis, as an alternative to either
+# of the two opening feet. The default profile prices it out of use; Catullus' profile lowers it
+# to 16 for 63.54, where Ellis's account scans both opening feet un-anaclastic.
+galliambic_ionic = "w w S S"
+galliambic_first = "galliambic_pair long_element w | galliambic_ionic@ionic_minore"
+galliambic_second = "long_element w S S | galliambic_ionic@ionic_minore"
+# The syncopated clausula omits the final `w S` after the third pair: Catullus 63.78's gold scan
+# `wwSwwwwSSwwSwS` is the only one of the 93 galliambic lines that fits this shortened
+# eleven-component form, measured 2026-12-20. The default profile prices it at 1000; Catullus'
+# profile lowers it to 16.
+galliambic_syncopated = "galliambic_first galliambic_second galliambic_pair long_element w galliambic_pair"
+galliambic      = "galliambic_first galliambic_second galliambic_pair long_element w galliambic_pair w S | galliambic_syncopated@syncopated"
+
 # The strophe as Watson's commentary on the Epodes states it. The base foot is the iambus; `R` is a
 # long element that two shorts may fill; the anceps is one syllable carrying either weight, and the
 # first foot of a metron may take an anapaest, two shorts in the anceps and a long element after
@@ -68,22 +170,24 @@ senarius            = "iambic_metron iambic_metron iambic_metron_close"
 # `close` states it, so the metron that ends a line ends on one and the syllable's own weight stands
 # there rather than being made heavy because the line has stopped.
 #
-# An anceps admits either weight, and the heavy reading claims more than the metre does, so each
-# position names the amount that reading pays: the components are written as `S@anceps_heavy_* | w`
-# rather than `x`, which makes the light reading the cheaper of two parses that are otherwise equal
-# and leaves the claim visible in the score. The names are separate per position, so a profile can
-# tune one without the others. The dimeter's second metron is zero because gold fills that anceps
-# heavy 166 times in 183, measured 2026-12-12; the others are a token and are what the Epodes gain
-# the seven lines from. The plain `ia` shapes, and so the senarius, price nothing: Seneca fills the
-# metron's first element with a spondee often enough that the same preference would cost 553 of
-# 8,510 lines.
+# An anceps admits either weight, and the heavy reading claims more than the metre does, so the
+# priced positions name the amount that reading pays: the components are written as
+# `S@anceps_heavy_* | w` rather than `x`, which makes the light reading the cheaper of two parses
+# that are otherwise equal and leaves the claim visible in the score. The names are separate per
+# position, so a profile can tune one without the others. The trimeter's first and third metra and
+# the dimeter's first metron are priced; the dimeter's second metron, the trimeter's second metron
+# and the close are `x`. Gold fills the dimeter's second anceps heavy 166 times in 183, measured
+# 2026-12-12, and the trimeter's second anceps heavy 102 times in 165 aligned lines, measured
+# 2026-12-20, where unpricing it gained three Epodes lines without a loss. The plain `ia` shapes,
+# and so the senarius, price nothing: Seneca fills the metron's first element with a spondee often
+# enough that the same preference would cost 553 of 8,510 lines.
 watson_first_first = "S@anceps_heavy_first | w | short_pair@resolution_first"
-watson_first_mid   = "S@anceps_heavy_mid | w | short_pair@resolution_first"
+watson_first_mid   = "x | short_pair@resolution_first"
 watson_first_rest  = "S@anceps_heavy_rest | w | short_pair@resolution_first"
 watson_first_open  = "S@anceps_heavy_open | w | short_pair@resolution_first"
-watson_first_five  = "S@anceps_heavy_dimeter | w | short_pair@resolution_first"
+watson_first_five  = "x | short_pair@resolution_first"
 watson_long  = "S | short_pair@resolution_long"
-watson_close = "S w S@anceps_heavy_close | S w w"
+watson_close = "S w x"
 epode_metron_first = "watson_first_first watson_long w watson_long"
 epode_metron_open  = "watson_first_open watson_long w watson_long"
 epode_metron_mid   = "watson_first_mid #caesura watson_long w #caesura S"

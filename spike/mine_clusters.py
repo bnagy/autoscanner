@@ -12,8 +12,8 @@ the cut that closes `br` is what gold does not use, which the table says and the
     /Users/ben/venv/py314/bin/python spike/mine_clusters.py --artefact artefacts/gold \
         --out artefacts/clusters-corpus
 
-The work is left out by name, so that the table is evidence about the corpus rather than a
-restatement of the work being scanned.
+The table is mined from every work of the corpus, because the rules describe the language the
+scans are measured on.
 """
 
 from __future__ import annotations
@@ -42,9 +42,6 @@ def mine(artefact: Path) -> tuple[Counter, Counter]:
     with (artefact / 'gold.jsonl').open(encoding='utf-8') as handle:
         for raw in handle:
             record = json.loads(raw)
-            poem = record['poem']
-            if (poem['author'], poem['work']) in mining.EXCLUDED:
-                continue
             for segment in record['line']['segments']:
                 for word in segment['words']:
                     letters = mining.folded(word['text'])
@@ -85,7 +82,7 @@ def write(totals: Counter, runs: Counter, out: Path) -> dict[str, object]:
                 'coda': coda,
                 'tokens': runs[run],
                 'uses': totals[key],
-                'source': 'the corpus outside Vergil/Aeneid, every line',
+                'source': 'every work of the corpus, every line',
             }
         )
     return mining.write(

@@ -889,8 +889,14 @@ def divergence(record: dict[str, object]) -> tuple[str, int | None]:
     assert isinstance(theirs, list)
     if not words or len(theirs) != len(words):
         return 'unparsed', None
+    extra = str(record.get('extra') or '')
     for index, (word, marks) in enumerate(zip(words, theirs, strict=True)):
         mine = str(word['weights'])
+        if extra and index == len(words) - 1:
+            # The syllable outside the template closes the line and takes the free anceps; a gold
+            # line with the longer template carries it there, so it explains a count difference
+            # rather than being one. The placeholder lets the count and the inner weights compare.
+            mine += '?'
         if not mine:
             return 'unparsed', index
         if mine == str(marks):

@@ -28,11 +28,13 @@ import unicodedata
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
 from autoscanner.model import Line
 from autoscanner.orthography import OrthographyProfiles, normalise
+from autoscanner.quantity import SCANSION_COST, Length, Reading
 from autoscanner.text import VOWELS
 
 
@@ -44,6 +46,7 @@ class CountsError(Exception):
 SCHEMA_VERSION = 1
 
 COUNTS_NAME = 'counts.jsonl'
+SCANSIONS_NAME = 'scansions.jsonl'
 MANIFEST_NAME = 'manifest.json'
 
 
@@ -52,7 +55,7 @@ def ambiguous(key: str) -> bool:
     """Return whether a form's letters leave its syllable count open.
 
     Two things open it. A `u` or `i` before a vowel may be a consonant or a nucleus, which is the
-    glide question, and two vowels side by side may be one nucleus or two, which is the synizesis
+    role question, and two vowels side by side may be one nucleus or two, which is the synizesis
     question. The `u` of `qu` is part of the consonant before it and open to neither.
 
     Args:
@@ -403,4 +406,185 @@ def write_counts(mined: MinedCounts, out: Path, origin: str) -> dict[str, Any]:
         json.dumps(manifest, indent=2, sort_keys=True) + '\n', encoding='utf-8'
     )
     return manifest
+
+
+class ScansionsError(Exception):
+    """A scansions artefact omits something the loader refuses to guess."""
+
+
+@dataclass(frozen=True, slots=True)
+class Scansion:
+    """One name form's attested divisions and weights, commonest first, with the evidence."""
+
+    key: str
+    variants: tuple[tuple[tuple[str, ...], str, int], ...]
+    tokens: int
+    share: float
+    source: str = ''
+
+    @property
+    def syllables(self) -> tuple[str, ...]:
+        """Return the standard division's syllables.
+
+        Returns:
+            The syllables of the commonest division the corpus gives the form.
+        """
+        return self.variants[0][0]
+
+    @property
+    def weights(self) -> str:
+        """Return the standard division's weights, all but the last syllable.
+
+        Returns:
+            One ``S`` or ``w`` per covered syllable of the commonest division.
+        """
+        return self.variants[0][1]
+
+    def cuts(self, letters: str) -> tuple[int, ...] | None:
+        """Return the standard division's boundaries, as offsets in *letters*.
+
+        Args:
+            letters: The word's normalised letters.
+
+        Returns:
+            The offsets at which every syllable after the first begins, or None when the entry's
+            division does not describe these letters.
+        """
+        return cuts_of('|'.join(self.syllables), letters)
+
+    def readings(self, letters: str) -> tuple[Reading, ...]:
+        """Return one reading per attested division, the commonest division first.
+
+        A form the corpus scans two ways is offered both, because the line may need either: `Pelei`
+        is `Pē|le|ī` in most of the corpus and `Pē|lei` in the line that needs two syllables, and a
+        standard that could not give way would break the second. Each reading states the lengths
+        of every syllable but its own last, which the word alone cannot settle.
+
+        Args:
+            letters: The word's normalised letters.
+
+        Returns:
+            The readings, in the order the corpus attests them.
+        """
+        out = []
+        for syllables, weights, _ in self.variants:
+            reading = self._reading(letters, syllables, weights)
+            if reading is not None:
+                out.append(reading)
+        return tuple(out)
+
+    def _reading(
+        self, letters: str, syllables: tuple[str, ...], weights: str
+    ) -> Reading | None:
+        """Return one variant's vowel lengths as a lexicon reading.
+
+        Args:
+            letters: The word's normalised letters.
+            syllables: The variant's division.
+            weights: The variant's weights, all but the last syllable.
+
+        Returns:
+            The reading, or None when the division does not describe these letters.
+        """
+        vowels = tuple(
+            index
+            for index, char in enumerate(letters)
+            if char in VOWELS and not (char == 'u' and index and letters[index - 1] == 'q')
+        )
+        lengths = [Length.UNKNOWN] * len(vowels)
+        cuts = cuts_of('|'.join(syllables), letters)
+        if cuts is None:
+            return None
+        spans = list(pairwise((0, *cuts, len(letters))))
+        for index, (start, end) in enumerate(spans[:-1]):
+            if index >= len(weights):
+                break
+            inside = [place for place in vowels if start <= place < end]
+            if not inside:
+                continue
+            mark = weights[index]
+            closed = bool(letters[inside[-1] + 1 : end])
+            if mark == 'w':
+                # A light syllable stays light under either reading of a pair: whether the
+                # first letter heads the syllable or the pair is a nucleus, neither vowel is
+                # long, so both are stated short and the weight does not depend on the role.
+                for place in inside:
+                    lengths[vowels.index(place)] = Length.SHORT
+            elif len(inside) > 1 or not closed:
+                # A heavy open syllable is heavy by its nucleus. State every vowel in the
+                # syllable long, because the same syllable is `ia` when the first letter is a
+                # nucleus and `ja` when it is a glide onset; the weight belongs to the
+                # syllable, not to one of the two possible roles of its first letter.
+                for place in inside:
+                    lengths[vowels.index(place)] = Length.LONG
+        return Reading(
+            lemma=self.key,
+            pos='name',
+            tags=('scansion',),
+            lengths=tuple(lengths),
+            source='names',
+            evidence=self.source,
+            # A scansion the corpus is nearly unanimous about outranks every lexicon reading; one
+            # the corpus itself splits on only ties with the lexicon, because the line may need the
+            # reading the corpus uses less often: Pelei is Pē|lei in the verse that needs two
+            # syllables, and a standard that always won would break it.
+            cost=SCANSION_COST if self.share >= 0.9 else 0,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Scansions:
+    """The standard division and weights the corpus gives each name form."""
+
+    entries: Mapping[str, Scansion]
+
+    def of(self, key: str) -> Scansion | None:
+        """Return the scansion the artefact holds for *key*.
+
+        Args:
+            key: The form's normalised letters.
+
+        Returns:
+            The scansion, or None when the form is not a name the corpus scans.
+        """
+        return self.entries.get(key)
+
+    @classmethod
+    def load(cls, path: Path) -> Scansions:
+        """Read a scansions artefact, empty when the file is not there.
+
+        Args:
+            path: The JSONL file the name miner wrote.
+
+        Returns:
+            The scansions, keyed by the form's normalised letters.
+
+        Raises:
+            ScansionsError: If a record is malformed.
+        """
+        if not path.exists():
+            return cls(entries={})
+        entries: dict[str, Scansion] = {}
+        with path.open(encoding='utf-8') as handle:
+            for number, raw in enumerate(handle, start=1):
+                try:
+                    record = json.loads(raw)
+                    scansion = Scansion(
+                        key=str(record['key']),
+                        variants=tuple(
+                            (
+                                tuple(str(part) for part in variant[0]),
+                                str(variant[1]),
+                                int(variant[2]),
+                            )
+                            for variant in record['variants']
+                        ),
+                        tokens=int(record['tokens']),
+                        share=float(record['share']),
+                        source=str(record.get('source') or ''),
+                    )
+                except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
+                    raise ScansionsError(f'{path}:{number} is malformed: {raw!r}') from error
+                entries[scansion.key] = scansion
+        return cls(entries=entries)
 

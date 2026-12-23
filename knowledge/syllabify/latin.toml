@@ -19,6 +19,15 @@
 # corpus weighs heavy in 0 tokens of the 12 it attests before a word-initial `z`. The spelling is
 # not touched: rewriting x to cs is a stage of its own, and division only needs to know how many
 # consonants there are.
+# A preverb that ends in a vowel or a diphthong may run its vowel into the vowel that begins the
+# stem, so that the two make one heavy syllable instead of shortening in hiatus. Catullus divides
+# praeōp|tā|rit so at 64.120-121, the Lucretian model being DRN 3.1041. The licence names the
+# preverb and is anchored to the head of the word, so no other run of three vowels may coalesce;
+# the syllabifier admits exactly the runs a licence names and leaves every other run apart.
+[[synizesis]]
+letters = "prae"
+source = "Catullus 64.120-121 divide praeōp|tā|rit so; the licence is anchored to the preverb"
+
 # Onsets are listed because the set is short and closed: the inventory below is every
 # cluster that begins a Latin word in the corpus, with the number of words it begins.
 # Clusters attested only at the head of words the source has run together are left out,
@@ -62,11 +71,11 @@ source = "no gold boundary falls inside gu in 1,178,345 words, 2026-11-29"
 
 [[onset]]
 letters = "u"
-source = "the glide reading of u heads a syllable; the corpus prints it v word-initially in 56,012 words, 2026-11-29"
+source = "the consonantal reading of u heads a syllable; the corpus prints it v word-initially in 56,012 words, 2026-11-29"
 
 [[onset]]
 letters = "i"
-source = "the glide reading of i heads a syllable; the corpus prints it j word-initially in 16,500 words, 2026-11-29"
+source = "the consonantal reading of i heads a syllable; the corpus prints it j word-initially in 16,500 words, 2026-11-29"
 [[onset]]
 letters = "b"
 source = "begins 8252 words in gold, 2026-11-29"
@@ -567,7 +576,7 @@ source = "gold shares ggr as 1+2 in 47 of 47 cases, 2026-11-29"
 [[cluster]]
 letters = "gl"
 coda = 0
-source = "a plosive plus liquid, whole or divided (Allen pp. 89-90); gold shares gl as 0+2 in 115 of 115 cases, 2026-11-29"
+source = "gold shares gl as 0+2 in 115 of 115 cases, 2026-11-29; the syllable before it is heavy, since the position table excludes gl from the stop-plus-liquid choice, measured 2026-12-15"
 
 [[cluster]]
 letters = "gm"
@@ -1513,6 +1522,11 @@ source = "gold shares xt as 1+1 in 2028 of 2028 cases, 2026-11-29"
 letters = "xtr"
 coda = 1
 source = "gold shares xtr as 1+2 in 1550 of 1550 cases, 2026-11-29"
+
+[[cluster]]
+letters = "i"
+coda = 1
+source = "the single intervocalic consonantal i stands for a double consonant; the written i closes the preceding syllable, and the second half of the geminate opens the next (Allen, Vox Latina, 2nd edn, 2004, pp. 38-39). The onset reading is not offered: a consonantal i after a vowel is the geminate, while after a consonant it is an onset glide and reaches the boundary by the ordinary onset rule"
 
 [[cluster]]
 letters = "z"

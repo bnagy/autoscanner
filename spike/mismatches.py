@@ -10,7 +10,7 @@ to the end of the line.
 
     /Users/ben/venv/py314/bin/python spike/mismatches.py --limit 10
 
-The scanner's own records come from `spike/scan_aeneid.py`, gold's syllables from the artefact it
+The scanner's own records come from `spike/scan_poems.py`, gold's syllables from the artefact it
 was built from, and pedecerto's from its XML. Nothing here decides anything; it lays out what three
 sources said about one line and leaves the judgement to the reader.
 """
@@ -23,10 +23,12 @@ import json
 import unicodedata
 from collections import Counter
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
-import scan_aeneid as sa
-from gap_marks import Marks, line_key
+import poem_shapes
+import scan_common as sa
+from gap_marks import Marks, add_marks_arguments, line_key
 
 from autoscanner.counts import COUNTS_NAME, Count, Counts
 from autoscanner.evaluate import DIVERGENCES, divergence
@@ -40,6 +42,38 @@ from autoscanner.orthography import KB_ROOT, OrthographyProfiles, load_profile, 
 #: it, so `artefacts/` is gitignored and the file never reaches a commit.
 DEFAULT_REPORT = Path('artefacts/aeneid-gaps.txt')
 
+#: The single syllable each symbol takes when it is not resolved; `x` takes either weight.
+SINGLE: dict[str, str] = {'S': 'S', 'w': 'w', 'R': 'S'}
+
+
+def shape_of(label: str) -> str:
+    """Return the shape in data for a corpus line label.
+
+    Args:
+        label: The line meter label gold gives the line.
+
+    Returns:
+        The shape name, or the label itself when the labels table does not rename it.
+    """
+    return poem_shapes.label_shape(label.lower()) or label
+
+
+def _patterns_for(shape: str) -> tuple[tuple[str, ...], ...]:
+    """Return the declared report patterns for a shape.
+
+    Args:
+        shape: The shape name the line is scanned as.
+
+    Returns:
+        One or more patterns, each one symbol per template position, or nothing when the shape has
+        no pattern to show.
+    """
+    settings = poem_shapes.load_settings()
+    templates = settings.get('report_template') or {}
+    if isinstance(templates, dict) and shape in templates:
+        return tuple(tuple(piece.strip()) for piece in str(templates[shape]).split('|'))
+    return ()
+
 
 def gap_path(work: str) -> Path:
     """Return where a report about *work* is written.
@@ -51,6 +85,97 @@ def gap_path(work: str) -> Path:
         The path under `artefacts/`, which is gitignored because a report quotes its oracle.
     """
     return Path('artefacts') / f'{sa.slug(work)}-gaps.txt'
+
+
+def _fit_template(
+    weights: str, pattern: tuple[str, ...], pair_x: frozenset[int] = frozenset()
+) -> tuple[str, ...] | None:
+    """Return the template symbol under each weight, or None when the pattern does not fit.
+
+    A resolved position takes two light syllables; the second is marked with a middle dot so the
+    shape row stays under the syllables it belongs to. An `x` takes a resolution only where the
+    shape licenses it, which is the positions in *pair_x*; every `R` may be resolved.
+
+    Args:
+        weights: The line's weights, one character per syllable.
+        pattern: The template symbols, one per position.
+        pair_x: The positions, counted from zero, where an `x` may take two lights.
+
+    Returns:
+        One symbol per syllable, or None when the weights do not fill the template.
+    """
+
+    @cache
+    def walk(position: int, index: int) -> tuple[str, ...] | None:
+        if index == len(weights):
+            return () if position == len(pattern) else None
+        if position == len(pattern):
+            return None
+        need = pattern[position]
+        if need == 'x' or weights[index] == SINGLE.get(need):
+            rest = walk(position + 1, index + 1)
+            if rest is not None:
+                return (need, *rest)
+        takes_pair = need == 'R' or (need == 'x' and position in pair_x)
+        if (
+            takes_pair
+            and index + 1 < len(weights)
+            and weights[index] == 'w'
+            and weights[index + 1] == 'w'
+        ):
+            rest = walk(position + 1, index + 2)
+            if rest is not None:
+                return (need, '\u00b7', *rest)
+        return None
+
+    return walk(0, 0)
+
+
+def _shape_symbols(shape: str, weights: str) -> tuple[str, ...]:
+    """Return the shape's symbols for the sounded syllables of a line.
+
+    Args:
+        shape: The shape name the line is scanned as.
+        weights: The line's weights, one character per syllable.
+
+    Returns:
+        One symbol per sounded syllable, or a row of blanks when the shape has no pattern; when
+        no pattern fits exactly, the first pattern is handed out in order as the target it is.
+    """
+    patterns = _patterns_for(shape)
+    if not patterns:
+        return tuple('' for _ in weights)
+    table = poem_shapes.load_settings().get('pair_x') or {}
+    values = table.get(shape, []) if isinstance(table, dict) else []
+    pair_x = frozenset(int(value) for value in values)
+    for pattern in patterns:
+        fitted = _fit_template(weights, pattern, pair_x)
+        if fitted is not None:
+            return fitted
+    pattern = patterns[0]
+    return tuple(pattern[index] if index < len(pattern) else '' for index in range(len(weights)))
+
+
+def _shape_row(
+    columns: list[tuple[int | None, int | None]],
+    symbols: tuple[str, ...],
+    width: int,
+) -> str:
+    """Return the aligned shape row for a line's columns.
+
+    Args:
+        columns: The line's columns, as `_columns` built them.
+        symbols: One template symbol per cell of the scanner's reading.
+        width: The column width for this line.
+
+    Returns:
+        The row, with a blank where the scanner has no syllable in the column.
+    """
+    out = []
+    for column in columns:
+        index = column[0]
+        out.append(f'{(symbols[index] if index is not None else ""):<{width}}')
+    return ''.join(out).rstrip()
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,6 +213,8 @@ class Record:
     ped_removed: tuple[str, ...] = ()
     licences: tuple[str, ...] = ()
     evidence: tuple[str, ...] = ()
+    meter: str = ''
+    shape: str = ''
 
 
 def _strip(text: str) -> str:
@@ -403,6 +530,32 @@ def _row(
     return ''.join(marks).rstrip(), ''.join(texts).rstrip()
 
 
+def _column_state(mine: Cell | None, other: Cell | None) -> str:
+    """Return how one column reads: agreement, disagreement, or a syllable only one source has.
+
+    Args:
+        mine: The scanner's syllable in the column, or None.
+        other: The oracle's syllable in the column, or None.
+
+    Returns:
+        ``=`` where the marks agree, ``!`` where they do not, and ``+`` or ``-`` where only one
+        source holds a syllable.
+    """
+    if mine is None and other is None:
+        return ' '
+    if mine is None:
+        return '+'
+    if other is None:
+        return '-'
+    if mine.removed and other.removed:
+        return '='
+    if mine.removed or other.removed:
+        return '!'
+    if other.mark == 'x' or mine.mark == other.mark:
+        return '='
+    return '!'
+
+
 def _diff(
     columns: list[tuple[int | None, int | None]],
     ours: tuple[Cell, ...],
@@ -427,29 +580,121 @@ def _diff(
     for column in columns:
         mine = ours[column[0]] if column[0] is not None else None
         other = theirs[column[slot]] if column[slot] is not None else None
-        if mine is None and other is None:
-            continue
-        if mine is None:
-            mark = '+'
-        elif other is None:
-            mark = '-'
-        elif mine.removed and other.removed:
-            mark = '='
-        elif mine.removed or other.removed:
-            mark = '!'
-        elif other.mark == 'x' or mine.mark == other.mark:
-            mark = '='
-        else:
-            mark = '!'
-        out.append(f'{mark:<{width}}')
+        out.append(f'{_column_state(mine, other):<{width}}')
     return ''.join(out).rstrip()
+
+
+def _running_counts(
+    cells: tuple[Cell, ...], words: list[tuple[int, int]]
+) -> list[int]:
+    """Return the number of weight-bearing cells up to and including each word.
+
+    Args:
+        cells: One source's cells, in order.
+        words: The range each word occupies, as `_split_words` gives them.
+
+    Returns:
+        One cumulative count per word.
+    """
+    out = []
+    total = 0
+    for first, last in words:
+        total += sum(1 for cell in cells[first : last + 1] if not cell.removed)
+        out.append(total)
+    return out
+
+
+def _elided_here(
+    cells: tuple[Cell, ...], words: list[tuple[int, int]], boundary: int
+) -> bool:
+    """Return whether a removed cell stands at one side of a word boundary.
+
+    Args:
+        cells: One source's cells, in order.
+        words: The range each word occupies.
+        boundary: The index of the word the boundary follows.
+
+    Returns:
+        True when the word before or after the boundary holds an elided syllable.
+    """
+    for index in (boundary, boundary + 1):
+        if index < len(words):
+            first, last = words[index]
+            if any(cell.removed for cell in cells[first : last + 1]):
+                return True
+    return False
+
+
+def agrees(ours: tuple[Cell, ...], gold: tuple[Cell, ...]) -> bool:
+    """Return whether a scan agrees with gold, with the line-final weight free.
+
+    Two scans agree when they hold the same number of weight-bearing syllables, put the same
+    weight on every position but the last, and give each word the same number of positions —
+    except at a boundary where a syllable elided, and except for a hypermetric syllable outside
+    the template, which a gold line that stays within the template does not carry. An elision of a
+    host's final vowel and a prodelision of the next word's initial vowel scan the same verse and
+    differ only in which word loses a letter, as ``difficil(e) est`` and ``difficile (e)st`` do,
+    so an elided syllable may move a position across the boundary it stands at. The last position
+    of a verse is an anceps, so its weight alone may differ, whichever syllable the division puts
+    there.
+
+    Args:
+        ours: The scanner's cells.
+        gold: Gold's cells.
+
+    Returns:
+        True when nothing differs but, at most, the weight of the final syllable and the word a
+        syllable elided at a boundary belongs to.
+    """
+    if ours and ours[-1].mark == '?' and ours[-1].end:
+        # The syllable outside the template is a hypermetric licence. A gold line that stays
+        # inside the template does not carry it, so the licence is not a disagreement; drop it
+        # and let the word it followed end where the template ends.
+        live_ours = sum(1 for cell in ours if not cell.removed)
+        live_gold = sum(1 for cell in gold if not cell.removed)
+        if live_ours == live_gold + 1:
+            prior = ours[-2] if len(ours) > 1 else None
+            ours = ours[:-1]
+            if prior is not None and not prior.end:
+                ours = (
+                    *ours[:-1],
+                    Cell(text=prior.text, mark=prior.mark, end=True, removed=prior.removed),
+                )
+    if sum(1 for cell in ours if not cell.removed) != sum(1 for cell in gold if not cell.removed):
+        return False
+    ours_words = _split_words(ours)
+    gold_words = _split_words(gold)
+    if len(ours_words) != len(gold_words):
+        return False
+    mine_counts = _running_counts(ours, ours_words)
+    theirs_counts = _running_counts(gold, gold_words)
+    for index, (mine, theirs) in enumerate(zip(mine_counts, theirs_counts, strict=True)):
+        if mine == theirs:
+            continue
+        if index == len(mine_counts) - 1:
+            # The totals must agree: an elision may move a position across a boundary, not add one.
+            return False
+        if not (
+            _elided_here(ours, ours_words, index) or _elided_here(gold, gold_words, index)
+        ):
+            return False
+    mine = [cell for cell in ours if not cell.removed]
+    theirs = [cell for cell in gold if not cell.removed]
+    if len(mine) != len(theirs):
+        return False
+    for index, (left, right) in enumerate(zip(mine, theirs, strict=True)):
+        if left.mark != right.mark and index != len(mine) - 1:
+            return False
+    return True
 
 
 def ours_cells(record: dict[str, object]) -> tuple[Cell, ...]:
     """Return the scanner's syllables as cells, with what it elides shown in place.
 
     The elided syllable is always the word's last, so its residual goes after the syllables that
-    survive it and carries the word's end marker.
+    survive it and carries the word's end marker. A hypermetric parse leaves one syllable outside
+    the template and hands it to the next verse; that syllable is recorded apart from the words,
+    so it is shown in the same bracketed form and given a column of its own.
 
     Args:
         record: One line's record from the scanner's JSONL.
@@ -470,15 +715,35 @@ def ours_cells(record: dict[str, object]) -> tuple[Cell, ...]:
             suffix = '\u00b7' if end else ''
             out.append(Cell(text=cleaned[index] + suffix, mark=mark, end=end))
         if elision is not None:
-            lost = _elided_text(str(elision['onset']), str(elision['residual'])) + '\u00b7'
-            out.append(Cell(text=lost, mark=' ', end=True, removed=True))
+            if str(elision['kind']) == 'prodelision':
+                # The word loses its initial vowel and keeps the rest: `est` prints `(e)st`, with
+                # the bracket around what is gone and the surviving letters after it.
+                plain = _strip(str(word['text'])) or str(word['text'])
+                lost = str(elision['residual'])
+                survives = plain[len(lost) :] if plain.lower().startswith(lost.lower()) else ''
+                lost_text = f'({lost}){survives}'
+            else:
+                lost_text = _elided_text(str(elision['onset']), str(elision['residual']))
+            out.append(Cell(text=lost_text + '\u00b7', mark=' ', end=True, removed=True))
+    extra = str(record.get('extra') or '')
+    if extra:
+        if out and out[-1].end:
+            # The syllable outside the template follows the line's last word, so it belongs to
+            # that word rather than standing as one of its own.
+            last = out[-1]
+            out[-1] = Cell(text=last.text.removesuffix('\u00b7'), mark=last.mark, end=False)
+        # It is a syllable of the line, not an elision: a gold line with the longer template
+        # carries it as its final position, whose weight is the free anceps. The mark is unknown
+        # because the template did not place it, and the comparison leaves the last position free.
+        cleaned = _strip(extra) or extra
+        out.append(Cell(text=cleaned + '\u00b7', mark='?', end=True))
     return tuple(out)
 
 
 
 #: What a word's own letters propose, as a hint beside the artefacts' silence.
 HINTS: dict[str, str] = {
-    'glide': 'a u or i before a vowel, which the reading may take as a consonant',
+    'consonant': 'a u or i before a vowel, which the reading may take as a consonant',
     'pair': 'two vowels side by side, which the reading may take as one nucleus',
 }
 
@@ -490,7 +755,7 @@ def _classify(word: str) -> str:
         word: The word as printed.
 
     Returns:
-        ``glide``, ``pair`` or ``settled``.
+        ``consonant``, ``pair`` or ``settled``.
     """
     from autoscanner.text import VOWELS
 
@@ -502,7 +767,7 @@ def _classify(word: str) -> str:
         if following not in VOWELS:
             continue
         if char in 'iu':
-            return 'glide'
+            return 'consonant'
         if char in VOWELS:
             return 'pair'
     return 'settled'
@@ -536,6 +801,81 @@ def held(
     if there:
         return 'names'
     return 'neither'
+
+
+@dataclass(frozen=True, slots=True)
+class Verdict:
+    """One line's agreement with the two oracles, as the report counts it."""
+
+    gold_ok: bool
+    ped_ok: bool
+    forgiven: bool
+
+
+def tally(
+    counters: Counter[str],
+    record: dict[str, object],
+    line: Line | None,
+    second: str,
+    profiles: OrthographyProfiles,
+    counts: Counts | None,
+    names: Counts | None,
+) -> Verdict:
+    """Count one line's agreement with gold and pedecerto, and return which way it went.
+
+    The counters are the ones :func:`summary` prints, so the page and the text report cannot
+    disagree about a figure. Whichever lines the caller counts is its own decision: the text
+    report leaves the review's marked lines out before it gets here, and the page counts the
+    whole scan.
+
+    Args:
+        counters: The run's counters, updated in place.
+        record: One line's record from the scanner's JSONL.
+        line: Gold's line, or None when the artefact holds none for this key.
+        second: Pedecerto's marks for the line, or '' when it has none.
+        profiles: The orthographies words are read in.
+        counts: The counts artefact the run read, or None.
+        names: The names artefact the run read, or None.
+
+    Returns:
+        The line's verdict: exact agreement with gold, agreement with pedecerto, and whether the
+        difference is the one vowel pair the corpus divides either way.
+    """
+    counters[f'status:{record["status"]}'] += 1
+    ours = ''.join(str(word['weights']) for word in record['words'])
+    gold = str(record['gold']['marks'])
+    gold_ok = (
+        agrees(ours_cells(record), gold_cells(line)) if line is not None else sa.agree(ours, gold)
+    )
+    ped_ok = bool(second) and sa.agree(ours, second)
+    forgiven = (not gold_ok) and _forgiven(record)
+    golded = gold_ok or forgiven
+    counters['agree_gold_exact'] += gold_ok
+    counters['agree_gold'] += golded
+    counters['agree_ped'] += ped_ok
+    counters['forgiven'] += forgiven
+    if golded and ped_ok:
+        counters['line:both'] += 1
+    elif golded:
+        counters['line:gold'] += 1
+    elif ped_ok:
+        counters['line:ped'] += 1
+    elif sa.agree(gold, second):
+        counters['error'] += 1
+    else:
+        counters['oracle_quarrel'] += 1
+    if not gold_ok:
+        kind, index = divergence(record)
+        if forgiven:
+            counters['first:forgiven'] += 1
+        else:
+            counters['first:' + kind] += 1
+            if index is not None:
+                words = record['words']
+                assert isinstance(words, list)
+                blame = str(words[index]['text'])
+                counters['held:' + held(blame, profiles, counts, names)] += 1
+    return Verdict(gold_ok=gold_ok, ped_ok=ped_ok, forgiven=forgiven)
 
 
 def _marks(sequence: str) -> str:
@@ -603,9 +943,12 @@ def evidence_of(
     word = words[index]
     other = str(theirs[index]) if index < len(theirs) else ''
     text = str(word['text'])
+    mine = str(word['weights'])
+    if index == len(words) - 1 and record.get('extra'):
+        mine += '?'
     out = [
         f'  diverge {_label(kind)}, at word {index + 1} of {len(words)}',
-        f'  word    {text}   ours {_marks(str(word["weights"]))}, gold {_marks(other)}',
+        f'  word    {text}   ours {_marks(mine)}, gold {_marks(other)}',
     ]
     key = normalise(text, profiles.for_text(text)).normalised
     for name, source in (('counts', counts), ('names', names)):
@@ -633,6 +976,44 @@ def _counted(cells: tuple[Cell, ...]) -> int:
     return sum(1 for cell in cells if not cell.removed)
 
 
+def _syllables(cells: tuple[Cell, ...]) -> str:
+    """Return how many syllables a source holds, and how many take no position.
+
+    Args:
+        cells: The source's cells.
+
+    Returns:
+        The count, with the number that take no position in brackets when there is one.
+    """
+    outside = sum(1 for cell in cells if cell.removed)
+    return str(len(cells)) if not outside else f'{len(cells)} ({outside} elided)'
+
+
+def meter_of(record: dict[str, object], label: str) -> str:
+    """Return what a block says about the meter its line was parsed as.
+
+    A hypermetric line is one whose parse holds a syllable more than the template it matched, so
+    the template's own length is what makes the status readable: the pentameter that took
+    ``supplicium`` at 116.8 is a ten-position variant with one syllable outside it.
+
+    Args:
+        record: One line's record from the scanner's JSONL.
+        label: The meter the run chose for the line.
+
+    Returns:
+        The meter's name, the positions the matched template holds, and any syllable outside it.
+    """
+    feet = record.get('feet') or ()
+    positions = len(feet) if isinstance(feet, (list, tuple)) else 0
+    outside = 1 if record.get('extra') else 0
+    text = label
+    if positions:
+        text += f'   template {positions} positions'
+    if outside:
+        text += f', {outside} syllable outside'
+    return text
+
+
 def render(record: Record) -> list[str]:
     """Return the report lines for one line of verse.
 
@@ -649,13 +1030,23 @@ def render(record: Record) -> list[str]:
     head = f'\u2500\u2500 {record.book}.{record.number} '
     out = [head + '\u2500' * max(0, 76 - len(head))]
     out.append(
-        f'  status  {record.status}   syllables ours {_counted(record.ours)}'
-        f', gold {_counted(record.gold)}, pedecerto {_counted(record.ped or ())}'
+        f'  status  {record.status}   syllables ours {_syllables(record.ours)}'
+        f', gold {_syllables(record.gold)}, pedecerto {_syllables(record.ped or ())}'
     )
     out.append(f'  line    {record.text}')
+    columns = _columns(record.ours, record.gold)
+    if record.shape:
+        weights = ''.join(
+            cell.mark for cell in record.ours if not cell.removed and cell.mark in ('S', 'w')
+        )
+        fitted = iter(_shape_symbols(record.shape, weights))
+        symbols = tuple(
+            next(fitted) if not cell.removed and cell.mark in ('S', 'w') else ' '
+            for cell in record.ours
+        )
+        out.append(f'  {"shape":<7} {_shape_row(columns, symbols, width)}')
     if record.status == 'unscannable':
         out.append('  note    no parse exists; the cells below are each word\'s cheapest reading')
-    columns = _columns(record.ours, record.gold)
     for name, cells, slot in (('ours', record.ours, 0), ('gold', record.gold, 1)):
         if not cells:
             out.append(f'  {name:<7} (none)')
@@ -664,6 +1055,8 @@ def render(record: Record) -> list[str]:
         out.append(f'  {name:<7} {marks}')
         out.append(f'  {"":<7} {texts}')
     out.append(f'  {"vs gold":<7} {_diff(columns, record.ours, record.gold, 1, width)}')
+    if record.meter:
+        out.append(f'  {"meter":<7} {record.meter}')
     out.extend(record.evidence)
     if record.ped is not None:
         # Pedecerto gives a word's slot count and not its syllables, so its cells are cut evenly
@@ -824,17 +1217,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument('--counts', type=Path, default=None, help='counts artefact directory')
     parser.add_argument('--names', type=Path, default=None, help='names artefact directory')
-    parser.add_argument(
-        '--marks',
-        type=Path,
-        default=None,
-        help='the review marks beside the scan, `artefacts/<scan>.marks.json` by default',
-    )
-    parser.add_argument(
-        '--grammar',
-        action='store_true',
-        help='read the grammar-only lines again, leaving only the gold errors out',
-    )
+    add_marks_arguments(parser)
     args = parser.parse_args(argv)
     marks = Marks.open(args.marks)
 
@@ -869,6 +1252,7 @@ def main(argv: list[str] | None = None) -> int:
     ped_seq = {key: ''.join(word.marks for word in words) for key, words in ped.items()}
 
     key_by_line: dict[tuple[str, str], str] = {}
+    gold_lines: dict[tuple[str, str], Line] = {}
     with (args.artefact / 'gold.jsonl').open(encoding='utf-8') as handle:
         for raw in handle:
             record = json.loads(raw)
@@ -876,6 +1260,7 @@ def main(argv: list[str] | None = None) -> int:
             if not sa.is_work(poem, args.author, args.work):
                 continue
             key = (sa.book_of(poem), str(record['line']['number']))
+            gold_lines[key] = Line.from_dict(record['line'])
             key_by_line[key] = line_key(
                 args.author, str(poem.get('work')), str(poem.get('number')), key[1]
             )
@@ -892,64 +1277,21 @@ def main(argv: list[str] | None = None) -> int:
         for raw in handle:
             record = json.loads(raw)
             key = (str(record['book']), str(record['line']))
-            ours = ''.join(str(word['weights']) for word in record['words'])
-            gold = str(record['gold']['marks'])
             second = ped_seq.get(key, '')
             counters['lines'] += 1
-            key = (str(record['book']), str(record['line']))
             if marks.excluded(key_by_line.get(key) or '', args.grammar):
                 counters['marked'] += 1
                 continue
-            counters[f'status:{record["status"]}'] += 1
-            gold_ok = sa.agree(ours, gold)
-            ped_ok = bool(second) and sa.agree(ours, second)
-            forgiven = (not gold_ok) and _forgiven(record)
-            golded = gold_ok or forgiven
-            counters['agree_gold_exact'] += gold_ok
-            counters['agree_gold'] += golded
-            counters['agree_ped'] += ped_ok
-            counters['forgiven'] += forgiven
-            if golded and ped_ok:
-                counters['line:both'] += 1
-            elif golded:
-                counters['line:gold'] += 1
-            elif ped_ok:
-                counters['line:ped'] += 1
-            elif sa.agree(gold, second):
-                counters['error'] += 1
-            else:
-                counters['oracle_quarrel'] += 1
-            if not gold_ok:
-                kind, index = divergence(record)
-                if forgiven:
-                    counters['first:forgiven'] += 1
-                else:
-                    counters['first:' + kind] += 1
-                    if index is not None:
-                        words = record['words']
-                        assert isinstance(words, list)
-                        blame = str(words[index]['text'])
-                        counters['held:' + held(blame, profiles, counts, names)] += 1
+            line = gold_lines.get(key)
+            verdict = tally(counters, record, line, second, profiles, counts, names)
             wanted = key in named if named else {
-                'both': not (gold_ok and ped_ok),
-                'gold': not gold_ok,
-                'ped': not ped_ok,
-                'neither': not (gold_ok or ped_ok) and not forgiven,
+                'both': not (verdict.gold_ok and verdict.ped_ok),
+                'gold': not verdict.gold_ok,
+                'ped': not verdict.ped_ok,
+                'neither': not (verdict.gold_ok or verdict.ped_ok) and not verdict.forgiven,
             }[args.kind]
             if wanted and len(chosen) < room:
                 chosen.append(record)
-
-    wanted_keys = {(str(record['book']), str(record['line'])) for record in chosen}
-    gold_lines: dict[tuple[str, str], Line] = {}
-    with (args.artefact / 'gold.jsonl').open(encoding='utf-8') as handle:
-        for raw in handle:
-            record = json.loads(raw)
-            poem = record['poem']
-            if not sa.is_work(poem, args.author, args.work):
-                continue
-            key = (sa.book_of(poem), str(record['line']['number']))
-            if key in wanted_keys:
-                gold_lines[key] = Line.from_dict(record['line'])
 
     header = [
         f'  scan      {args.scan}  (written {_when(args.scan)})',
@@ -979,6 +1321,7 @@ def main(argv: list[str] | None = None) -> int:
                     ped_removed=ped_removed,
                     licences=tuple(record.get('licences') or ()),
                     evidence=evidence_of(record, profiles, counts, names),
+                    shape=str(record.get('shape') or shape_of(gold_lines[key].meter)),
                 )
             )
         )

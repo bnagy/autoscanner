@@ -2,8 +2,8 @@
 
 The corpus spells a consonantal `i` or `u` as `j` or `v`, so the spelling states the role the
 scanner has to recover once it folds the two letters together. This counts only the occurrences
-where the division leaves the role open: the pair joined inside one heavy syllable, where it could
-be a diphthong or a glide. A pair the division parts has a nucleus for its first letter, and a
+where the division leaves the role open: a pair joined inside one heavy syllable, where the first
+letter could be a consonant. A pair the division parts has a nucleus for its first letter, and a
 joined pair in a light syllable cannot be a diphthong, so neither is evidence about the choice. The
 counts are per letter and per position, at the head of a word and inside it.
 

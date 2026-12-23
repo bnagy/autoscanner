@@ -1,0 +1,10 @@
+# Vergil, Aeneid: all books are dactylic hexameter.
+
+[work]
+author = "Vergil"
+title = "Aeneid"
+
+[[poem]]
+numbers = ["1"]
+structure = "dactylic_hexameter"
+source = "gold labels every Aeneid line hexameter; the books share poem number 1"
