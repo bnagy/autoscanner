@@ -25,6 +25,7 @@ from autoscanner.quantity import (
     PositionRules,
     QuantityError,
     Reading,
+    WeightReading,
     load_position_rules,
     rank_of,
     structure,
@@ -402,12 +403,12 @@ def test_wiktionary_outranks_lewis_and_short(
 
 
 def test_collatinus_ranks_behind_the_bundled_sources() -> None:
-    """The live source pays three, behind Wiktionary and Lewis & Short."""
-    reading = Reading(
+    """The live weight source pays three, behind Wiktionary and Lewis & Short."""
+    reading = WeightReading(
         lemma='rosa',
         pos='noun',
         tags=(),
-        lengths=(Length.SHORT, Length.SHORT),
+        weights=(Weight.SHORT, Weight.SHORT),
         source='collatinus',
     )
     assert rank_of(reading) == 3

@@ -39,7 +39,7 @@ from pathlib import Path
 
 import audit
 from accusative_is import AccusativeIsLexicon
-from collatinus_source import CollatinusLexicon, WithCollatinus, default_lookup
+from collatinus_source import CollatinusLexicon, default_lookup
 from corrections import CorrectedLexicon, Corrections
 from divisions import Divisions, StatedDivisions
 from finals import Finals, FinalsLexicon
@@ -102,8 +102,12 @@ from autoscanner.orthography import (
 from autoscanner.quantity import (
     Length,
     Lexicon,
+    NucleusKind,
     PositionRules,
+    Weighting,
+    WeightReading,
     load_position_rules,
+    rank_of,
     weight_options,
     weightings,
 )
@@ -349,10 +353,11 @@ def reader(settings: ReaderSettings) -> tuple[Reader, Informed | None]:
         entries.update(Counts.load(settings.counts / COUNTS_NAME).entries)
     base_lexicon = Lexicon.load(settings.lexicon / 'lexicon.jsonl')
     settled: object = base_lexicon
-    if settings.collatinus_lookup is not None:
-        settled = WithCollatinus(
-            base_lexicon, CollatinusLexicon(settings.collatinus_lookup)
-        )
+    weight_source = (
+        CollatinusLexicon(settings.collatinus_lookup)
+        if settings.collatinus_lookup is not None
+        else None
+    )
     if settings.rules:
         settled = LexiconRules(settled)
     prefix_path = KB_ROOT / 'quantity' / 'prefixes.toml'
@@ -416,6 +421,7 @@ def reader(settings: ReaderSettings) -> tuple[Reader, Informed | None]:
             Scansions.load(settings.names / SCANSIONS_NAME) if settings.names is not None else None
         ),
         licences=load_licences(KB_ROOT / 'exceptions.toml'),
+        weight_source=weight_source,
     )
     return scan_reader, informed
 
@@ -771,6 +777,7 @@ class Reader:
         soft_position: int = 0,
         correption: bool = False,
         licences: Mapping[str, tuple[Licence, ...]] | None = None,
+        weight_source: object | None = None,
     ) -> None:
         """Store the knowledge a reading is built from.
 
@@ -797,6 +804,7 @@ class Reader:
                 consonants is a continuant, or 0 to forbid the reading.
             correption: Whether a final long syllable may be shortened before a following vowel.
             licences: The licensed alternative scansions read from the exceptions file.
+            weight_source: A live source of syllable-weight readings, or None when none is used.
         """
         self.profiles = profiles
         self.rules = rules
@@ -815,6 +823,7 @@ class Reader:
         self.strict_onsets = strict_onsets
         self.soft_position = soft_position
         self.correption = correption
+        self.weight_source = weight_source
         self._index = _LexiconIndex(enclitics.SetIndex(lexicon.entries), lexicon)
         self._cache: dict[str, tuple[Reading, ...]] = {}
 
@@ -844,6 +853,11 @@ class Reader:
             if entry is not None and (text[:1].isupper() or len(entry.syllables) >= 5):
                 scansion = entry
         word_evidence = self.lexicon.readings(word.normalised)
+        weight_evidence: tuple[WeightReading, ...] = (
+            self.weight_source.readings(word.normalised)  # type: ignore[attr-defined]
+            if self.weight_source is not None
+            else ()
+        )
         evidence = word_evidence
         out: list[Reading] = []
         lattice = divisions(
@@ -953,14 +967,58 @@ class Reader:
                 division_cost = 0 if id(division) in scansion_divisions else max(
                     division.cost - _role_waiver(word, division, fits, self.rules), 0
                 )
-                for weighting in weightings(
-                    word,
-                    division,
-                    division_view,
-                    self.position,
-                    consonants=hard,
-                    soft_position=self.soft_position,
-                ):
+                native_weightings = list(
+                    weightings(
+                        word,
+                        division,
+                        division_view,
+                        self.position,
+                        consonants=hard,
+                        soft_position=self.soft_position,
+                    )
+                )
+                entries: list[tuple[Weighting, bool]] = [
+                    (weighting, False) for weighting in native_weightings
+                ]
+                if weight_evidence and native_weightings:
+                    template = native_weightings[0]
+                    for reading in weight_evidence:
+                        if len(reading.weights) != len(template.syllables):
+                            continue
+                        weighted_syllables = tuple(
+                            replace(
+                                syllable,
+                                nucleus=replace(
+                                    syllable.nucleus,
+                                    length=(
+                                        Length.UNKNOWN
+                                        if syllable.nucleus.kind is NucleusKind.VOWEL
+                                        else syllable.nucleus.length
+                                    ),
+                                    evidence=reading.evidence or 'weight-reading',
+                                ),
+                                weight=weight,
+                                cost=0,
+                                rules=('weight-reading',),
+                            )
+                            for syllable, weight in zip(
+                                template.syllables, reading.weights, strict=True
+                            )
+                        )
+                        entries.append(
+                            (
+                                Weighting(
+                                    syllables=weighted_syllables,
+                                    cost=rank_of(reading) + reading.cost,
+                                    rules=(
+                                        f'{reading.lemma}:{reading.pos}',
+                                        'weight-reading',
+                                    ),
+                                ),
+                                True,
+                            )
+                        )
+                for weighting, weighted_reading in entries:
                     weighting = self.positions.override(word.normalised, weighting)
                     penalty = 0
                     charged: tuple[str, ...] = ()
@@ -986,13 +1044,17 @@ class Reader:
                         # boundaries, and a boundary one side draws and the other does not is
                         # what it costs. A stated division is the lexicon's, not a guess.
                         penalty += prices.DIVISION_PENALTY * len(set(division.cuts) ^ set(recorded))
-                    silence = _silence(weighting.syllables)
+                    silence = 0 if weighted_reading else _silence(weighting.syllables)
                     # Every weighting of a word whose evidence is silent owes the flat charge,
                     # and has its own per-syllable charges taken back, so that silence is paid
                     # once for the word and cannot decide how long it is. A weighting that fell
                     # back to silence of its own owes the same, since there the per-syllable
                     # charge is all there is.
-                    charge = prices.SILENT_WORD_COST if silence or owed else 0
+                    charge = (
+                        0
+                        if weighted_reading
+                        else prices.SILENT_WORD_COST if silence or owed else 0
+                    )
                     rules = (
                         (*weighting.rules, *charged, f'clitic:{split.tag}')
                         if split
@@ -1476,12 +1538,24 @@ class Reader:
             True,
             soft_position=self.soft_position,
         )
+        stated = last.weight if 'weight-reading' in reading.rules else Weight.UNKNOWN
+        if stated is not Weight.UNKNOWN:
+            matching = tuple(option for option in weights if option[0] is stated)
+            if matching:
+                weights = tuple(
+                    (
+                        weight,
+                        0 if tag == 'unknown-vowel' else extra,
+                        'weight-reading' if tag == 'unknown-vowel' else tag,
+                    )
+                    for weight, extra, tag in matching
+                )
         if (
             self.correption
             and soft
             and reading.elidable
             and not last.coda
-            and last.nucleus.length is Length.LONG
+            and (last.nucleus.length is Length.LONG or stated is Weight.LONG)
             and all(weight is not Weight.SHORT for weight, _, _ in weights)
         ):
             # A final long vowel or diphthong may be shortened before a following vowel in hiatus

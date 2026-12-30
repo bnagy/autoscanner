@@ -9,13 +9,10 @@ epode shapes price the heavy reading at each anceps, which is the meter's tiebre
 other kind, a lexical preference for the short ending, and it is off by default because the
 metrical price already settles the choice.
 
-This view charges the long ending where a form's readings from one source agree on every vowel
-before the final one and differ in the final vowel's length. Each source is judged on its own, so a
-live source whose penult differs cannot switch off the preference for the bundled source's pair;
-`tonantis` is the case, where Collatinus offers a long penult beside Wiktionary's short one. The
-rule it tests is the one the citation form states: with nothing else to go on, the ending that is
-short is the unmarked one, so it is free and the long one pays. That is a preference rather than
-evidence, and it is recorded as one.
+This view charges the long ending where a form's readings disagree only in the length of the final
+vowel. The rule it tests is the one the citation form states: with nothing else to go on, the ending
+that is short is the unmarked one, so it is free and the long one pays. That is a preference rather
+than evidence, and it is recorded as one.
 
 Three tests decide whether a form's readings are one word, and `RULE` picks between them. The first
 counts lemmas, after folding marks (`hīc` with `hic`, `sĕd` with `sēd`) and setting aside the rows
@@ -163,65 +160,6 @@ class LemmaSupportLexicon(LexiconView):
         )
 
 
-def _charge_final(
-    base: tuple[Reading, ...],
-    key: str,
-    charge: float,
-    shares: LemmaShares | None,
-) -> tuple[Reading, ...]:
-    """Return one source's readings with its long final vowels charged where the rule applies.
-
-    Args:
-        base: One source's readings for the spelling.
-        key: The spelling's normalised letters.
-        charge: What a qualifying long final vowel pays.
-        shares: The lemma-share table, or None.
-
-    Returns:
-        The source's readings, with the qualifying long finals charged.
-    """
-    if len(base) < 2:
-        return base
-    readings = base
-    chosen = False
-    family = True
-    if shares is not None:
-        dominant = shares.dominant(key)
-        if dominant is not None:
-            mine = tuple(
-                reading
-                for reading in base
-                if _lemma(reading.lemma) == dominant.lemma and reading.pos == dominant.pos
-            )
-            if mine:
-                readings = mine
-                chosen = True
-                family = all(
-                    _lemma(reading.lemma) == dominant.lemma or _tags(reading) & VARIANTS
-                    for reading in base
-                )
-    shaped = [reading.lengths for reading in readings if reading.lengths]
-    if len(shaped) != len(readings) or len({len(lengths) for lengths in shaped}) != 1:
-        return readings if chosen and family else base
-    final = [lengths[-1] for lengths in shaped]
-    if Length.LONG not in final or Length.SHORT not in final:
-        return readings if chosen and family else base
-    agreed = len({lengths[:-1] for lengths in shaped}) == 1
-    one = chosen or len(_heads(base, key)) <= 1
-    if RULE == 'lemma' and not one:
-        return base
-    if RULE == 'agree' and not agreed:
-        return base
-    if RULE == 'both' and not (one and agreed):
-        return base
-    return tuple(
-        replace(reading, cost=reading.cost + charge)
-        if reading.lengths and reading.lengths[-1] is Length.LONG
-        else reading
-        for reading in readings
-    )
-
-
 @dataclass(frozen=True, slots=True)
 class LemmaFinalLexicon(LexiconView):
     """A lexicon that charges a lone lemma's long final vowel and leaves the short one free."""
@@ -230,28 +168,57 @@ class LemmaFinalLexicon(LexiconView):
     shares: LemmaShares | None = None
 
     def readings(self, key: str) -> tuple[Reading, ...]:
-        """Return the readings, with long final vowels charged one source at a time.
-
-        Each source's readings are judged on their own, so a live source whose earlier vowel
-        differs cannot switch off the preference for the bundled source's short-final pair. A
-        source whose readings lack lengths, disagree on how many vowels they hold, disagree
-        before the final vowel or name more than one lemma is left untouched; where *shares*
-        names a dominant analysis, that analysis supplies the readings the rule considers.
+        """Return the readings, with the long final vowel charged where one lemma stands behind it.
 
         Args:
             key: The word's normalised letters.
 
         Returns:
-            The readings, with *charge* added to each reading that makes the final vowel long
-            where the same source offers a short final reading of the same one word.
+            The readings, with *charge* added to each reading that makes the final vowel long when a
+            reading of the same lemma makes it short. A form whose readings disagree anywhere but
+            the last slot, whose readings come from more than one lemma, or whose last two letters
+            are one nucleus is returned untouched; when *shares* names a dominant analysis, that
+            analysis supplies the readings the rule considers, and they are returned charged only
+            where the rule can charge them.
         """
         base = self.inner.readings(key)
         if self.charge <= 0 or len(base) < 2 or key.endswith(DIPHTHONGS):
             return base
-        groups: dict[str, list[Reading]] = {}
-        for reading in base:
-            groups.setdefault(reading.source, []).append(reading)
-        out: list[Reading] = []
-        for group in groups.values():
-            out.extend(_charge_final(tuple(group), key, self.charge, self.shares))
-        return tuple(out)
+        readings = base
+        chosen = False
+        family = True
+        if self.shares is not None:
+            dominant = self.shares.dominant(key)
+            if dominant is not None:
+                mine = tuple(
+                    reading
+                    for reading in base
+                    if _lemma(reading.lemma) == dominant.lemma and reading.pos == dominant.pos
+                )
+                if mine:
+                    readings = mine
+                    chosen = True
+                    family = all(
+                        _lemma(reading.lemma) == dominant.lemma or _tags(reading) & VARIANTS
+                        for reading in base
+                    )
+        shaped = [reading.lengths for reading in readings if reading.lengths]
+        if len(shaped) != len(readings) or len({len(lengths) for lengths in shaped}) != 1:
+            return readings if chosen and family else base
+        final = [lengths[-1] for lengths in shaped]
+        if Length.LONG not in final or Length.SHORT not in final:
+            return readings if chosen and family else base
+        agreed = len({lengths[:-1] for lengths in shaped}) == 1
+        one = chosen or len(_heads(base, key)) <= 1
+        if RULE == 'lemma' and not one:
+            return base
+        if RULE == 'agree' and not agreed:
+            return base
+        if RULE == 'both' and not (one and agreed):
+            return base
+        return tuple(
+            replace(reading, cost=reading.cost + self.charge)
+            if reading.lengths and reading.lengths[-1] is Length.LONG
+            else reading
+            for reading in readings
+        )

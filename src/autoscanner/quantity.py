@@ -282,6 +282,21 @@ class Reading:
     cost: float = 0
 
 
+@dataclass(frozen=True, slots=True)
+class WeightReading:
+    """One source's stated syllable weights for a form, after its own prosodic rules."""
+
+    lemma: str
+    pos: str
+    tags: tuple[str, ...]
+    weights: tuple[Weight, ...]
+    source: str = ''
+    evidence: str = ''
+    provisional: bool = False
+    #: What this reading pays beyond its source's rank, for a caller that has a reason.
+    cost: float = 0
+
+
 class NucleusKind(StrEnum):
     """What kind of nucleus a syllable has."""
 
@@ -841,17 +856,17 @@ def _stop_plus_nasal(onset: str, licensed: frozenset[str]) -> bool:
     return f'{consonants[0]}{consonants[1]}' in licensed
 
 
-def rank_of(reading: Reading) -> int:
+def rank_of(reading: Reading | WeightReading) -> int:
     """Return the rank of the source that licenses *reading*.
 
     A lower number outranks a higher one, and the rank is also what the reading costs, so that a
     better source is always the cheaper candidate. Wiktionary outranks Lewis & Short because it
     indexes inflected forms, and the dictionary is a gap-filler: its headwords are lemmas, and it is
-    silent on the forms Wiktionary knows (ADR 0005). Live Collatinus readings rank behind both at
-    3, because they supplement the bundled sources without displacing them (ADR 0015).
+    silent on the forms Wiktionary knows (ADR 0005). Live Collatinus weight readings rank behind
+    both at 3, because they supplement the bundled sources without displacing them (ADR 0015).
 
     Args:
-        reading: The reading in question.
+        reading: The length or weight reading in question.
 
     Returns:
         The rank: Wiktionary 0, Lewis & Short 1, Collatinus 3, and 0 for other evidence.

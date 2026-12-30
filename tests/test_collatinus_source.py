@@ -1,4 +1,4 @@
-"""The live Collatinus source and its composition with the bundled lexicon."""
+"""The live Collatinus weight-reading source and the reader's use of it."""
 
 from __future__ import annotations
 
@@ -7,52 +7,76 @@ from pathlib import Path
 
 import pytest
 
-from autoscanner.quantity import Length, Lexicon, Reading
+from autoscanner.model import Weight
+from autoscanner.orthography import KB_ROOT, OrthographyProfiles, load_profile
+from autoscanner.quantity import Length, Lexicon, WeightReading, load_position_rules
+from autoscanner.syllabify import load_rules
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'spike'))
 
 import reader  # type: ignore[import-not-found]
 from collatinus_source import (  # type: ignore[import-not-found]
     CollatinusLexicon,
-    WithCollatinus,
     default_lookup,
-    form_length_options,
+    form_weight_options,
     readings_from_lookup,
 )
+from lattice import token_of  # type: ignore[import-not-found]
 
 
-def test_form_options_read_collatinus_marks() -> None:
-    """Marks, common vowels, consonantal y and diphthongs map to vowel slots."""
-    assert form_length_options('tēmpŭs') == ((Length.LONG, Length.SHORT),)
-    assert form_length_options('căpācĭōrēs') == (
-        (Length.SHORT, Length.LONG, Length.SHORT, Length.LONG, Length.LONG),
+def _profiles() -> OrthographyProfiles:
+    """Return the classical and Greek orthographies the reader uses."""
+    return OrthographyProfiles(
+        latin=load_profile(KB_ROOT / 'orthography' / 'classical.toml'),
+        greek=load_profile(KB_ROOT / 'orthography' / 'greek.toml'),
     )
-    assert form_length_options('Lўāeō') == (
-        (Length.SHORT, Length.SHORT, Length.SHORT, Length.LONG),
-    )
-    assert form_length_options('pā̆trĭs') == (
-        (Length.SHORT, Length.SHORT),
-        (Length.LONG, Length.SHORT),
-    )
-    assert form_length_options('dē̆īndĕ') == (
-        (Length.SHORT, Length.LONG, Length.SHORT),
-        (Length.LONG, Length.LONG, Length.SHORT),
-    )
-    assert form_length_options('āēr') == ((Length.LONG, Length.LONG),)
-    assert form_length_options('quāe') == ((Length.SHORT, Length.SHORT),)
 
 
-def test_common_marks_license_both_lengths() -> None:
-    """A stacked macron and breve yields one reading for each licensed length."""
-    assert form_length_options('Hȳ̆mēn') == (
-        (Length.SHORT, Length.LONG),
-        (Length.LONG, Length.LONG),
+def _reader(weight_source: object | None = None) -> reader.Reader:
+    """Return a reader with no length lexicon and the supplied weight source."""
+    return reader.Reader(
+        _profiles(),
+        load_rules(KB_ROOT / 'syllabify' / 'latin.toml'),
+        load_position_rules(KB_ROOT / 'quantity' / 'position.toml'),
+        Lexicon.empty(),
+        weight_source=weight_source,
     )
-    assert form_length_options('jūnxĭt') == ((Length.UNKNOWN, Length.LONG, Length.SHORT),)
+
+
+def test_form_weight_options_read_flattened_collatinus_marks() -> None:
+    """Marks, common syllables, consonantal y and diphthongs map to syllable weights."""
+    assert form_weight_options('tēmpŭs') == ((Weight.LONG, Weight.SHORT),)
+    assert form_weight_options('căpācĭōrēs') == (
+        (Weight.SHORT, Weight.LONG, Weight.SHORT, Weight.LONG, Weight.LONG),
+    )
+    assert form_weight_options('Lўāeō') == (
+        (Weight.SHORT, Weight.LONG, Weight.LONG),
+    )
+    assert form_weight_options('pā̆trĭs') == (
+        (Weight.SHORT, Weight.SHORT),
+        (Weight.LONG, Weight.SHORT),
+    )
+    assert form_weight_options('dē̆īndĕ') == (
+        (Weight.SHORT, Weight.LONG, Weight.SHORT),
+        (Weight.LONG, Weight.LONG, Weight.SHORT),
+    )
+    assert form_weight_options('āēr') == ((Weight.LONG, Weight.LONG),)
+    assert form_weight_options('quāe') == ((Weight.LONG,),)
+    assert form_weight_options('tērră') == ((Weight.LONG, Weight.SHORT),)
+    assert form_weight_options('mōllĭs') == ((Weight.LONG, Weight.SHORT),)
+
+
+def test_common_marks_license_both_weights() -> None:
+    """A stacked macron and breve yields one weight reading for each licensed weight."""
+    assert form_weight_options('Hȳ̆mēn') == (
+        (Weight.SHORT, Weight.LONG),
+        (Weight.LONG, Weight.LONG),
+    )
+    assert form_weight_options('jūnxĭt') == ((Weight.LONG, Weight.SHORT),)
 
 
 def test_readings_from_lookup_groups_analyses() -> None:
-    """Analyses with the same lemma, part and lengths collapse to one reading."""
+    """Analyses with the same lemma, part and weights collapse to one reading."""
     record = {
         'analyses': [
             {'form': 'căpācĭōrēs', 'lemma_key': 'capax', 'pos': 'a'},
@@ -64,7 +88,8 @@ def test_readings_from_lookup_groups_analyses() -> None:
     assert len(readings) == 2
     assert {reading.source for reading in readings} == {'collatinus'}
     assert {reading.pos for reading in readings} == {'adj', 'noun'}
-    assert all(reading.cost == 0 for reading in readings)
+    expected = (Weight.SHORT, Weight.LONG, Weight.SHORT, Weight.LONG, Weight.LONG)
+    assert all(reading.weights == expected for reading in readings)
     assert readings_from_lookup({'analyses': []}) == ()
 
 
@@ -94,31 +119,67 @@ def test_the_live_source_streams_and_caches(tmp_path: Path) -> None:
     script.chmod(0o755)
     lexicon = CollatinusLexicon(script)
     assert lexicon.entries == {}
-    assert lexicon.readings('tempus')[0].lengths == (Length.LONG, Length.SHORT)
+    assert lexicon.readings('tempus')[0].weights == (Weight.LONG, Weight.SHORT)
     assert lexicon.readings('tempus')[0].lemma == 'tempus'
     assert lexicon.readings('capaciores')[0].lemma == 'capax'
     assert lexicon.readings('capaciores') == lexicon.readings('capaciores')
-    base = Lexicon(
-        {
-            'tempus': (
-                Reading(
-                    lemma='tempus',
-                    pos='noun',
-                    tags=(),
-                    lengths=(Length.SHORT, Length.SHORT),
-                    source='wiktionary',
-                ),
-            )
-        }
-    )
-    combined = WithCollatinus(base, lexicon)
-    assert combined.entries == base.entries
-    assert [reading.source for reading in combined.readings('tempus')] == [
-        'wiktionary',
-        'collatinus',
-    ]
     lexicon.close()
     assert queries.read_text(encoding='utf-8').splitlines() == ['tempus', 'capaciores']
+
+
+class _FixedWeights:
+    """A weight source that states one pattern for one spelling."""
+
+    def __init__(self, key: str, weights: tuple[Weight, ...]) -> None:
+        self.key = key
+        self.weights = weights
+
+    def readings(self, key: str) -> tuple[WeightReading, ...]:
+        """Return the fixed weight reading for its spelling."""
+        if key != self.key:
+            return ()
+        return (
+            WeightReading(
+                lemma=key,
+                pos='noun',
+                tags=(),
+                weights=self.weights,
+                source='collatinus',
+                evidence='Collatinus lookup',
+            ),
+        )
+
+
+def test_the_reader_offers_weight_readings_without_length_evidence() -> None:
+    """A stored weight pattern becomes a reading with unknown vowel lengths."""
+    scan_reader = _reader(_FixedWeights('arma', (Weight.SHORT, Weight.LONG)))
+    readings = scan_reader.readings('arma')
+    weighted = [reading for reading in readings if 'weight-reading' in reading.rules]
+    assert any(
+        reading.syllables[0].weight is Weight.SHORT
+        and reading.syllables[0].nucleus.length is Length.UNKNOWN
+        for reading in weighted
+    )
+    assert not any(
+        reading.syllables[0].nucleus.length is Length.LONG
+        for reading in weighted
+    )
+
+
+def test_the_reader_favours_a_weight_reading_at_the_final_syllable() -> None:
+    """A weight reading's final weight is kept when the line rules allow both weights."""
+    scan_reader = _reader(_FixedWeights('rosa', (Weight.SHORT, Weight.LONG)))
+    options = scan_reader.options(
+        token_of('rosa', _profiles()),
+        '',
+        None,
+        False,
+    )
+    assert any(
+        option.weights == (Weight.SHORT, Weight.LONG)
+        and option.cost >= 3
+        for option in options
+    )
 
 
 def test_default_lookup_uses_the_environment(

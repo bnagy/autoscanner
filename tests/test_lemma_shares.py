@@ -95,47 +95,6 @@ def test_a_dominant_analysis_with_nothing_to_charge_leaves_the_row_alone() -> No
     assert view.readings('collis') == _collis_readings()
 
 
-def test_a_source_with_another_earlier_vowel_does_not_switch_off_the_final_charge() -> None:
-    """`tonantis` keeps its short-final preference beside Collatinus's long penult."""
-    base = (
-        Reading(
-            lemma='tonans',
-            pos='verb',
-            tags=('accusative+plural',),
-            lengths=(Length.SHORT, Length.SHORT, Length.LONG),
-        ),
-        Reading(
-            lemma='tonans',
-            pos='verb',
-            tags=('genitive+singular',),
-            lengths=(Length.SHORT, Length.SHORT, Length.SHORT),
-        ),
-        Reading(
-            lemma='tonans',
-            pos='adj',
-            tags=(),
-            lengths=(Length.SHORT, Length.LONG, Length.SHORT),
-            source='collatinus',
-        ),
-        Reading(
-            lemma='tonans',
-            pos='adj',
-            tags=(),
-            lengths=(Length.SHORT, Length.LONG, Length.LONG),
-            source='collatinus',
-        ),
-        Reading(
-            lemma='tono',
-            pos='verb',
-            tags=(),
-            lengths=(Length.SHORT, Length.LONG, Length.SHORT),
-            source='collatinus',
-        ),
-    )
-    view = LemmaFinalLexicon(Lexicon({'tonantis': base}), 0.5)
-    assert [reading.cost for reading in view.readings('tonantis')] == [0.5, 0.0, 0.0, 0.0, 0.0]
-
-
 def test_the_artefact_loads_and_its_top_analysis_must_pass_the_share(tmp_path: Path) -> None:
     """The JSONL round trip keeps the counts and applies the strict share and minimum count."""
     source = tmp_path / 'lemmas.jsonl'
