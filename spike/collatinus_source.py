@@ -193,12 +193,31 @@ def form_weight_options(form: str) -> tuple[tuple[Weight, ...], ...]:
     return tuple(out)
 
 
+def _form_tags(raw: Mapping[str, object]) -> tuple[str, ...]:
+    """Return the morphology tags a Collatinus analysis states for a tiebreak.
+
+    Collatinus prints its morphology in French. The nominative singular is the unmarked form and
+    breaks an equal-cost final-weight tie in its favour, so it is recorded in the same tag shape
+    the bundled lexicon uses.
+
+    Args:
+        raw: One analysis object from a lookup record.
+
+    Returns:
+        The tags this analysis contributes.
+    """
+    morpho = str(raw.get('morpho', '')).strip().lower()
+    if morpho.startswith('nominatif') and 'singulier' in morpho:
+        return ('nominative+singular',)
+    return ()
+
+
 def readings_from_lookup(record: Mapping[str, object]) -> tuple[WeightReading, ...]:
     """Convert one Collatinus lookup record into weight readings.
 
     Analyses that share a lemma, part of speech and weight pattern collapse to one reading, because
-    this project's lexicon records readings rather than inflectional tags. A record with no
-    analyses is a miss and yields no readings.
+    this project's lexicon records readings rather than inflectional tags; the tags a collapsed
+    reading needs for ties are merged. A record with no analyses is a miss and yields no readings.
 
     Args:
         record: One JSON object emitted by `collatinus-lookup`.
@@ -209,7 +228,7 @@ def readings_from_lookup(record: Mapping[str, object]) -> tuple[WeightReading, .
     analyses = record.get('analyses')
     if not isinstance(analyses, list):
         return ()
-    grouped: dict[tuple[str, str, tuple[Weight, ...]], WeightReading] = {}
+    grouped: dict[tuple[str, str, tuple[Weight, ...]], list[str]] = {}
     for raw in analyses:
         if not isinstance(raw, Mapping):
             continue
@@ -222,19 +241,24 @@ def readings_from_lookup(record: Mapping[str, object]) -> tuple[WeightReading, .
             continue
         code = str(raw.get('pos', ''))
         pos = POS_NAMES.get(code, code)
+        tags = _form_tags(raw)
         for weights in weights_options:
-            grouped.setdefault(
-                (lemma, pos, weights),
-                WeightReading(
-                    lemma=lemma,
-                    pos=pos,
-                    tags=(),
-                    weights=weights,
-                    source='collatinus',
-                    evidence='Collatinus lookup',
-                ),
-            )
-    return tuple(grouped.values())
+            key = (lemma, pos, weights)
+            known = grouped.setdefault(key, [])
+            for tag in tags:
+                if tag not in known:
+                    known.append(tag)
+    return tuple(
+        WeightReading(
+            lemma=lemma,
+            pos=pos,
+            tags=tuple(tags),
+            weights=weights,
+            source='collatinus',
+            evidence='Collatinus lookup',
+        )
+        for (lemma, pos, weights), tags in grouped.items()
+    )
 
 
 class CollatinusLexicon:

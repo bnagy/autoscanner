@@ -707,7 +707,7 @@ class _LexiconIndex:
 
 
 def _is_final_variant(nom: Reading, other: Reading) -> bool:
-    """Return whether *nom* and *other* differ only in the final syllable's length."""
+    """Return whether *nom* and *other* differ only in the final syllable's measure."""
     if (
         'form:nominative-singular' not in nom.rules
         or 'form:nominative-singular' in other.rules
@@ -721,6 +721,7 @@ def _is_final_variant(nom: Reading, other: Reading) -> bool:
         return False
     return all(
         left.nucleus.length is right.nucleus.length
+        and left.weight is right.weight
         for left, right in zip(nom.syllables[:-1], other.syllables[:-1], strict=True)
     )
 
@@ -990,14 +991,21 @@ class Reader:
                                 template.syllables, reading.weights, strict=True
                             )
                         )
+                        form_tags = tuple(
+                            'form:nominative-singular'
+                            for tag in reading.tags
+                            if 'nominative' in tag.split('+')
+                            and 'singular' in tag.split('+')
+                        )
                         entries.append(
                             (
                                 Weighting(
                                     syllables=weighted_syllables,
                                     cost=rank_of(reading) + reading.cost,
                                     rules=(
-                                        *reading.tags,
                                         f'{reading.lemma}:{reading.pos}',
+                                        *reading.tags,
+                                        *form_tags,
                                         'weight-reading',
                                     ),
                                 ),

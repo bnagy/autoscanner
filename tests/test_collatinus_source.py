@@ -93,6 +93,29 @@ def test_readings_from_lookup_groups_analyses() -> None:
     assert readings_from_lookup({'analyses': []}) == ()
 
 
+def test_readings_from_lookup_records_the_nominative_tiebreak() -> None:
+    """An analysis tagged nominative singular carries the tag its reading needs."""
+    record = {
+        'analyses': [
+            {
+                'form': 'tēmpŭs',
+                'lemma_key': 'tempus',
+                'pos': 'n',
+                'morpho': 'accusatif singulier',
+            },
+            {
+                'form': 'tēmpŭs',
+                'lemma_key': 'tempus',
+                'pos': 'n',
+                'morpho': 'nominatif singulier',
+            },
+        ]
+    }
+    readings = readings_from_lookup(record)
+    assert len(readings) == 1
+    assert readings[0].tags == ('nominative+singular',)
+
+
 def test_the_live_source_streams_and_caches(tmp_path: Path) -> None:
     """The adapter sends a form once, reads one JSON line and caches the answer."""
     queries = tmp_path / 'queries.txt'
@@ -180,6 +203,42 @@ def test_the_reader_favours_a_weight_reading_at_the_final_syllable() -> None:
         and option.cost >= 3
         for option in options
     )
+
+
+class _TieWeights:
+    """A weight source whose two final-weight readings arrive in hostile order."""
+
+    def readings(self, key: str) -> tuple[WeightReading, ...]:
+        """Return the long final reading before the nominative short one."""
+        if key != 'diana':
+            return ()
+        return (
+            WeightReading(
+                lemma='diana',
+                pos='noun',
+                tags=(),
+                weights=(Weight.SHORT, Weight.LONG, Weight.LONG),
+                source='collatinus',
+                evidence='Collatinus lookup',
+            ),
+            WeightReading(
+                lemma='diana',
+                pos='noun',
+                tags=('nominative+singular',),
+                weights=(Weight.SHORT, Weight.LONG, Weight.SHORT),
+                source='collatinus',
+                evidence='Collatinus lookup',
+            ),
+        )
+
+
+def test_a_nominative_weight_reading_breaks_an_equal_cost_final_tie() -> None:
+    """The unmarked nominative final weight comes before its equal-cost counterpart."""
+    scan_reader = _reader(_TieWeights())
+    tied = [reading for reading in scan_reader.readings('diana') if reading.cost == 4]
+    assert tied
+    assert tied[0].syllables[-1].weight is Weight.SHORT
+    assert 'form:nominative-singular' in tied[0].rules
 
 
 def test_default_lookup_uses_the_environment(
