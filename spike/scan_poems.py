@@ -254,6 +254,9 @@ def _meta(
         'sources': {
             'artefact': str(args.artefact),
             'lexicon': str(settings.lexicon),
+            'collatinus_lookup': (
+                None if settings.collatinus_lookup is None else str(settings.collatinus_lookup)
+            ),
             'counts': None if settings.counts is None else str(settings.counts),
             'names': None if settings.names is None else str(settings.names),
             'clusters': None if settings.clusters is None else str(settings.clusters),
@@ -279,6 +282,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--artefact', type=Path, default=Path('artefacts/gold'))
     parser.add_argument('--lexicon', type=Path, default=Path('artefacts/lexicon'))
+    parser.add_argument(
+        '--collatinus-lookup',
+        type=Path,
+        default=None,
+        help='external collatinus-lookup executable, adding live readings at cost 3',
+    )
     parser.add_argument('--counts', type=Path, default=None)
     parser.add_argument('--clusters', type=Path, default=None)
     parser.add_argument('--names', type=Path, default=None)
@@ -381,6 +390,7 @@ def main(argv: list[str] | None = None) -> int:
         strict_onsets=args.strict_onsets,
         correption=True,
         accusative_is_charge=args.accusative_is_cost,
+        collatinus_lookup=args.collatinus_lookup,
     )
     scan_reader, _ = reader.reader(settings)
     if args.onset:

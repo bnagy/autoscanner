@@ -7,6 +7,7 @@
 #
 # `[[reading]]` states vowel lengths; `[[division]]` states how a form is divided; `[[compression]]`
 # states a reading no division can reach and which is offered only when nothing else scans the line;
+# `[[licence]]` states a poetic scansion offered beside the ordinary readings at a profile price;
 # `[[position]]` states a syllable whose weight departs from the general position rule. Every entry
 # carries the count or the verse that supports it.
 
@@ -111,6 +112,16 @@ tokens = 1
 source = "Catullus 64.121 scans Thē|sei, two heavy syllables; the profile's `ei` price otherwise prefers the split"
 
 # --- compressions -----------------------------------------------------------------------------
+
+# --- licensed scansions -----------------------------------------------------------------------
+# A licensed scansion is a reading the ordinary rules cannot produce, offered beside the ordinary
+# readings at the named profile price. The syllable spelling shows a consonantal i as j.
+[[licence]]
+letters = "io"
+syllables = ["jo"]
+weights = "S"
+price = "synizesis_cost"
+source = "Catullus 61 refrain, initial Io before Hymen: one heavy syllable in 22 occurrences; ordinary interjection io is i|o wS in Aeneid 7.400, Epodes 9.21 and 9.23, Odes 4.49 and 4.50, Sermones 1.7 and Ars Poetica 460"
 
 # --- positions --------------------------------------------------------------------------------
 # A few forms have a light syllable where the general position rule makes it heavy. They are

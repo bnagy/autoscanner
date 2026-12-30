@@ -39,6 +39,7 @@ from pathlib import Path
 
 import audit
 from accusative_is import AccusativeIsLexicon
+from collatinus_source import CollatinusLexicon, WithCollatinus
 from corrections import CorrectedLexicon, Corrections
 from divisions import Divisions, StatedDivisions
 from finals import Finals, FinalsLexicon
@@ -48,6 +49,7 @@ from lattice import (
     VOWEL,
     Elided,
     Elision,
+    Licence,
     Option,
     Reading,
     Split,
@@ -65,6 +67,7 @@ from lattice import (
     _vowel_slots,
     _weights,
     load_compressions,
+    load_licences,
     opens_consonantally,
 )
 from lemma_final import LemmaFinalLexicon, LemmaSupportLexicon
@@ -172,6 +175,8 @@ class ReaderSettings:
     correption: bool = False
     #: What a noun `-is` genitive pays to be read as an archaic `-īs` accusative plural.
     accusative_is_charge: float = prices.ACCUSATIVE_IS_COST
+    #: The external `collatinus-lookup` executable, when the run carries Collatinus.
+    collatinus_lookup: Path | None = None
 
 
 #: The corpus table an artefact name falls back to when the work has no table of its own.
@@ -238,6 +243,7 @@ def settings_for(
     soft_position: int = 0,
     correption: bool = False,
     accusative_is_charge: float | None = None,
+    collatinus_lookup: Path | None = None,
 ) -> ReaderSettings:
     """Return the settings every driver hands the shared reader.
 
@@ -276,6 +282,8 @@ def settings_for(
             stichic hexameter driver enables it and the others leave it off.
         accusative_is_charge: What a noun `-is` genitive pays to be read as an archaic `-īs`
             accusative plural, or None to use the price table's current amount.
+        collatinus_lookup: The external `collatinus-lookup` executable, or None to omit the live
+            Collatinus source.
 
     Returns:
         The settings the shared reader is built from.
@@ -287,6 +295,7 @@ def settings_for(
             else accusative_is_charge
         ),
         lexicon=lexicon,
+        collatinus_lookup=collatinus_lookup,
         counts=_table('counts', work, counts, skipped),
         names=_table('names', work, names, skipped),
         clusters=_table('clusters', work, clusters, skipped),
@@ -334,7 +343,12 @@ def reader(settings: ReaderSettings) -> tuple[Reader, Informed | None]:
         entries.update(Counts.load(settings.names / COUNTS_NAME).entries)
     if settings.counts is not None:
         entries.update(Counts.load(settings.counts / COUNTS_NAME).entries)
-    settled: object = Lexicon.load(settings.lexicon / 'lexicon.jsonl')
+    base_lexicon = Lexicon.load(settings.lexicon / 'lexicon.jsonl')
+    settled: object = base_lexicon
+    if settings.collatinus_lookup is not None:
+        settled = WithCollatinus(
+            base_lexicon, CollatinusLexicon(settings.collatinus_lookup)
+        )
     if settings.rules:
         settled = LexiconRules(settled)
     prefix_path = KB_ROOT / 'quantity' / 'prefixes.toml'
@@ -397,6 +411,7 @@ def reader(settings: ReaderSettings) -> tuple[Reader, Informed | None]:
         scansions=(
             Scansions.load(settings.names / SCANSIONS_NAME) if settings.names is not None else None
         ),
+        licences=load_licences(KB_ROOT / 'exceptions.toml'),
     )
     return scan_reader, informed
 
@@ -751,6 +766,7 @@ class Reader:
         strict_onsets: bool = False,
         soft_position: int = 0,
         correption: bool = False,
+        licences: Mapping[str, tuple[Licence, ...]] | None = None,
     ) -> None:
         """Store the knowledge a reading is built from.
 
@@ -776,6 +792,7 @@ class Reader:
             soft_position: What a strict shape pays to read through a position one of whose
                 consonants is a continuant, or 0 to forbid the reading.
             correption: Whether a final long syllable may be shortened before a following vowel.
+            licences: The licensed alternative scansions read from the exceptions file.
         """
         self.profiles = profiles
         self.rules = rules
@@ -784,6 +801,7 @@ class Reader:
         self.counts = counts if counts is not None else Counts.empty()
         self.clitics = clitics
         self.compressions = dict(compressions or {})
+        self.licences = dict(licences or {})
         self.positions = positions if positions is not None else Positions(entries={})
         self.nuclei = nuclei
         self.clusters = clusters
@@ -1299,6 +1317,27 @@ class Reader:
                 self._prodelided(found, reading, tail, after_silent, token)
         for option in list(found.values()):
             self._contracted(found, token, option, after_silent)
+        for licence in self.licences.get(token.letters, ()):
+            starts = None
+            if token.letters[:1] in ('i', 'u') and licence.syllables:
+                first = licence.syllables[0][:1].lower()
+                if first in ('j', 'v'):
+                    starts = CONSONANT
+                elif first == token.letters[:1]:
+                    starts = VOWEL
+            self._keep(
+                found,
+                token,
+                Option(
+                    weights=licence.weights,
+                    syllables=licence.syllables,
+                    cost=getattr(prices, licence.price.upper()),
+                    cuts=(),
+                    rules=('licence',),
+                    after_silent=after_silent,
+                    starts=starts,
+                ),
+            )
         if desperate:
             licence = self.compressions.get(token.letters)
             if licence is not None:

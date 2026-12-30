@@ -525,7 +525,7 @@ def _licences(tokens: Sequence[Token], path: Sequence[Option]) -> tuple[str, ...
         f'{token.text}:{name}'
         for token, option in zip(tokens, path, strict=False)
         for name in option.rules
-        if name == 'compression'
+        if name in ('compression', 'licence')
     )
 
 

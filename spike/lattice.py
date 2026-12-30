@@ -256,6 +256,70 @@ def token_of(text: str, profiles: OrthographyProfiles) -> Token:
     )
 
 
+class LicenceError(Exception):
+    """A licensed scansion entry omits or contradicts something the loader needs."""
+
+
+@dataclass(frozen=True, slots=True)
+class Licence:
+    """One licensed alternative scansion kept in the knowledge base."""
+
+    syllables: tuple[str, ...]
+    weights: tuple[Weight, ...]
+    price: str
+
+
+def load_licences(path: Path) -> dict[str, tuple[Licence, ...]]:
+    """Return the licensed alternative scansions the knowledge base records.
+
+    A licence names a word, the syllables and weights it may carry, the price key that sets
+    what the reading costs, and the evidence for it. Its reading is offered beside the ordinary
+    readings rather than replacing them, so the meter can price the exception against them.
+
+    Args:
+        path: The exceptions file.
+
+    Returns:
+        Each word's licensed readings, in the order the file states them.
+
+    Raises:
+        LicenceError: If an entry lacks a field, has an unknown weight or price, or has a
+            different number of weights and syllables.
+    """
+    marks = {'S': Weight.LONG, 'w': Weight.SHORT, '?': Weight.UNKNOWN}
+    data = tomllib.loads(path.read_text(encoding='utf-8'))
+    out: dict[str, list[Licence]] = {}
+    for entry in data.get('licence', ()):
+        missing = [
+            field
+            for field in ('letters', 'syllables', 'weights', 'price', 'source')
+            if field not in entry
+        ]
+        if missing:
+            raise LicenceError(f'{path}: a licence needs {missing[0]!r}')
+        letters = str(entry['letters']).lower()
+        if not letters or not letters.isalpha():
+            raise LicenceError(f'{path}: licence {letters!r} is not a word')
+        syllables = tuple(str(item) for item in entry['syllables'])
+        if not syllables or any(not item for item in syllables):
+            raise LicenceError(f'{path}: licence {letters!r} has no syllables')
+        try:
+            weights = tuple(marks[mark] for mark in str(entry['weights']))
+        except KeyError as error:
+            raise LicenceError(f'{path}: licence {letters!r} has an unknown weight') from error
+        if len(weights) != len(syllables):
+            raise LicenceError(f'{path}: licence {letters!r} states unequal syllables and weights')
+        price = str(entry['price']).lower()
+        if not price or not hasattr(prices, price.upper()):
+            raise LicenceError(f'{path}: licence {letters!r} names an unknown price {price!r}')
+        if not str(entry['source']).strip():
+            raise LicenceError(f'{path}: licence {letters!r} has no source')
+        out.setdefault(letters, []).append(
+            Licence(syllables=syllables, weights=weights, price=price)
+        )
+    return {key: tuple(value) for key, value in out.items()}
+
+
 def load_compressions(path: Path) -> dict[str, tuple[tuple[str, ...], tuple[Weight, ...]]]:
     """Return the compressions the knowledge base records, keyed by the word's letters.
 

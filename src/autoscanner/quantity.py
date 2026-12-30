@@ -41,9 +41,12 @@ CONTINUANTS = frozenset('fslrvj')
 STOPS = frozenset('bcdfgpt')
 LIQUIDS = frozenset('lr')
 
-#: What each source of evidence costs. Cost ranks evidence and never removes a reading.
-LEWIS_SHORT_COST = 0
-WIKTIONARY_COST = 1
+#: What each source of evidence costs. Cost ranks evidence and never removes a reading. The
+#: bundled sources rank Wiktionary first and Lewis & Short second (ADR 0005); the live Collatinus
+#: source joins them at 3 (ADR 0015).
+WIKTIONARY_RANK = 0
+LEWIS_SHORT_RANK = 1
+COLLATINUS_RANK = 3
 MORPHOLOGY_COST = 2
 RULE_COST = 2
 TEXT_COST = 3
@@ -844,15 +847,20 @@ def rank_of(reading: Reading) -> int:
     A lower number outranks a higher one, and the rank is also what the reading costs, so that a
     better source is always the cheaper candidate. Wiktionary outranks Lewis & Short because it
     indexes inflected forms, and the dictionary is a gap-filler: its headwords are lemmas, and it is
-    silent on the forms Wiktionary knows (ADR 0005).
+    silent on the forms Wiktionary knows (ADR 0005). Live Collatinus readings rank behind both at
+    3, because they supplement the bundled sources without displacing them (ADR 0015).
 
     Args:
         reading: The reading in question.
 
     Returns:
-        The rank: Wiktionary 0, and Lewis & Short 1.
+        The rank: Wiktionary 0, Lewis & Short 1, Collatinus 3, and 0 for other evidence.
     """
-    return LEWIS_SHORT_COST if reading.source != 'lewis-short' else WIKTIONARY_COST
+    if reading.source == 'lewis-short':
+        return LEWIS_SHORT_RANK
+    if reading.source == 'collatinus':
+        return COLLATINUS_RANK
+    return WIKTIONARY_RANK
 
 
 def _reading_lengths(
