@@ -26,6 +26,7 @@ from autoscanner.quantity import (
     QuantityError,
     Reading,
     load_position_rules,
+    rank_of,
     structure,
     weight_options,
     weightings,
@@ -398,6 +399,18 @@ def test_wiktionary_outranks_lewis_and_short(
     assert found[0].lengths[0] is Length.SHORT
     assert found[0].cost == 0
     assert any(weight.lengths[0] is Length.LONG for weight in found)
+
+
+def test_collatinus_ranks_behind_the_bundled_sources() -> None:
+    """The live source pays three, behind Wiktionary and Lewis & Short."""
+    reading = Reading(
+        lemma='rosa',
+        pos='noun',
+        tags=(),
+        lengths=(Length.SHORT, Length.SHORT),
+        source='collatinus',
+    )
+    assert rank_of(reading) == 3
 
 
 def test_a_morphology_can_license_a_reading(

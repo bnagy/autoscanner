@@ -62,6 +62,20 @@ marked spelling beside the stripped lemma; the repository at
 <https://github.com/logeion/logeion-backend> documents the parsing conventions and was what
 identified this source.
 
+## Collatinus — external GPLv3 tool (not in this repository)
+
+Collatinus is an external Latin lemmatizer and scansion engine used as a live optional source
+(ADR 0015). Its source, data and build products remain outside this repository, in a separate
+GitHub fork of `biblissima/collatinus` at
+<https://github.com/bnagy/collatinus>, branch `Daemon`. The fork carries the GNU GPL v3 licence and
+the `collatinus-lookup` command-line target that the reader calls over stdin/stdout JSON lines; it
+also records the macOS build used to verify the tool.
+
+No Collatinus source, binary, lexicon output or other derived material is committed here. Runs
+that pass `--collatinus-lookup PATH` query the external process at run time, and the result is not
+written to an artefact; the bundled Wiktionary and Lewis & Short artifact remains the only
+committed-source lexicon input.
+
 ## hypotactic corpus — not in this repository
 
 The 2026 JSON export at

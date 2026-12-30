@@ -144,7 +144,7 @@ def scan_line(
             return replace(
                 scan, note='a hypermetric line cheaper than the whole verse'
             )
-        scan = _result(found, OK)
+        scan = replace(_result(found, OK), licences=_licences(tokens, found[1]))
         others: list[Scan] = []
         seen = {scan.marks}
         for cost, path in found_all[1:]:
