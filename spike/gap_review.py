@@ -11,9 +11,10 @@ page and never by an agent.
 
     /Users/ben/venv/py314/bin/python spike/gap_review.py --scan artefacts/epodes-scan.jsonl
 
-The page is served on localhost; nothing leaves the machine. The hexameter and elegiac reports are
-read through `spike/mismatches.py` and the iambic through `spike/iambic_gaps.py`, so the page and
-the text report show one block from one place.
+The page is served on localhost; nothing leaves the machine. The hexameter and gold-only poem
+reports are read through `spike/mismatches.py` and the iambic through `spike/iambic_gaps.py`, so
+the page and the text report show one block from one place. A gold-only poem scan without a poem
+meter selects every meter in the work, which is how the Odes and full Epodes scans are read.
 """
 
 from __future__ import annotations
@@ -95,6 +96,8 @@ class Collected:
 
     gaps: list[Gap]
     summary: Summary | None = None
+    #: The mark keys of every line the scan read, for clearing stale fix-later marks.
+    matched: frozenset[str] = frozenset()
 
 
 #: The directory the page lists scans from, and the suffix a scan's records carry.
@@ -188,6 +191,9 @@ class Run:
         author = str(work.get('author') or self.author)
         title = str(work.get('work') or self.work)
         gap_keys = {gap.mark_key for gap in collected.gaps}
+        if collected.matched:
+            marks.clear_fixed(collected.matched - gap_keys)
+            return
         matched: set[str] = set()
         with scan.open(encoding='utf-8') as handle:
             for raw in handle:
@@ -229,8 +235,12 @@ class Run:
             meter = str(work.get('meter') or work.get('poem_meter') or self.meter)
             return Collected(collect_iambic(scan, self.artefact, author, title, meter))
         if driver == 'elegiac':
-            poem_meter = str(work.get('poem_meter') or self.poem_meter)
-            return Collected(collect_elegiac(scan, self.artefact, author, title, poem_meter))
+            if work:
+                raw_meter = work.get('poem_meter')
+                poem_meter = None if raw_meter in (None, '') else str(raw_meter)
+            else:
+                poem_meter = self.poem_meter
+            return collect_elegiac(scan, self.artefact, author, title, poem_meter)
         pedecerto = self._pedecerto_of(meta)
         if pedecerto is None:
             raise ValueError(f'{scan} is a hexameter scan and no pedecerto file is named')
@@ -340,24 +350,26 @@ def collect_elegiac(
     artefact: Path,
     author: str,
     work: str,
-    poem_meter: str = 'elegy',
-) -> list[Gap]:
-    """Return the elegiac report's disagreeing lines.
+    poem_meter: str | None = 'elegy',
+) -> Collected:
+    """Return the gold-only poem report's disagreeing lines.
 
     Records are paired positionally with the gold lines the run scanned, in corpus order: the
     corpus restarts line numbers in every poem, and an Odes book numbers its poems within the book,
-    so neither key alone identifies a line. The requested poem meter then selects the pairs to
-    review. A line gold agrees with, and a line the record marks as forgiven, is left out.
+    so neither key alone identifies a line. A requested poem meter selects some pairs; None
+    includes every poem meter in the work, which is how an Odes or Epodes scan is read whole. A
+    line gold agrees with, and a line the record marks as forgiven, is left out.
 
     Args:
         scan: The scan's JSONL.
         artefact: The directory holding ``gold.jsonl``.
         author: The author the gold artefact files the work under.
         work: The work, as the corpus names it.
-        poem_meter: The poem-level meter the run selected.
+        poem_meter: The poem-level meter the run selected, or None for every poem meter.
 
     Returns:
-        The lines the report separates, with the block the text report prints.
+        The lines the report separates, their total mark-key set and the block the text report
+        prints.
 
     Raises:
         ValueError: If the scan and the gold lines it was run over do not have the same count.
@@ -390,14 +402,16 @@ def collect_elegiac(
             f'{scan} holds {len(records)} records and the corpus {len(gold_entries)} lines'
         )
     out: list[Gap] = []
+    matched: set[str] = set()
     for record, (poem, line) in zip(records, gold_entries, strict=True):
-        if str(poem.get('meter') or '') != poem_meter:
-            continue
         poem_work = str(poem.get('work') or work)
         poem_label = _poem_label(poem)
         line_number = str(record['line'])
-        title = title_of(poem_work, poem_label, line_number)
         mark_key = line_key(author, poem_work, poem_label, line_number)
+        matched.add(mark_key)
+        if poem_meter is not None and str(poem.get('meter') or '') != poem_meter:
+            continue
+        title = title_of(poem_work, poem_label, line_number)
         ours = mismatches.ours_cells(record)
         gold_cells = mismatches.gold_cells(line)
         shape = str(record.get('shape') or mismatches.shape_of(line.meter))
@@ -428,7 +442,7 @@ def collect_elegiac(
                 block='\n'.join(block),
             )
         )
-    return out
+    return Collected(gaps=out, matched=frozenset(matched))
 
 
 

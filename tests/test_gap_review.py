@@ -52,7 +52,7 @@ def test_arch2_lines_are_collected_from_the_full_epodes_scan() -> None:
     """The review tool can load the arch2 gaps from the full Epodes scan."""
     if not SCAN.exists() or not GOLD_DIR.exists():
         pytest.skip('no Epodes scan or gold artefact on this machine')
-    gaps = gap_review.collect_elegiac(SCAN, GOLD_DIR, 'Horace', 'Epodes', 'arch2')
+    gaps = gap_review.collect_elegiac(SCAN, GOLD_DIR, 'Horace', 'Epodes', 'arch2').gaps
     assert {gap.title for gap in gaps} == {'Epodes 13.8'}
 
 
@@ -60,7 +60,7 @@ def test_arch3_frees_the_hemiepes_final_anceps() -> None:
     """The elegiambus break does not turn gold's heavy hemiepes end into a gap."""
     if not SCAN.exists() or not GOLD_DIR.exists():
         pytest.skip('no Epodes scan or gold artefact on this machine')
-    gaps = gap_review.collect_elegiac(SCAN, GOLD_DIR, 'Horace', 'Epodes', 'arch3')
+    gaps = gap_review.collect_elegiac(SCAN, GOLD_DIR, 'Horace', 'Epodes', 'arch3').gaps
     assert {gap.title for gap in gaps} == {'Epodes 11.3'}
 
 
@@ -69,11 +69,35 @@ def test_the_elegiac_page_lines_are_the_report_blocks() -> None:
     scan = ARTEFACTS / 'catullus-elegy-scan.jsonl'
     if not scan.exists() or not GOLD_DIR.exists():
         pytest.skip('no elegiac scan or gold artefact on this machine')
-    gaps = gap_review.collect_elegiac(scan, GOLD_DIR, 'Catullus', 'Poems', 'elegy')
+    gaps = gap_review.collect_elegiac(scan, GOLD_DIR, 'Catullus', 'Poems', 'elegy').gaps
     assert gaps
     assert all(gap.block.startswith('──') for gap in gaps)
     assert all(gap.title.startswith('Carmina ') for gap in gaps)
     assert len({gap.mark_key for gap in gaps}) == len(gaps)
+
+
+def test_an_odes_scan_collects_every_meter_through_its_metadata() -> None:
+    """A gold-only scan with no poem meter filter opens all of Odes with its mark keys."""
+    scan = ARTEFACTS / 'odes-scan.jsonl'
+    if not scan.exists() or not GOLD_DIR.exists():
+        pytest.skip('no Odes scan or gold artefact on this machine')
+    collected = gap_review.Run(
+        driver='iambic', artefact=GOLD_DIR, author='Horace', work='Epodes'
+    ).collect(scan)
+    assert collected.gaps
+    assert any(gap.title.startswith('Odes ') for gap in collected.gaps)
+    assert len(collected.matched) == 3110
+    assert all(gap.mark_key in collected.matched for gap in collected.gaps)
+
+
+def test_the_epodes_scan_collects_all_its_meters() -> None:
+    """The full Epodes scan uses the gold-only report without selecting one meter."""
+    if not SCAN.exists() or not GOLD_DIR.exists():
+        pytest.skip('no Epodes scan or gold artefact on this machine')
+    collected = gap_review.collect_elegiac(SCAN, GOLD_DIR, 'Horace', 'Epodes', None)
+    assert collected.gaps
+    assert collected.matched
+    assert all(gap.mark_key in collected.matched for gap in collected.gaps)
 
 
 def test_a_scan_poems_iambic_scan_uses_the_iambic_report() -> None:
