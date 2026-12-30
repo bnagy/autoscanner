@@ -17,6 +17,7 @@ spondaic_cost       = 10
 aeolic_ss_cost      = 0
 aeolic_sw_cost      = 0
 aeolic_ws_cost      = 0
+sapphic_light_fourth_cost = 0
 elision_cost        = 1
 hiatus_cost         = 8
 correption_cost     = 1
