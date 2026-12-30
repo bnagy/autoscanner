@@ -186,23 +186,22 @@ is applied before the meter is built.
 
 The metron boundaries a scan used are therefore in its record, as `metra`: the count of syllables
 each metron ends after, which is the template's bounds at the reading the line completed on.
-`spike/iambic_gaps.py` draws its bars there and no longer recovers them from the weights. Measured
-2026-12-13 on the Epodes with `spike/scan_iambics.py --shape epode`: all 366 records state their
-metra, every trimeter states three and every dimeter two, and every bar the report draws ends a
-metron. The agreement with gold is 338 lines of 366, with the last position of each verse free.
+`spike/mismatches.render` draws its bars there for the shapes `knowledge/meters/settings.toml` marks
+as metra, and no longer recovers them from the weights. Measured 2026-12-13 on the Epodes with
+`spike/scan_iambics.py --shape epode`: all 366 records state their metra, every trimeter states
+three and every dimeter two, and every bar the report draws ends a metron. The agreement with gold
+is 338 lines of 366, with the last position of each verse free.
 
 The dimeter's fourth position takes a resolution licence as the trimeter's does, because the corpus
 resolves it at Epodes 2.62: `vidēre` is `vi|dē|re`, the lexicon states that `ē` long, and the
 reading that fits the template is `w S w` followed by the fourth position filled by two shorts. The
 licence is priced at `resolution_long`, so it fires only where the meter needs it.
 
-The alternatives a record keeps are laid on the same column grid as the chosen parse and gold, so
-that every row is compared at the same syllable positions. The grid is built word by word against
-gold, a word's insertions being the widest any of the parses needs, so a parse that divides a word
-into fewer syllables than another leaves a column blank rather than sliding the rest of the line
-along: `he|ju|la|ti|o` and `he|i|u|la|ti|o` share the columns the longer division needs. The bars
-are the line's recorded metra, drawn at the same columns on every row, so a variation whose own
-metra would end elsewhere still lines up with the chosen reading.
+The alternatives a record keeps are listed below the line's block as their costs and mark
+sequences, after the chosen parse and gold have been laid on the one syllable grid every gap report
+uses. The bars are the line's recorded metra, drawn at the same columns on every row of that grid,
+so the chosen reading and gold keep their columns aligned with the metron boundaries the scan
+stated.
 
 The syllable texts a record carries are the division's, and they spell the role the division chose:
 a `u` or `i` read as a consonant is printed `v` or `j`, which is how the corpus itself spells a

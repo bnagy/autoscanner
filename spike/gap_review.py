@@ -289,20 +289,30 @@ def collect_iambic(
     numbers = iambic_gaps.poems(artefact, author, work, meter)
     if len(records) != len(gold):
         raise ValueError(f'{scan} holds {len(records)} records and the corpus {len(gold)} lines')
+    profiles, counts_table, names_table = mismatches.report_tables(_meta_of(scan))
     out: list[Gap] = []
     for record, poem, (_book, line) in zip(records, numbers, gold, strict=True):
-        name = str(record.get('shape') or iambic_gaps.METRA_NAME[line.index % 2])
-        block, kind = iambic_gaps.blocks(
-            record, line, str(record['line']), f'{work} {poem}', name
-        )
-        if kind == 'agree':
+        kind = mismatches.difference_kind(record, line)
+        if kind == 'agree' or mismatches._forgiven(record):
             continue
+        number = str(record['line'])
+        block = mismatches.render(
+            mismatches.report_record(
+                record,
+                line,
+                book=f'{WORK_TITLES.get(work, work)} {poem}',
+                number=number,
+                profiles=profiles,
+                counts=counts_table,
+                names=names_table,
+            )
+        )
         out.append(
             Gap(
-                key=f'{work} {poem}.{record["line"]}',
-                mark_key=line_key(author, work, poem, record['line']),
-                title=title_of(work, poem, record['line']),
-                text=' '.join(word.text for word in line.words),
+                key=f'{work} {poem}.{number}',
+                mark_key=line_key(author, work, poem, number),
+                title=title_of(work, poem, number),
+                text=' '.join(str(word['text']) for word in record['words']),
                 kind=kind,
                 block='\n'.join(block),
             )
@@ -352,13 +362,8 @@ def collect_elegiac(
     Raises:
         ValueError: If the scan and the gold lines it was run over do not have the same count.
     """
-    profiles = OrthographyProfiles(
-        latin=load_profile(KB_ROOT / 'orthography' / 'classical.toml'),
-        greek=load_profile(KB_ROOT / 'orthography' / 'greek.toml'),
-    )
     meta_data = _meta_of(scan)
-    run_sources = meta_data.get('sources') or {}
-    assert isinstance(run_sources, dict)
+    profiles, counts_table, names_table = mismatches.report_tables(meta_data)
     meta_work = meta_data.get('work')
     meta_work = meta_work if isinstance(meta_work, dict) else {}
     scan_meter = str(meta_work.get('poem_meter') or '')
@@ -366,8 +371,6 @@ def collect_elegiac(
     wanted_titles = (
         {piece.strip() for piece in str(selected).split(',')} if selected else None
     )
-    counts_table = mismatches._load_counts(mismatches._as_path(run_sources.get('counts')))
-    names_table = mismatches._load_counts(mismatches._as_path(run_sources.get('names')))
     gold_entries: list[tuple[dict[str, object], Line]] = []
     with (artefact / 'gold.jsonl').open(encoding='utf-8') as handle:
         for raw in handle:
@@ -405,30 +408,16 @@ def collect_elegiac(
         if mismatches.agrees(ours, gold_cells, free) or mismatches._forgiven(record):
             continue
         block = mismatches.render(
-            mismatches.Record(
+            mismatches.report_record(
+                record,
+                line,
                 book=f'{WORK_TITLES.get(poem_work, poem_work)} {poem_label}',
                 number=line_number,
-                text=' '.join(str(word['text']) for word in record['words']),
-                status=str(record['status']),
-                marks=str(record['marks']),
-                ours=ours,
-                gold=gold_cells,
-                licences=tuple(record.get('licences') or ()),
-                evidence=mismatches.evidence_of(
-                    record, profiles, counts_table, names_table
-                ),
-                meter=mismatches.meter_of(record, line.meter),
-                shape=shape,
+                profiles=profiles,
+                counts=counts_table,
+                names=names_table,
             )
         )
-        alternatives = record.get('alternatives') or []
-        if alternatives:
-            extra = [f'   1. cost {int(record["cost"]):3d}  {record["marks"]}']
-            extra.extend(
-                f'   {rank}. cost {int(option["cost"]):3d}  {option["marks"]}'
-                for rank, option in enumerate(alternatives, start=2)
-            )
-            block = [*block, 'our parses:', *extra]
         out.append(
             Gap(
                 key=f'{poem_label}.{line_number}',
@@ -526,20 +515,16 @@ def collect_hexameter(
         key = (str(record['book']), str(record['line']))
         ped_here, ped_removed = mismatches.ped_cells(ped.get(key, ()))
         block = mismatches.render(
-            mismatches.Record(
+            mismatches.report_record(
+                record,
+                gold_lines[key],
                 book=key[0],
                 number=key[1],
-                text=' '.join(str(word['text']) for word in record['words']),
-                status=str(record['status']),
-                marks=str(record['marks']),
-                ours=mismatches.ours_cells(record),
-                gold=mismatches.gold_cells(gold_lines[key]),
+                profiles=profiles,
+                counts=counts_table,
+                names=names_table,
                 ped=ped_here if key in ped else None,
                 ped_removed=ped_removed,
-                licences=tuple(record.get('licences') or ()),
-                evidence=mismatches.evidence_of(record, profiles, counts_table, names_table),
-                meter=mismatches.meter_of(record, gold_lines[key].meter),
-                shape=str(record.get('shape') or mismatches.shape_of(gold_lines[key].meter)),
             )
         )
         out.append(
