@@ -1637,7 +1637,7 @@ class Reader:
         last = reading.syllables[-1]
         closing = last.coda + tail
         for weight, extra, tag in weight_options(
-            last.nucleus, '', closing, False, self.position, soft_position=self.soft_position
+            last.nucleus, closing, '', False, self.position, soft_position=self.soft_position
         ):
             self._keep(
                 found,
@@ -1650,6 +1650,7 @@ class Reader:
                     rules=(*reading.rules, tag, 'prodelision'),
                     after_silent=after_silent,
                     prodelides=True,
+                    starts=starts_of(token, reading),
                 ),
             )
 

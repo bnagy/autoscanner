@@ -558,6 +558,8 @@ def _fits(option: Option, pending: Pending) -> bool:
     Returns:
         True if the option is compatible.
     """
+    if option.elision is not None and option.elision.kind is Elision.PRODELISION:
+        return pending == PRODELIDED and option.silent
     if pending == NONE:
         return True
     if pending in (CONSONANT, VOWEL):
