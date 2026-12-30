@@ -2,10 +2,11 @@ r"""Review a gap report in a local page, and mark lines for the reports to leave
 
 The page serves the same per-line block the text report prints, one line at a time, and writes a
 verdict to the marks sidecar beside the scan: `grammar-only` when a syntax oracle would recover the
-scan's reading and make it right, `gold-error` when the gold oracle is wrong, and `unscannable` when
-the text has no legal scansion in its meter. Grammar-only is a fix-later mark, not a claim that the
-current scan is right. A later gap report omits every marked line, and the grammar-only lines come
-back only when that report runs with `--grammar`. The marks are written by the reviewer in the
+scan's reading and make it right, `gold-error` when the gold oracle is wrong, `unscannable` when the
+text has no legal scansion in its meter, and `WONTFIX` when the review accepts the residual gap.
+Grammar-only is a fix-later mark, not a claim that the current scan is right. A later gap report
+leaves out gold errors and unscannable lines, and leaves out grammar-only lines unless it runs with
+`--grammar`; a `WONTFIX` line stays in every report. The marks are written by the reviewer in the
 page and never by an agent.
 
     /Users/ben/venv/py314/bin/python spike/gap_review.py --scan artefacts/epodes-scan.jsonl
@@ -309,6 +310,21 @@ def collect_iambic(
     return out
 
 
+def _poem_label(poem: dict[str, object]) -> str:
+    """Return the poem's number within its work, with the book when the corpus has one.
+
+    Args:
+        poem: The gold record's ``poem`` field.
+
+    Returns:
+        The number, or ``book.number`` where the poem sits in a book.
+    """
+    number = str(poem.get('number') or '')
+    if str(poem.get('subwork') or '').strip():
+        return f'{sa.book_of(poem)}.{number}'
+    return number
+
+
 def collect_elegiac(
     scan: Path,
     artefact: Path,
@@ -318,9 +334,10 @@ def collect_elegiac(
 ) -> list[Gap]:
     """Return the elegiac report's disagreeing lines.
 
-    A record is matched to its gold line by the poem number the run wrote as its book and the line
-    number, because an elegiac work restarts the line numbers at every poem. A line gold agrees
-    with, and a line the record marks as forgiven, is left out.
+    Records are paired positionally with the gold lines the run scanned, in corpus order: the
+    corpus restarts line numbers in every poem, and an Odes book numbers its poems within the book,
+    so neither key alone identifies a line. The requested poem meter then selects the pairs to
+    review. A line gold agrees with, and a line the record marks as forgiven, is left out.
 
     Args:
         scan: The scan's JSONL.
@@ -331,81 +348,97 @@ def collect_elegiac(
 
     Returns:
         The lines the report separates, with the block the text report prints.
+
+    Raises:
+        ValueError: If the scan and the gold lines it was run over do not have the same count.
     """
     profiles = OrthographyProfiles(
         latin=load_profile(KB_ROOT / 'orthography' / 'classical.toml'),
         greek=load_profile(KB_ROOT / 'orthography' / 'greek.toml'),
     )
-    meta_path = scan.with_suffix('.meta.json')
-    meta_data: dict[str, object] = (
-        json.loads(meta_path.read_text(encoding='utf-8')) if meta_path.exists() else {}
-    )
+    meta_data = _meta_of(scan)
     run_sources = meta_data.get('sources') or {}
     assert isinstance(run_sources, dict)
+    meta_work = meta_data.get('work')
+    meta_work = meta_work if isinstance(meta_work, dict) else {}
+    scan_meter = str(meta_work.get('poem_meter') or '')
+    selected = meta_work.get('poems')
+    wanted_titles = (
+        {piece.strip() for piece in str(selected).split(',')} if selected else None
+    )
     counts_table = mismatches._load_counts(mismatches._as_path(run_sources.get('counts')))
     names_table = mismatches._load_counts(mismatches._as_path(run_sources.get('names')))
-    gold_lines: dict[tuple[str, str], Line] = {}
-    titles: dict[tuple[str, str], str] = {}
-    mark_keys: dict[tuple[str, str], str] = {}
+    gold_entries: list[tuple[dict[str, object], Line]] = []
     with (artefact / 'gold.jsonl').open(encoding='utf-8') as handle:
         for raw in handle:
             record = json.loads(raw)
             poem = record['poem']
             if not sa.is_work(poem, author, work):
                 continue
-            if str(poem.get('meter') or '') != poem_meter:
+            if scan_meter and str(poem.get('meter') or '') != scan_meter:
                 continue
-            key = (str(poem.get('number')), str(record['line']['number']))
-            gold_lines[key] = Line.from_dict(record['line'])
-            titles[key] = title_of(str(poem.get('work')), key[0], key[1])
-            mark_keys[key] = line_key(author, str(poem.get('work')), key[0], key[1])
-    out: list[Gap] = []
+            if wanted_titles is not None and sa.poem_title(poem) not in wanted_titles:
+                continue
+            gold_entries.append((poem, Line.from_dict(record['line'])))
     with scan.open(encoding='utf-8') as handle:
-        for raw in handle:
-            record = json.loads(raw)
-            key = (str(record['book']), str(record['line']))
-            line = gold_lines.get(key)
-            if line is None:
-                continue
-            ours = mismatches.ours_cells(record)
-            gold_cells = mismatches.gold_cells(line)
-            if mismatches.agrees(ours, gold_cells) or mismatches._forgiven(record):
-                continue
-            block = mismatches.render(
-                mismatches.Record(
-                    book=f'{WORK_TITLES.get(work, work)} {key[0]}',
-                    number=key[1],
-                    text=' '.join(str(word['text']) for word in record['words']),
-                    status=str(record['status']),
-                    marks=str(record['marks']),
-                    ours=ours,
-                    gold=gold_cells,
-                    licences=tuple(record.get('licences') or ()),
-                    evidence=mismatches.evidence_of(
-                        record, profiles, counts_table, names_table
-                    ),
-                    meter=mismatches.meter_of(record, line.meter),
-                    shape=str(record.get('shape') or mismatches.shape_of(line.meter)),
-                )
+        records = [json.loads(raw) for raw in handle]
+    if len(records) != len(gold_entries):
+        raise ValueError(
+            f'{scan} holds {len(records)} records and the corpus {len(gold_entries)} lines'
+        )
+    out: list[Gap] = []
+    for record, (poem, line) in zip(records, gold_entries, strict=True):
+        if str(poem.get('meter') or '') != poem_meter:
+            continue
+        poem_work = str(poem.get('work') or work)
+        poem_label = _poem_label(poem)
+        line_number = str(record['line'])
+        title = title_of(poem_work, poem_label, line_number)
+        mark_key = line_key(author, poem_work, poem_label, line_number)
+        ours = mismatches.ours_cells(record)
+        gold_cells = mismatches.gold_cells(line)
+        shape = str(record.get('shape') or mismatches.shape_of(line.meter))
+        weights = ''.join(
+            cell.mark for cell in ours if not cell.removed and cell.mark in ('S', 'w')
+        )
+        free = mismatches.free_positions(shape, weights)
+        if mismatches.agrees(ours, gold_cells, free) or mismatches._forgiven(record):
+            continue
+        block = mismatches.render(
+            mismatches.Record(
+                book=f'{WORK_TITLES.get(poem_work, poem_work)} {poem_label}',
+                number=line_number,
+                text=' '.join(str(word['text']) for word in record['words']),
+                status=str(record['status']),
+                marks=str(record['marks']),
+                ours=ours,
+                gold=gold_cells,
+                licences=tuple(record.get('licences') or ()),
+                evidence=mismatches.evidence_of(
+                    record, profiles, counts_table, names_table
+                ),
+                meter=mismatches.meter_of(record, line.meter),
+                shape=shape,
             )
-            alternatives = record.get('alternatives') or []
-            if alternatives:
-                extra = [f'   1. cost {int(record["cost"]):3d}  {record["marks"]}']
-                extra.extend(
-                    f'   {rank}. cost {int(option["cost"]):3d}  {option["marks"]}'
-                    for rank, option in enumerate(alternatives, start=2)
-                )
-                block = [*block, 'our parses:', *extra]
-            out.append(
-                Gap(
-                    key=f'{key[0]}.{key[1]}',
-                    mark_key=mark_keys.get(key, f'{key[0]}.{key[1]}'),
-                    title=titles.get(key, f'{key[0]}.{key[1]}'),
-                    text=' '.join(str(word['text']) for word in record['words']),
-                    kind=str(record['status']),
-                    block='\n'.join(block),
-                )
+        )
+        alternatives = record.get('alternatives') or []
+        if alternatives:
+            extra = [f'   1. cost {int(record["cost"]):3d}  {record["marks"]}']
+            extra.extend(
+                f'   {rank}. cost {int(option["cost"]):3d}  {option["marks"]}'
+                for rank, option in enumerate(alternatives, start=2)
             )
+            block = [*block, 'our parses:', *extra]
+        out.append(
+            Gap(
+                key=f'{poem_label}.{line_number}',
+                mark_key=mark_key,
+                title=title,
+                text=' '.join(str(word['text']) for word in record['words']),
+                kind=str(record['status']),
+                block='\n'.join(block),
+            )
+        )
     return out
 
 
@@ -569,8 +602,8 @@ def _summary_lines(server: ReviewServer) -> list[str]:
     """
     if server.summary is None:
         return []
-    # A my-problem line is the work, not a line marked off; the report always shows it, so the
-    # summary counts only the marks a report would leave out.
+    # A WONTFIX line is not a line marked off; the report always shows it, so the summary counts
+    # only the marks a report would leave out.
     marked = sum(1 for gap in server.gaps if server.marks.excluded(gap.mark_key))
     return server.summary.lines(marked)
 

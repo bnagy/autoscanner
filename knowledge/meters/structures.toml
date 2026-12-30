@@ -20,3 +20,21 @@ galliambic = "galliambic"
 sapphic_adonic_stanza = "sapphic_hendecasyllable ; sapphic_hendecasyllable ; sapphic_hendecasyllable ; adonic"
 iambic_tetrameter_catalectic = "iambic_tetrameter_catalectic"
 fifth_asclepiadean = "fifth_asclepiadean"
+
+# Horace's remaining meters, each measured against the gold line sequences. The Asclepiad
+# structures follow the order in the corpus: second is glyconic then Asclepiad, third is three
+# Asclepiads and a glyconic, fourth is Asclepiad, Asclepiad, pherecratean, glyconic.
+alcaic_stanza = "alcaic_hendecasyllable ; alcaic_hendecasyllable ; alcaic_enneasyllable ; alcaic_decasyllable"
+first_asclepiad = "asclepiad"
+second_asclepiad = "glyconic ; asclepiad"
+third_asclepiad = "asclepiad ; asclepiad ; asclepiad ; glyconic"
+fourth_asclepiad = "asclepiad ; asclepiad ; pherecratean ; glyconic"
+pythiambic_distich = "hexameter ; pythiambic_iambic"
+alcmanic_stanza = "hexameter ; dactylic_tetrameter"
+archilochian_first_stanza = "hexameter ; hemiepes"
+archilochian_second_stanza = "hexameter ; archilochian_second"
+archilochian_third_stanza = "epode_ia3 ; archilochian_third"
+archilochian_fourth_stanza = "archilochian_fourth_long ; iambic_trimeter_catalectic"
+second_sapphic_stanza = "sapphic_short ; greater_sapphic"
+trochaic_strophe = "trochaic_dimeter_catalectic ; iambic_trimeter_catalectic"
+ionic_minore_stanza = "ionic_minore_long ; ionic_minore_long ; ionic_minore_short"

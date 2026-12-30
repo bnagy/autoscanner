@@ -1,10 +1,22 @@
-# Vergil, Aeneid: all books are dactylic hexameter.
+# Vergil: poem shapes keyed by canonical poem title.
 
-[work]
-author = "Vergil"
-title = "Aeneid"
+[author]
+name = "Vergil"
 
 [[poem]]
-numbers = ["1"]
+titles = [
+  "Aeneid 1.1",
+  "Aeneid 2.1",
+  "Aeneid 3.1",
+  "Aeneid 4.1",
+  "Aeneid 5.1",
+  "Aeneid 6.1",
+  "Aeneid 7.1",
+  "Aeneid 8.1",
+  "Aeneid 9.1",
+  "Aeneid 10.1",
+  "Aeneid 11.1",
+  "Aeneid 12.1"
+]
 structure = "dactylic_hexameter"
 source = "gold labels every Aeneid line hexameter; the books share poem number 1"

@@ -20,7 +20,6 @@ import json
 import sys
 from collections import Counter
 from collections.abc import Sequence
-from functools import cache
 from pathlib import Path
 from typing import TextIO
 
@@ -33,6 +32,7 @@ from mismatches import (
     _counted,
     _key,
     _split_words,
+    fit_template,
     gold_cells,
     ours_cells,
 )
@@ -42,21 +42,14 @@ from autoscanner.model import Line
 #: How wide one column may grow before a long syllable is left to run over its neighbours.
 WIDTH = 12
 
-#: The single syllable each symbol takes, `x` taking either. A pair fills a position only where
-#: `_fit` licenses it (an `R`, or an `x` opening a metron), which is why the report's template
-#: cannot simply be `infer.ACCEPT`: the report states the meter the strophe licenses, and the
-#: inference asks what the corpus does. `meter.ADMITS` is narrower again, because the streaming
-#: matcher consumes one syllable at a time.
-SINGLE = {'S': 'S', 'w': 'w', 'R': 'S'}
-
 #: The strophe as Watson's commentary states it, one symbol per position: `x` one syllable of
-#: either weight, `R` one heavy or two lights, `w` light, `S` heavy. The last position of a verse is
-#: an anceps, as `knowledge/meters/latin.toml` states it.
+#: either weight, `X` a line-final anceps the comparison leaves free, `R` one heavy or two lights,
+#: `w` light and `S` heavy.
 PATTERN = {
-    'ia3': ('x', 'R', 'w', 'R', 'x', 'R', 'w', 'S', 'x', 'S', 'w', 'x'),
-    'ia2': ('x', 'R', 'w', 'S', 'x', 'S', 'w', 'x'),
-    'epode_ia3': ('x', 'R', 'w', 'R', 'x', 'R', 'w', 'S', 'x', 'S', 'w', 'x'),
-    'epode_ia2': ('x', 'R', 'w', 'R', 'x', 'S', 'w', 'x'),
+    'ia3': ('x', 'R', 'w', 'R', 'x', 'R', 'w', 'S', 'x', 'S', 'w', 'X'),
+    'ia2': ('x', 'R', 'w', 'S', 'x', 'S', 'w', 'X'),
+    'epode_ia3': ('x', 'R', 'w', 'R', 'x', 'R', 'w', 'S', 'x', 'S', 'w', 'X'),
+    'epode_ia2': ('x', 'R', 'w', 'R', 'x', 'S', 'w', 'X'),
 }
 
 #: How many positions a metron holds, which is where the grid draws its bars.
@@ -94,7 +87,8 @@ def template(name: str) -> tuple[str, ...]:
         name: The shape the line is scanned as.
 
     Returns:
-        The metron repeated, with `x` where the meter admits either weight.
+        The metron repeated, with `x` where the meter admits either weight and `X` at a free
+        line-final anceps.
     """
     return PATTERN[name]
 
@@ -108,7 +102,7 @@ def _fit(weights: str, symbols: tuple[str, ...]) -> tuple[str, ...]:
     one place along for the rest of the line. An anceps is resolved only where it opens a foot,
     which is the anapaest Watson licenses in the first foot of every metron and names on Epodes
     2.35, where `laqueō` fills the third metron's; a pair is admitted at positions 1, 5 and 9 and
-    nowhere else an `x` stands, and the final `x` of a verse takes one syllable.
+    nowhere else an `x` stands, and the final `X` of a verse takes one syllable.
 
     Args:
         weights: The scan's weights, one character per syllable.
@@ -119,31 +113,8 @@ def _fit(weights: str, symbols: tuple[str, ...]) -> tuple[str, ...]:
         the weights do not fill the template at all, the symbols are handed out in order and the
         row is a target rather than a parse.
     """
-
-    @cache
-    def walk(position: int, index: int) -> tuple[str, ...] | None:
-        if index == len(weights):
-            return () if position == len(symbols) else None
-        if position == len(symbols):
-            return None
-        need = symbols[position]
-        if need == 'x' or weights[index] == SINGLE.get(need):
-            rest = walk(position + 1, index + 1)
-            if rest is not None:
-                return (need, *rest)
-        takes_pair = need in ('S', 'R') or (need == 'x' and position % METRON == 0)
-        if (
-            takes_pair
-            and index + 1 < len(weights)
-            and weights[index] == 'w'
-            and weights[index + 1] == 'w'
-        ):
-            rest = walk(position + 1, index + 2)
-            if rest is not None:
-                return (need, '\u00b7', *rest)
-        return None
-
-    fitted = walk(0, 0)
+    pair_x = frozenset(position for position in range(len(symbols)) if position % METRON == 0)
+    fitted = fit_template(weights, symbols, pair_x, pairs=frozenset({'S', 'R'}))
     if fitted is not None:
         return fitted
     return tuple(symbols[index] if index < len(symbols) else '' for index in range(len(weights)))
@@ -203,7 +174,7 @@ def _ends(columns: list[tuple[int | None, int | None]], fitted: tuple[str, ...])
         symbol = fitted[column[0]]
         if symbol == '·' and out:
             out[-1] = index
-        elif symbol in ('S', 'w', 'x', 'R'):
+        elif symbol in ('S', 'w', 'x', 'X', 'R'):
             out.append(index)
     return out
 
@@ -276,12 +247,12 @@ def _diff_row(
     width: int,
     caesurae: frozenset[int] = frozenset(),
     marked: frozenset[int] = frozenset(),
+    free: frozenset[int] = frozenset(),
 ) -> str:
     """Return the row saying where the scan's weights differ from gold's.
 
-    The last position of the verse is an anceps, and the two sides are not compared on it: gold
-    lengthens a final syllable by convention, so a difference there is shown as agreeing, as it is
-    counted.
+    A column the template marks `X` is a free line-final anceps; its weight is not compared with
+    gold's and the row shows it as agreeing.
 
     Args:
         columns: The line's columns, as `_columns` built them.
@@ -291,19 +262,16 @@ def _diff_row(
         width: The column width for this line.
         caesurae: The column indices after which the customary caesura falls.
         marked: The caesurae this row fills with the bar, the rest taking the hyphen.
+        free: The column indices whose weight is a free `X` position.
 
     Returns:
         The row, one character per column.
     """
     parts: list[str] = []
-    last = len(columns) - 1
     for position, column in enumerate(columns):
         mine = ours[column[0]] if column[0] is not None else None
         other = gold[column[-1]] if column[-1] is not None else None
-        if position == last and mine is not None and other is not None:
-            # The last position of a verse is an anceps, so the two sides are not compared on it:
-            # gold lengthens a final syllable by convention, and a difference there is not a
-            # disagreement the line can be held to.
+        if position in free and mine is not None and other is not None:
             parts.append('=')
         elif mine is None and other is None:
             parts.append(' ')
@@ -496,8 +464,8 @@ def blocks(
 
     The two sides are compared on the cells that take a position in the scansion, because a
     syllable either side elides carries no weight of its own; comparing the raw cell lists reads a
-    difference in elision as a difference in count, which is not what the line disagrees about. The
-    last position of a verse is an anceps, so a weight there does not separate the sides.
+    difference in elision as a difference in count, which is not what the line disagrees about. A
+    position the template marks `X` is free, so its weight does not separate the sides.
 
     The bars are the metron boundaries the scan itself used, which its record states as the syllable
     each metron ends after. Only a line that does not fill the template has none, and a fragment's
@@ -538,6 +506,19 @@ def blocks(
     marks = [cell.mark for cell in ours]
     positions = iter(_fit(''.join(mark for mark in marks if mark in ('S', 'w')), template(name)))
     fitted = tuple(next(positions) if mark in ('S', 'w') else '' for mark in marks)
+    free_columns = frozenset(
+        position
+        for position, column in enumerate(columns)
+        if column[0] is not None
+        and column[0] < len(fitted)
+        and fitted[column[0]] == 'X'
+    )
+    live_fitted = [
+        symbol for cell, symbol in zip(ours, fitted, strict=True) if not cell.removed
+    ]
+    free_live = frozenset(
+        index for index, symbol in enumerate(live_fitted) if symbol == 'X'
+    )
     ends = _ends(columns, fitted)
     metra = record.get('metra')
     recorded = [int(end) for end in metra] if isinstance(metra, list) else []
@@ -578,13 +559,19 @@ def blocks(
     gold_texts = _emit(_cell_parts(columns, gold, -1, 'text'), bars, width, caesurae, marked)
     out.append(f'  {"gold":<7} {gold_marks}')
     out.append(f'  {"":<7} {gold_texts}')
-    out.append(f'  {"vs gold":<7} {_diff_row(columns, ours, gold, bars, width, caesurae, marked)}')
+    out.append(
+        f'  {"vs gold":<7} '
+        f'{_diff_row(columns, ours, gold, bars, width, caesurae, marked, free_columns)}'
+    )
     mine = [cell.mark for cell in ours if not cell.removed]
     theirs = [cell.mark for cell in gold if not cell.removed]
     if len(mine) != len(theirs):
         return out, 'count'
-    # The last position of a verse is an anceps, so a weight there is not a disagreement.
-    if mine[:-1] == theirs[:-1]:
+    if all(
+        mine[index] == theirs[index]
+        for index in range(len(mine))
+        if index not in free_live
+    ):
         return out, 'agree'
     return out, 'weight'
 
@@ -613,7 +600,7 @@ def report(stream: TextIO, lines: list[str], counters: Counter[str], work: str) 
     print('  the bars are where the scan ended its metra', file=stream)
     print('  \u2016 marks a customary caesura, which a line keeps or not', file=stream)
     print(
-        '  the last position of a verse is an anceps, so a weight there is not a disagreement',
+        '  X marks a free anceps position, which is not compared with gold',
         file=stream,
     )
     print('', file=stream)

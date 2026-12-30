@@ -9,9 +9,9 @@ Its licence is CC BY-NC-ND 4.0, so it is an evaluation oracle only: nothing deri
 published, which `docs/data.md` records. The reader here holds no data of its own, and anything it
 produces is gitignored with the rest of `artefacts/`.
 
-Two words are compared only when they are compared at all: `agree` leaves the line-final position
-out by default, because that position is an anceps and a scanner is not wrong to call it heavy where
-the meter allows it to be light.
+Two weight sequences are compared position by position: `agree` leaves out the positions the caller
+names in `free`, which are the free anceps positions a meter marks `X`. A scanner is not wrong to
+call such a position heavy where the meter allows it to be light.
 """
 
 from __future__ import annotations
@@ -96,21 +96,23 @@ def load_pedecerto(
     return out
 
 
-def agree(ours: str, theirs: str, anceps: bool = True) -> bool:
+def agree(ours: str, theirs: str, free: frozenset[int] = frozenset()) -> bool:
     """Return whether two weight sequences say the same thing.
 
-    The last position of a line is an anceps, which admits either weight, so by default it is not
-    counted as a disagreement: a scanner is not wrong to say a syllable is heavy where the meter
-    allows it to be light.
+    Positions a shape marks `X` are free anceps positions and are left out of the comparison; every
+    other position is compared literally. Callers pass the free positions from the template, so
+    the comparison has no separate line-final rule.
 
     Args:
         ours: The scanned sequence.
         theirs: The oracle's sequence.
-        anceps: Whether to leave the last position out of the comparison.
+        free: The zero-based positions to leave out of the comparison.
 
     Returns:
         True when the sequences agree on every position compared.
     """
     if len(ours) != len(theirs):
         return False
-    return ours[:-1] == theirs[:-1] if anceps else ours == theirs
+    return all(
+        index in free or ours[index] == theirs[index] for index in range(len(ours))
+    )

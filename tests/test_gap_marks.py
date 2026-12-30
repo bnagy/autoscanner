@@ -12,8 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'spike'))
 from gap_marks import (  # type: ignore[import-not-found]
     GOLD,
     GRAMMAR,
-    PROBLEM,
     UNSCANNABLE,
+    WONTFIX,
     Marks,
     line_key,
 )
@@ -69,11 +69,11 @@ def test_an_unscannable_line_is_kept_out_of_reports(tmp_path: Path) -> None:
     assert marks.excluded('Epodes.7', grammar=True)
 
 
-def test_a_problem_line_is_kept_until_it_is_fixed(tmp_path: Path) -> None:
-    """A line the scanner gets wrong is the work, so no report leaves it out."""
+def test_a_wontfix_line_is_kept_until_it_is_fixed(tmp_path: Path) -> None:
+    """A line marked WONTFIX is accepted as residual work, so no report leaves it out."""
     marks = Marks.load(tmp_path / 'scan.marks.json')
-    marks.set('Epodes.7', PROBLEM)
-    assert Marks.load(tmp_path / 'scan.marks.json').get('Epodes.7') == PROBLEM
+    marks.set('Epodes.7', WONTFIX)
+    assert Marks.load(tmp_path / 'scan.marks.json').get('Epodes.7') == WONTFIX
     assert not marks.excluded('Epodes.7')
     assert not marks.excluded('Epodes.7', grammar=True)
 
@@ -83,7 +83,7 @@ def test_every_mark_on_a_scan_can_be_cleared_at_once(tmp_path: Path) -> None:
     path = tmp_path / 'scan.marks.json'
     marks = Marks.load(path)
     marks.set('Epodes.7', GOLD)
-    marks.set('Epodes.8', PROBLEM)
+    marks.set('Epodes.8', WONTFIX)
     marks.set('Aeneid 1.1', GRAMMAR)
     marks.clear(['Epodes.7', 'Epodes.8'])
     kept = Marks.load(path)
@@ -93,11 +93,11 @@ def test_every_mark_on_a_scan_can_be_cleared_at_once(tmp_path: Path) -> None:
 
 
 def test_a_fixed_line_clears_only_fix_later_marks(tmp_path: Path) -> None:
-    """A newly matching line loses grammar-only and my-problem marks, not unscannable or gold."""
+    """A newly matching line loses grammar-only and WONTFIX marks, not unscannable or gold."""
     path = tmp_path / 'scan.marks.json'
     marks = Marks.load(path)
     marks.set('Epodes.7', GRAMMAR)
-    marks.set('Epodes.8', PROBLEM)
+    marks.set('Epodes.8', WONTFIX)
     marks.set('Epodes.9', UNSCANNABLE)
     marks.set('Epodes.10', GOLD)
     marks.clear_fixed(['Epodes.7', 'Epodes.8', 'Epodes.9', 'Epodes.10'])

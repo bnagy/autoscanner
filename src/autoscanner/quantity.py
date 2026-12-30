@@ -114,6 +114,7 @@ class PositionRules:
     single_sounds: Mapping[str, int]
     stop_plus_liquid: str
     stop_plus_liquid_except: frozenset[str]
+    stop_plus_nasal: frozenset[str]
     lengthenings: tuple[Lengthening, ...]
     evidence: Mapping[str, str]
 
@@ -521,6 +522,11 @@ def load_position_rules(path: Path) -> PositionRules:
         },
         stop_plus_liquid=_text(head, 'stop_plus_liquid', 'the position table'),
         stop_plus_liquid_except=_texts(head, 'stop_plus_liquid_except', 'the position table'),
+        stop_plus_nasal=(
+            _texts(head, 'stop_plus_nasal', 'the position table')
+            if 'stop_plus_nasal' in head
+            else frozenset()
+        ),
         lengthenings=lengthenings,
         evidence={'position': _text(head, 'source', 'the position table')},
     )
@@ -563,6 +569,38 @@ def _vowel_letters(letters: str, consonants: frozenset[int] = frozenset()) -> tu
         and not (char == 'u' and index and letters[index - 1] == 'q')
         and index not in consonants
     )
+
+
+def _fitting_lengths(
+    reading: Reading, letters: str, consonants: frozenset[int]
+) -> tuple[Length, ...] | None:
+    """Return a reading's lengths with *consonants* slots removed, or None if it cannot fit.
+
+    A lexicon reading states one slot per written vowel letter, including a letter that a caller
+    has settled as a consonant. Those slots are removed so the remaining lengths line up with the
+    nuclei; a reading that already omits the consonantal slots is accepted as it stands.
+
+    Args:
+        reading: The reading whose lengths are aligned.
+        letters: The word's normalised letters.
+        consonants: Positions known to be consonants whatever the letter is.
+
+    Returns:
+        The aligned lengths, or None when the slot count fits neither convention.
+    """
+    all_slots = _vowel_letters(letters)
+    kept = _vowel_letters(letters, consonants)
+    lengths = reading.lengths
+    if len(lengths) == len(all_slots):
+        kept_positions = set(kept)
+        return tuple(
+            length
+            for index, length in zip(all_slots, lengths, strict=True)
+            if index in kept_positions
+        )
+    if len(lengths) == len(kept):
+        return lengths
+    return None
 
 
 def parts_of(text: str) -> tuple[str, str, str] | None:
@@ -757,6 +795,11 @@ def structure(
 
 
 
+def _onset_consonants(onset: str) -> list[str]:
+    """Return the consonants of an onset, with `h` left out of the count."""
+    return [char for char in onset if char != 'h']
+
+
 def _stop_plus_liquid(onset: str, excepted: frozenset[str] = frozenset()) -> bool:
     """Return whether *onset* is a plosive followed by a liquid, the group Allen leaves open.
 
@@ -773,11 +816,26 @@ def _stop_plus_liquid(onset: str, excepted: frozenset[str] = frozenset()) -> boo
     Returns:
         True if the first two consonants are a plosive and a liquid not in *excepted*.
     """
-    consonants = [char for char in onset if char != 'h']
+    consonants = _onset_consonants(onset)
     if len(consonants) < 2 or consonants[0] not in STOPS or consonants[1] not in LIQUIDS:
         return False
     return f'{consonants[0]}{consonants[1]}' not in excepted
 
+
+def _stop_plus_nasal(onset: str, licensed: frozenset[str]) -> bool:
+    """Return whether *onset* begins with a licensed stop-plus-nasal group.
+
+    Args:
+        onset: The consonants that open a syllable.
+        licensed: The stop-plus-nasal groups the position table permits in the onset.
+
+    Returns:
+        True if the first two consonants after any `h` form a licensed group.
+    """
+    consonants = _onset_consonants(onset)
+    if len(consonants) < 2:
+        return False
+    return f'{consonants[0]}{consonants[1]}' in licensed
 
 
 def rank_of(reading: Reading) -> int:
@@ -919,6 +977,14 @@ def weight_options(
             if nucleus.length is Length.LONG:
                 return ((Weight.LONG, 0, tag),)
             return ((Weight.SHORT, 0, 'muta-cum-liquida'), (Weight.LONG, 1, 'position'))
+        if _stop_plus_nasal(next_onset, rules.stop_plus_nasal):
+            if nucleus.length is Length.LONG:
+                return ((Weight.LONG, 0, tag),)
+            if prices.STOP_NASAL_COST >= 0:
+                return (
+                    (Weight.LONG, 0, 'position'),
+                    (Weight.SHORT, prices.STOP_NASAL_COST, 'stop-plus-nasal'),
+                )
         return ((Weight.LONG, 0, 'position'),)
     if nucleus.length is Length.LONG:
         return ((Weight.LONG, 0, tag),)
@@ -967,23 +1033,23 @@ def weightings(
     vowels = _vowel_letters(letters, consonants)
     if not vowels:
         return ()
-    # A word beginning with `i` or `u` before another vowel may have that letter settled as a
-    # consonant by its caller, and then the first slot a reading states is not a vowel at all.
-    opens_consonantally = (
-        len(letters) > 1 and letters[:1] in ('i', 'u') and letters[1] in VOWELS
-    )
-    skip = 1 if opens_consonantally and 0 in consonants else 0
     candidates: list[tuple[tuple[tuple[Length, str, float], ...], float, tuple[str, ...]]] = []
     for reading in lexicon.readings(letters):
-        stated = reading
-        if skip and len(reading.lengths) == len(vowels) + skip:
-            stated = replace(reading, lengths=reading.lengths[skip:])
+        aligned = _fitting_lengths(reading, letters, consonants)
+        if aligned is None:
+            continue
+        stated = replace(reading, lengths=aligned)
         built = _reading_lengths(stated, len(vowels), rank_of(reading) + reading.cost)
         if built is not None:
             candidates.append((built[0], 0, built[1]))
     if morphology is not None:
         for reading in morphology.readings(letters):
-            built = _reading_lengths(reading, len(vowels), MORPHOLOGY_COST)
+            aligned = _fitting_lengths(reading, letters, consonants)
+            if aligned is None:
+                continue
+            built = _reading_lengths(
+                replace(reading, lengths=aligned), len(vowels), MORPHOLOGY_COST
+            )
             if built is not None:
                 candidates.append((built[0], 0, built[1]))
     candidates.append((_rule_lengths(word, vowels, rules), 0, ()))

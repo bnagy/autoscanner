@@ -92,6 +92,8 @@ class Scan:
     path: bool = True
     licences: tuple[str, ...] = ()
     spondaic: bool = False
+    #: Positions marked `X` in the shape, whose weight the oracle comparison leaves free.
+    free: tuple[int, ...] = ()
     #: The next-cheapest parses, when the run asked for more than one, cheapest first.
     others: tuple[Scan, ...] = ()
 
@@ -402,6 +404,29 @@ def _metra(state: meter.State, weights: str) -> tuple[int, ...]:
     return min(found) if found else ()
 
 
+def _free(state: meter.State, weights: str) -> tuple[int, ...]:
+    """Return the boundary-final anceps positions of the filled template.
+
+    The shape marks a boundary-final anceps with `X`; the scanner reads either weight there, and
+    the report leaves the position out of the oracle comparison, as it leaves the line's last
+    position out.
+
+    Args:
+        state: The state left after the last word.
+        weights: The line's weights, one character per syllable that fills the template.
+
+    Returns:
+        The zero-based positions marked `X` in the template the parse completed on; empty when no
+        reading matches or the shape marks none.
+    """
+    found = [
+        meter.FREE[variant]
+        for variant, offset in state
+        if offset == len(meter.VARIANTS[variant]) and meter.VARIANTS[variant] == weights
+    ]
+    return min(found) if found else ()
+
+
 def _spondaic(state: meter.State) -> bool:
     """Return whether a filled template ends in a spondaic fifth foot.
 
@@ -480,6 +505,7 @@ def _result(found: tuple[int, tuple[Option, ...]], status: str) -> Scan:
         feet=_feet(state, count) if filled and state is not None else (),
         metra=_metra(state, weights) if filled and state is not None else (),
         spondaic=_spondaic(state) if filled and state is not None else False,
+        free=_free(state, weights) if filled and state is not None else (),
         extra=''.join(option.extra for option in options),
         reached=meter.feet_filled(state) if state is not None else 0,
     )

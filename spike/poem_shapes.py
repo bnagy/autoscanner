@@ -2,11 +2,13 @@
 
 The register has three data layers. `knowledge/meters/latin.toml` defines the line shapes;
 `knowledge/meters/structures.toml` defines a poem-level structure as a `;`-separated sequence of
-line-shape names; and `knowledge/poems/*.toml` maps poem numbers to structure names. A structure
-name is a poem descriptor, not a Python identifier: changing it in the data is a data edit only.
+line-shape names; and `knowledge/poems/*.toml` maps canonical poem titles to structure names.
+A poem is keyed by its author and canonical title, such as ``Horace`` and ``Odes 1.1``, so works
+that restart their poem numbers in each book remain distinct. A structure name is a poem
+descriptor, not a Python identifier: changing it in the data is a data edit only.
 
-The loader checks that every referenced line shape exists, that poem numbers are not listed twice
-and that a poem name resolves to exactly one structure. It never holds a list of descriptor names.
+The loader checks that every referenced line shape exists, that a poem is not listed twice and that
+a poem title resolves to exactly one structure. It never holds a list of descriptor names.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ STRUCTURE_PATH = KB_ROOT / 'meters' / 'structures.toml'
 SETTINGS_PATH = KB_ROOT / 'meters' / 'settings.toml'
 LABEL_PATH = KB_ROOT / 'meters' / 'labels.toml'
 POEM_DIR = KB_ROOT / 'poems'
+PROFILE_DIR = KB_ROOT / 'profile'
 
 
 class RegisterError(Exception):
@@ -34,8 +37,7 @@ class PoemShapes:
     """The structure a poem repeats across its lines."""
 
     author: str
-    work: str
-    poem: str
+    title: str
     structure: str
     line_shapes: tuple[str, ...]
     source: str = ''
@@ -52,35 +54,31 @@ class PoemShapes:
         return self.line_shapes[index % len(self.line_shapes)]
 
 
-def _numbers(entry: dict[str, object], where: Path) -> list[str]:
-    """Return every poem number a register entry covers, expanding numeric ranges.
+def _titles(entry: dict[str, object], where: Path) -> list[str]:
+    """Return every canonical poem title a register entry covers.
 
     Args:
         entry: One TOML poem entry.
         where: The file the entry came from, named in an error.
 
     Returns:
-        The poem numbers in order.
+        The canonical poem titles in order.
 
     Raises:
-        RegisterError: If the entry has neither a number, numbers or a malformed range.
+        RegisterError: If the entry has neither a title nor titles, or a blank title.
     """
-    raw = entry.get('numbers', entry.get('number'))
+    raw = entry.get('titles', entry.get('title'))
     if raw is None:
-        raise RegisterError(f'{where}: poem entry has no number')
+        raise RegisterError(f'{where}: poem entry has no title')
     values = [raw] if isinstance(raw, str) else raw
     if not isinstance(values, list):
-        raise RegisterError(f'{where}: numbers must be a string or a list')
+        raise RegisterError(f'{where}: titles must be a string or a list')
     out: list[str] = []
     for value in values:
-        text = str(value)
-        if '-' not in text:
-            out.append(text)
-            continue
-        low, _, high = text.partition('-')
-        if not low.isdigit() or not high.isdigit() or int(low) > int(high):
-            raise RegisterError(f'{where}: malformed poem range {text!r}')
-        out.extend(str(number) for number in range(int(low), int(high) + 1))
+        text = str(value).strip()
+        if not text:
+            raise RegisterError(f'{where}: poem title must not be empty')
+        out.append(text)
     return out
 
 
@@ -118,28 +116,33 @@ def load_structures(path: Path = STRUCTURE_PATH) -> dict[str, tuple[str, ...]]:
 def load_poems(
     directory: Path = POEM_DIR,
     structure_path: Path = STRUCTURE_PATH,
-) -> dict[tuple[str, str, str], PoemShapes]:
+) -> dict[tuple[str, str], PoemShapes]:
     """Return the poem register loaded from every TOML file in a directory.
 
     Args:
-        directory: The directory holding one register file per work.
+        directory: The directory holding one register file per author.
         structure_path: The structure table the poem files refer to.
 
     Returns:
-        A mapping from ``(author, work, poem number)`` to its structure.
+        A mapping from ``(author, canonical title)`` to its structure.
 
     Raises:
-        RegisterError: If a poem is listed twice or names an unknown structure.
+        RegisterError: If a file has no author, a poem is listed twice, a title is blank, or an
+            entry names an unknown structure.
     """
     structures = load_structures(structure_path)
-    out: dict[tuple[str, str, str], PoemShapes] = {}
+    out: dict[tuple[str, str], PoemShapes] = {}
     for path in sorted(directory.glob('*.toml')):
         data = tomllib.loads(path.read_text(encoding='utf-8'))
-        work = data.get('work')
-        if not isinstance(work, dict):
-            raise RegisterError(f'{path}: missing [work] table')
-        author = str(work.get('author') or '')
-        title = str(work.get('title') or '')
+        author_table = data.get('author')
+        if isinstance(author_table, dict):
+            author = str(author_table.get('name') or '').strip()
+        elif isinstance(author_table, str):
+            author = author_table.strip()
+        else:
+            author = ''
+        if not author:
+            raise RegisterError(f'{path}: missing author')
         for entry in data.get('poem') or []:
             if not isinstance(entry, dict):
                 raise RegisterError(f'{path}: malformed [[poem]] entry')
@@ -147,14 +150,13 @@ def load_poems(
             line_shapes = structures.get(structure)
             if line_shapes is None:
                 raise RegisterError(f'{path}: unknown structure {structure!r}')
-            for number in _numbers(entry, path):
-                key = (author, title, number)
+            for title in _titles(entry, path):
+                key = (author, title)
                 if key in out:
-                    raise RegisterError(f'{path}: poem {author} {title} {number} is listed twice')
+                    raise RegisterError(f'{path}: poem {author} {title} is listed twice')
                 out[key] = PoemShapes(
                     author=author,
-                    work=title,
-                    poem=number,
+                    title=title,
                     structure=structure,
                     line_shapes=line_shapes,
                     source=str(entry.get('source') or ''),
@@ -164,16 +166,14 @@ def load_poems(
 
 def lookup(
     author: str,
-    work: str,
-    poem: str,
-    register: dict[tuple[str, str, str], PoemShapes] | None = None,
+    title: str,
+    register: dict[tuple[str, str], PoemShapes] | None = None,
 ) -> PoemShapes:
     """Return the shape plan for one poem, raising when the poem is not registered.
 
     Args:
-        author: The author the corpus files the work under.
-        work: The work as the corpus names it.
-        poem: The poem number.
+        author: The author the corpus files the poem under.
+        title: The canonical title of the poem, such as ``Odes 1.1``.
         register: The register to consult, or the loaded default.
 
     Returns:
@@ -183,11 +183,47 @@ def lookup(
         RegisterError: If the poem has no register entry.
     """
     table = register if register is not None else load_poems()
-    key = (author, work, str(poem))
+    key = (author, str(title))
     found = table.get(key)
     if found is None:
-        raise RegisterError(f'no shape register for {author} {work} {poem}')
+        raise RegisterError(f'no shape register for {author} {title}')
     return found
+
+
+def author_profile(
+    author: str,
+    directory: Path = POEM_DIR,
+    profile_dir: Path = PROFILE_DIR,
+) -> Path | None:
+    """Return the profile an author's register entry names, or None when it names none.
+
+    The author table in `knowledge/poems/<author>.toml` carries an optional ``profile`` naming a
+    file in `knowledge/profile`; the author is therefore the single place a work's preference
+    profile is chosen.
+
+    Args:
+        author: The author's name as the register gives it.
+        directory: The directory of author register files.
+        profile_dir: The directory holding the profile files.
+
+    Returns:
+        The profile path, or None when the author has no profile entry.
+    """
+    for path in sorted(directory.glob('*.toml')):
+        data = tomllib.loads(path.read_text(encoding='utf-8'))
+        table = data.get('author')
+        if not isinstance(table, dict):
+            continue
+        if str(table.get('name') or '').strip() != author:
+            continue
+        raw = str(table.get('profile') or '').strip()
+        if not raw:
+            return None
+        candidate = profile_dir / raw
+        if not candidate.suffix:
+            candidate = candidate.with_suffix('.toml')
+        return candidate
+    return None
 
 
 def load_settings(path: Path = SETTINGS_PATH) -> dict[str, object]:

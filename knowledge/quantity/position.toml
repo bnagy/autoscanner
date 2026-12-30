@@ -47,6 +47,11 @@ gu_counts_as = 1
 stop_plus_liquid = "both"
 stop_plus_liquid_except = ["gl"]
 
+# Stop plus nasal clusters allowed to stand in the onset as a Greek-loan licence. Their light
+# reading is priced by `prices.STOP_NASAL_COST`; the heavy by-position reading remains the norm.
+# The four clusters are cn, cm, tm and tn; the onset options are in `knowledge/syllabify/latin.toml`.
+stop_plus_nasal = ["cn", "cm", "tm", "tn"]
+
 # A word-final m makes the last syllable heavy before an initial consonant and elides before a vowel.
 final_m = "position_before_consonant"
 

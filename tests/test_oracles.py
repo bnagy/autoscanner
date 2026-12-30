@@ -67,15 +67,21 @@ def test_the_reader_keys_each_line_by_book_and_number(tmp_path: Path) -> None:
 
 
 def test_two_sequences_the_same_length_compare_position_by_position() -> None:
-    """Everything before the last position has to match."""
+    """Every position is compared when no position is free."""
     assert agree('SwSw', 'SwSw')
     assert not agree('SwSw', 'SwwS')
 
 
-def test_the_last_position_is_anceps_and_is_left_out_by_default() -> None:
-    """A scanner is not wrong to weigh the final syllable heavy where the meter leaves it free."""
-    assert agree('SwSS', 'SwSw')
-    assert not agree('SwSS', 'SwSw', anceps=False)
+def test_only_the_named_positions_are_free() -> None:
+    """A line-final difference is free only when the caller names that position."""
+    assert not agree('SwSS', 'SwSw')
+    assert agree('SwSS', 'SwSw', free=frozenset({3}))
+
+
+def test_a_named_boundary_final_anceps_is_left_out() -> None:
+    """A position a shape marks X is free."""
+    assert not agree('SwSw', 'Swww')
+    assert agree('SwSw', 'Swww', free=frozenset({2}))
 
 
 def test_sequences_of_different_lengths_never_agree() -> None:

@@ -14,6 +14,9 @@ source = "docs/design/spike-report.md §4 and §7 carry the ladders"
 
 [price]
 spondaic_cost       = 10
+aeolic_ss_cost      = 0
+aeolic_sw_cost      = 0
+aeolic_ws_cost      = 0
 elision_cost        = 1
 hiatus_cost         = 8
 correption_cost     = 1
@@ -52,12 +55,23 @@ unknown_vowel_cost  = 3
 # A lemma at least 100:1 rarer than another lemma of the same form; one point below the unknown
 # vowel charge.
 lemma_share_cost    = 3
+# A noun `-is` genitive read as an archaic `-īs` accusative plural. Priced out of use corpus-wide
+# and lowered to 16 by `horace.toml` for Odes 3.7.22, measured across the 18 current scans,
+# 2026-12-28.
+accusative_is_cost  = 1000
+# A short vowel before a stop-plus-nasal onset; the light reading pays this amount per syllable.
+# The normal muta-cum-liquida light reading is 0; a sweep from 1000 down to 0 gained the same two
+# Odes lines without loss, measured 2026-12-28.
+stop_nasal_cost     = 0
 silent_word_cost    = 8
 nucleus_max_cost    = 20
 cluster_max_cost    = 20
 loose_close_cost    = 20
 third_foot_caesura  = 6
-resolution_long     = 16
+# A long element resolved by two shorts. Lowered from 16 to 6 across the 18 scans, 2026-12-28:
+# at 7 the standard `ruitis` reading ties and at 6 it wins strictly, with no gold loss; the wider
+# senarii fit of 2026-12-12 preferred 16.
+resolution_long     = 6
 resolution_first    = 16
 anceps_heavy_first  = 1
 anceps_heavy_rest   = 1

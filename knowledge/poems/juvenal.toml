@@ -1,10 +1,26 @@
-# Juvenal, Satires: all sixteen satires are dactylic hexameter.
+# Juvenal: poem shapes keyed by canonical poem title.
 
-[work]
-author = "Juvenal"
-title = "Satires"
+[author]
+name = "Juvenal"
 
 [[poem]]
-numbers = ["1-16"]
+titles = [
+  "Satires 1.1",
+  "Satires 2.2",
+  "Satires 3.3",
+  "Satires 4.4",
+  "Satires 5.5",
+  "Satires 6.6",
+  "Satires 7.7",
+  "Satires 8.8",
+  "Satires 9.9",
+  "Satires 10.10",
+  "Satires 11.11",
+  "Satires 12.12",
+  "Satires 13.13",
+  "Satires 14.14",
+  "Satires 15.15",
+  "Satires 16.16"
+]
 structure = "dactylic_hexameter"
 source = "gold labels every Satires line hexameter"

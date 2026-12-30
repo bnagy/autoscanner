@@ -86,56 +86,56 @@ LOCKED: tuple[Locked, ...] = (
     Locked(
         'aeneid',
         Figures(
-            digest='235e9b01ae8788bf8c43b38427bae1e33eff0f98b204e949e5a6377a4dec1574',
+            digest='2e4c2a2b98f45748b01558bafd1e0d7241191e5a6ba838996ff8da6e3561e23b',
             lines=9896,
             status={'ok': 9814, 'hypermetric': 24, 'partial': 58},
-            gold=9866,
+            gold=9873,
             ped_lines=9840,
-            ped_agree=9777,
+            ped_agree=9784,
             cells={
-                'both': 9773,
-                'gold': 104,
+                'both': 9780,
+                'gold': 103,
                 'ped': 4,
-                'error': 14,
+                'error': 8,
                 'quarrel': 1,
-                'forgiven': 11,
+                'forgiven': 10,
             },
             pedecerto={
                 'words': 63183,
-                'agree': 143360,
-                'disagree': 15,
-                'count_mismatch': 233,
-                'elision_both': 5275,
-                'elision_ours_only': 20,
-                'elision_ped_only': 8,
+                'agree': 143384,
+                'disagree': 18,
+                'count_mismatch': 224,
+                'elision_both': 5276,
+                'elision_ours_only': 19,
+                'elision_ped_only': 7,
             },
         ),
     ),
     Locked(
         'satires',
         Figures(
-            digest='122a8e44c35ba2fa9b72fb4b7ce4fa675cacb309848f5d36d3cdd328238fe4bb',
+            digest='cadf5d71a338aad159a67adb768f6169c880c1859e7a2c7a28cdb0ebdaff0a25',
             lines=3878,
             status={'ok': 3876, 'unscannable': 1, 'partial': 1},
-            gold=3863,
+            gold=3866,
             ped_lines=3833,
-            ped_agree=3210,
+            ped_agree=3213,
             cells={
-                'both': 3210,
-                'gold': 658,
+                'both': 3213,
+                'gold': 657,
                 'ped': 0,
-                'error': 8,
+                'error': 6,
                 'quarrel': 2,
-                'forgiven': 5,
+                'forgiven': 4,
             },
             pedecerto={
                 'words': 20557,
-                'agree': 46645,
+                'agree': 46649,
                 'disagree': 26,
-                'count_mismatch': 54,
-                'elision_both': 1123,
+                'count_mismatch': 53,
+                'elision_both': 1122,
                 'elision_ours_only': 7,
-                'elision_ped_only': 4,
+                'elision_ped_only': 5,
             },
         ),
     ),
@@ -183,20 +183,25 @@ def figures_of(path: Path) -> Figures | None:
             status[found] = status.get(found, 0) + 1
             ours = ''.join(str(word['weights']) for word in record['words'])
             theirs = str((record.get('gold') or {}).get('marks') or '')
-            gold += len(ours) == len(theirs) and ours[:-1] == theirs[:-1]
+            free = frozenset({len(ours) - 1}) if ours else frozenset()
+            gold += len(ours) == len(theirs) and agree(ours, theirs, free=free)
             other = str(((record.get('pedecerto') or {}).get('marks')) or '')
-            ped_ok = bool(other) and agree(ours, other)
+            ped_ok = bool(other) and agree(ours, other, free=free)
             if other:
                 ped_lines += 1
                 ped_agree += ped_ok
-            gold_ok = len(ours) == len(theirs) and ours[:-1] == theirs[:-1]
+            gold_ok = len(ours) == len(theirs) and agree(ours, theirs, free=free)
             golded = gold_ok or (not gold_ok and forgiven(record))
+            other_free = frozenset({len(other) - 1}) if other else frozenset()
             for name, counted in (
                 ('both', golded and ped_ok),
                 ('gold', golded and not ped_ok),
                 ('ped', ped_ok and not golded),
-                ('error', not golded and not ped_ok and agree(theirs, other)),
-                ('quarrel', not golded and not ped_ok and not agree(theirs, other)),
+                ('error', not golded and not ped_ok and agree(theirs, other, free=other_free)),
+                (
+                    'quarrel',
+                    not golded and not ped_ok and not agree(theirs, other, free=other_free),
+                ),
                 ('forgiven', not gold_ok and forgiven(record)),
             ):
                 cells[name] += counted
