@@ -2,8 +2,9 @@
 
 A lexicon row is one spelling with every reading either dictionary holds for it, and two readings
 can come from different lemmas: `collis` is both the hill and the neck, beside the genitive of
-`collis` itself. `spike/lemma_final.py` prefers the unmarked short final vowel only when a row is
-one word's, so a row shared by two lemmas is left alone. The cached LatinPipe parse of the whole
+`collis` itself. `spike/lemma_final.py` prefers the unmarked short final vowel only when one
+source's readings for a row are one word's, so a row shared by two lemmas is left alone and a
+reading from another source cannot switch the rule off. The cached LatinPipe parse of the whole
 hypotactic corpus names a lemma and a universal part of speech for every token, and
 `spike/mine_lemmas.py` counts those for each folded form. The count is a statement about the
 corpus, not about one line, so it can choose the lemma a form belongs to where the dictionaries
