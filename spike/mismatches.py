@@ -28,6 +28,7 @@ from pathlib import Path
 
 import poem_shapes
 import scan_common as sa
+import shapes
 from gap_marks import Marks, add_marks_arguments, line_key
 
 from autoscanner.counts import COUNTS_NAME, Count, Counts
@@ -58,6 +59,13 @@ def shape_of(label: str) -> str:
     return poem_shapes.label_shape(label.lower()) or label
 
 
+@cache
+def _settings() -> dict[str, object]:
+    """Return the shape settings, read once for the process."""
+    return poem_shapes.load_settings()
+
+
+@cache
 def _patterns_for(shape: str) -> tuple[tuple[str, ...], ...]:
     """Return the declared report patterns for a shape.
 
@@ -68,11 +76,25 @@ def _patterns_for(shape: str) -> tuple[tuple[str, ...], ...]:
         One or more patterns, each one symbol per template position, or nothing when the shape has
         no pattern to show.
     """
-    settings = poem_shapes.load_settings()
-    templates = settings.get('report_template') or {}
+    templates = _settings().get('report_template') or {}
     if isinstance(templates, dict) and shape in templates:
         return tuple(tuple(piece.strip()) for piece in str(templates[shape]).split('|'))
     return ()
+
+
+@cache
+def _pair_x(shape: str) -> frozenset[int]:
+    """Return the positions where an `x` may take two light syllables.
+
+    Args:
+        shape: The shape name the line is scanned as.
+
+    Returns:
+        The zero-based positions listed for *shape* in the settings' ``pair_x`` table.
+    """
+    table = _settings().get('pair_x') or {}
+    values = table.get(shape, []) if isinstance(table, dict) else []
+    return frozenset(int(value) for value in values)
 
 
 def gap_path(work: str) -> Path:
@@ -87,19 +109,25 @@ def gap_path(work: str) -> Path:
     return Path('artefacts') / f'{sa.slug(work)}-gaps.txt'
 
 
-def _fit_template(
-    weights: str, pattern: tuple[str, ...], pair_x: frozenset[int] = frozenset()
+def fit_template(
+    weights: str,
+    pattern: tuple[str, ...],
+    pair_x: frozenset[int] = frozenset(),
+    *,
+    pairs: frozenset[str] = frozenset({'R'}),
 ) -> tuple[str, ...] | None:
     """Return the template symbol under each weight, or None when the pattern does not fit.
 
     A resolved position takes two light syllables; the second is marked with a middle dot so the
-    shape row stays under the syllables it belongs to. An `x` takes a resolution only where the
-    shape licenses it, which is the positions in *pair_x*; every `R` may be resolved.
+    shape row stays under the syllables it belongs to. An `x` or boundary-final `X` takes either
+    weight; a resolution is licensed on `x` only where the shape names it in *pair_x*, and on
+    each symbol named in *pairs*.
 
     Args:
         weights: The line's weights, one character per syllable.
         pattern: The template symbols, one per position.
         pair_x: The positions, counted from zero, where an `x` may take two lights.
+        pairs: The template symbols that may take two lights in place of one syllable.
 
     Returns:
         One symbol per syllable, or None when the weights do not fill the template.
@@ -112,11 +140,11 @@ def _fit_template(
         if position == len(pattern):
             return None
         need = pattern[position]
-        if need == 'x' or weights[index] == SINGLE.get(need):
+        if need in ('x', 'X') or weights[index] == SINGLE.get(need):
             rest = walk(position + 1, index + 1)
             if rest is not None:
                 return (need, *rest)
-        takes_pair = need == 'R' or (need == 'x' and position in pair_x)
+        takes_pair = need in pairs or (need == 'x' and position in pair_x)
         if (
             takes_pair
             and index + 1 < len(weights)
@@ -145,15 +173,60 @@ def _shape_symbols(shape: str, weights: str) -> tuple[str, ...]:
     patterns = _patterns_for(shape)
     if not patterns:
         return tuple('' for _ in weights)
-    table = poem_shapes.load_settings().get('pair_x') or {}
-    values = table.get(shape, []) if isinstance(table, dict) else []
-    pair_x = frozenset(int(value) for value in values)
+    pair_x = _pair_x(shape)
     for pattern in patterns:
-        fitted = _fit_template(weights, pattern, pair_x)
+        fitted = fit_template(weights, pattern, pair_x)
         if fitted is not None:
             return fitted
     pattern = patterns[0]
     return tuple(pattern[index] if index < len(pattern) else '' for index in range(len(weights)))
+
+
+@cache
+def _shape_table() -> dict[str, tuple[tuple[str, int], ...]]:
+    """Return the expanded shape table, read once for the process."""
+    return shapes.load(poem_shapes.METER_PATH)
+
+
+@cache
+def _shape_variants(shape: str) -> tuple[tuple[str, tuple[int, ...]], ...]:
+    """Return each reading of a shape as its weight string and its free positions."""
+    table = _shape_table()
+    if shape not in table:
+        return ()
+    return tuple(
+        (variant.weights, variant.free) for variant in shapes.readings(shape, table)
+    )
+
+
+def free_positions(shape: str, weights: str) -> frozenset[int]:
+    """Return the positions a shape marks `X` for a line's weight sequence.
+
+    The shape expansion is the source of truth: a matching reading supplies its free offsets,
+    including offsets shifted by a resolution. When no reading matches, a report template whose
+    last symbol is `X` still makes the line-final position free, so partial and unscannable
+    records keep the same exemption.
+
+    Args:
+        shape: The shape name the line is scanned as.
+        weights: The line's weights, one character per syllable.
+
+    Returns:
+        The zero-based positions whose shape symbol is `X`.
+    """
+    found: set[int] = set()
+    for variant_weights, variant_free in _shape_variants(shape):
+        if variant_weights == weights:
+            found.update(variant_free)
+    if found:
+        return frozenset(found)
+    free = {
+        index for index, symbol in enumerate(_shape_symbols(shape, weights)) if symbol == 'X'
+    }
+    patterns = _patterns_for(shape)
+    if weights and patterns and all(pattern and pattern[-1] == 'X' for pattern in patterns):
+        free.add(len(weights) - 1)
+    return frozenset(free)
 
 
 def _shape_row(
@@ -625,26 +698,30 @@ def _elided_here(
     return False
 
 
-def agrees(ours: tuple[Cell, ...], gold: tuple[Cell, ...]) -> bool:
-    """Return whether a scan agrees with gold, with the line-final weight free.
+def agrees(
+    ours: tuple[Cell, ...], gold: tuple[Cell, ...], free: frozenset[int] = frozenset()
+) -> bool:
+    """Return whether a scan agrees with gold, with positions marked X free.
 
     Two scans agree when they hold the same number of weight-bearing syllables, put the same
-    weight on every position but the last, and give each word the same number of positions —
+    weight on every position but those in *free*, and give each word the same number of positions —
     except at a boundary where a syllable elided, and except for a hypermetric syllable outside
     the template, which a gold line that stays within the template does not carry. An elision of a
     host's final vowel and a prodelision of the next word's initial vowel scan the same verse and
     differ only in which word loses a letter, as ``difficil(e) est`` and ``difficile (e)st`` do,
     so an elided syllable may move a position across the boundary it stands at. The last position
     of a verse is an anceps, so its weight alone may differ, whichever syllable the division puts
-    there.
+    there; a position the shape marks `X` is free for the same reason. No position is free without
+    being named in *free*.
 
     Args:
         ours: The scanner's cells.
         gold: Gold's cells.
+        free: Weight-bearing positions whose weight is not compared.
 
     Returns:
-        True when nothing differs but, at most, the weight of the final syllable and the word a
-        syllable elided at a boundary belongs to.
+        True when nothing differs but, at most, a position in *free* and the word a syllable
+        elided at a boundary belongs to.
     """
     if ours and ours[-1].mark == '?' and ours[-1].end:
         # The syllable outside the template is a hypermetric licence. A gold line that stays
@@ -683,7 +760,7 @@ def agrees(ours: tuple[Cell, ...], gold: tuple[Cell, ...]) -> bool:
     if len(mine) != len(theirs):
         return False
     for index, (left, right) in enumerate(zip(mine, theirs, strict=True)):
-        if left.mark != right.mark and index != len(mine) - 1:
+        if left.mark != right.mark and index not in free:
             return False
     return True
 
@@ -733,8 +810,8 @@ def ours_cells(record: dict[str, object]) -> tuple[Cell, ...]:
             last = out[-1]
             out[-1] = Cell(text=last.text.removesuffix('\u00b7'), mark=last.mark, end=False)
         # It is a syllable of the line, not an elision: a gold line with the longer template
-        # carries it as its final position, whose weight is the free anceps. The mark is unknown
-        # because the template did not place it, and the comparison leaves the last position free.
+        # carries it as its final position, whose weight is a free anceps where the shape marks X.
+        # The mark is unknown because the template did not place it.
         cleaned = _strip(extra) or extra
         out.append(Cell(text=cleaned + '\u00b7', mark='?', end=True))
     return tuple(out)
@@ -844,10 +921,14 @@ def tally(
     counters[f'status:{record["status"]}'] += 1
     ours = ''.join(str(word['weights']) for word in record['words'])
     gold = str(record['gold']['marks'])
+    shape = str(record.get('shape') or (shape_of(line.meter) if line is not None else ''))
+    free = free_positions(shape, ours)
     gold_ok = (
-        agrees(ours_cells(record), gold_cells(line)) if line is not None else sa.agree(ours, gold)
+        agrees(ours_cells(record), gold_cells(line), free)
+        if line is not None
+        else sa.agree(ours, gold, free=free)
     )
-    ped_ok = bool(second) and sa.agree(ours, second)
+    ped_ok = bool(second) and sa.agree(ours, second, free=free)
     forgiven = (not gold_ok) and _forgiven(record)
     golded = gold_ok or forgiven
     counters['agree_gold_exact'] += gold_ok
@@ -860,7 +941,7 @@ def tally(
         counters['line:gold'] += 1
     elif ped_ok:
         counters['line:ped'] += 1
-    elif sa.agree(gold, second):
+    elif sa.agree(gold, second, free=free):
         counters['error'] += 1
     else:
         counters['oracle_quarrel'] += 1
@@ -1109,7 +1190,7 @@ def summary(counters: Counter[str], sources: list[str], work: str) -> list[str]:
         found = counters[f'status:{status}']
         out.append(f'    {status:<12} {found:6d}  {found / lines:8.4%}')
     out.append('')
-    out.append('  agreement, counting the line-final anceps as free')
+    out.append('  agreement, counting positions the shape marks X as free')
     exact = counters['agree_gold_exact']
     forgiven = counters['forgiven']
     for label, found in (

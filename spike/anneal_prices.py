@@ -42,7 +42,7 @@ list is written to `sequestered.jsonl`, and `--sequester-only` writes it and sto
 scan, so it can be read before it is trusted. The eight lines the current gold set cannot scan
 are therefore always left out; `--no-sequester` puts them back, since a line that looks odd is
 often the line worth getting right. Every line carrying a `grammar-only` or `gold-error` review
-mark in `--marks` is also left out of the objective, while a `my-problem` line stays in it as a
+mark in `--marks` is also left out of the objective, while a `WONTFIX` line stays in it as a
 target. A line marked `unscannable` stays in the objective too, overriding the sequester, and
 counts as correct only when its scanner reports `unscannable`; `marked.jsonl` and
 `unscannable.jsonl` record the two groups beside the sequester list.
@@ -79,8 +79,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import gap_marks
+import poem_shapes
 import scan_common as sa
 import shapes
+from mismatches import free_positions
 from quantities import CENTRE, CHARGE, GATE, STEEPNESS
 
 try:
@@ -188,17 +190,24 @@ WORK_POEM_METER: dict[str, str] = {
 }
 
 #: The profile each author's works are charged at, on top of the shared search vector. The
-#: corpus-wide works use the default profile alone; the Catullan works additionally carry the
-#: current `catullus.toml` overrides.
-WORK_PROFILE: dict[str, Path] = {
-    'catullus-hexameter': Path('knowledge/profile/catullus.toml'),
-    'catullus-elegy': Path('knowledge/profile/catullus.toml'),
-    'catullus-hendecasyllables': Path('knowledge/profile/catullus.toml'),
-    'catullus-glycpher': Path('knowledge/profile/catullus.toml'),
-    'catullus-priapean': Path('knowledge/profile/catullus.toml'),
-    'catullus-scazon': Path('knowledge/profile/catullus.toml'),
-    'catullus-galliamb': Path('knowledge/profile/catullus.toml'),
-}
+#: author's poem register entry names it, so there is no separate work-to-profile table here.
+def _work_profile(name: str) -> Path | None:
+    """Return the author profile named by a work's register entry, or None.
+
+    Args:
+        name: The work's name as this script knows it.
+
+    Returns:
+        The author's profile path, or None when the work's author has no profile entry.
+    """
+    argv = WORK_ARGV[name]
+    try:
+        index = argv.index('--author')
+    except ValueError:
+        return None
+    if index + 1 >= len(argv):
+        return None
+    return poem_shapes.author_profile(argv[index + 1])
 
 #: Price-table names that travel as dials instead of profile amounts. They are excluded from the
 #: profile vector so a candidate does not set them twice, once in the file and once on the command.
@@ -244,7 +253,7 @@ def commands(
         records = out / f'{name}.jsonl'
         profile = out / f'{name}.{suffix}'
         selected = dict(amounts)
-        overlay = WORK_PROFILE.get(name)
+        overlay = _work_profile(name)
         if overlay is not None:
             selected.update(profiles.load(overlay).amounts)
         write_vector(profile, selected)
@@ -264,7 +273,7 @@ def agreeing_lines(
     skip: frozenset[tuple[str, str]] = frozenset(),
     unscannable: frozenset[tuple[str, str]] = frozenset(),
 ) -> int:
-    """Return how many of a scan's lines are correct, the final anceps free.
+    """Return how many of a scan's lines are correct, the positions its shape marks X free.
 
     A line marked unscannable is correct only when its record reports ``unscannable``, and is
     never compared with gold's weights: the correct output for that text is that no scansion
@@ -276,8 +285,8 @@ def agreeing_lines(
         unscannable: The ``(book, line)`` keys whose correct output is ``unscannable``.
 
     Returns:
-        The count of lines whose weights match the oracle's at every position but the last, or
-        whose status is ``unscannable`` where the review requires it.
+        The count of lines whose weights match the oracle's at every position the shape does not
+        mark X, or whose status is ``unscannable`` where the review requires it.
     """
     total = 0
     with path.open(encoding='utf-8') as handle:
@@ -291,7 +300,9 @@ def agreeing_lines(
                 continue
             ours = ''.join(str(word['weights']) for word in record['words'])
             theirs = str((record.get('gold') or {}).get('marks') or '')
-            total += bool(theirs) and agree(ours, theirs)
+            shape = str(record.get('shape') or '')
+            free = free_positions(shape, ours)
+            total += bool(theirs) and agree(ours, theirs, free=free)
     return total
 
 
@@ -444,9 +455,9 @@ def marked_lines(works: list[str], marks: dict[str, str]) -> dict[str, frozenset
     """Return the lines of each work that carry a mark excluded from the objective.
 
     A grammar-only line would only reward a stochastic improvement, and a gold-error line is not
-    a clean target until its verdict changes, so both are left out; a my-problem line is the
-    scanner's own error and stays in the objective, and an unscannable line stays in it as a
-    target whose correct output is the ``unscannable`` status.
+    a clean target until its verdict changes, so both are left out; a WONTFIX line stays in the
+    objective, and an unscannable line stays in it as a target whose correct output is the
+    ``unscannable`` status.
 
     Args:
         works: The works this run scores.

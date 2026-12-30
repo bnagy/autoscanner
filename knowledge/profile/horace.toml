@@ -1,0 +1,22 @@
+# The amounts Horace is charged at, written against the default vector.
+#
+# Horace's Odes use `SS` as the aeolic base in 805 of 806 lines in gold, measured 2026-12-28; the
+# one exception is `Odes 1.15.36`, where gold writes `wS` but `gn` should make position. The
+# default vector leaves all three aeolic bases free, so this profile prices the two light readings
+# modestly: enough to prefer `SS`, not so much as to forbid the other bases when the words require
+# one. The `SS` price stays at the default zero.
+#
+# The archaic accusative plural ending `-īs` is Horace's, as `vōcīs` at Odes 3.7.22. Across the 18
+# current scans it is the only line the reading fixes; the default vector prices it out of use at
+# 1000 and this profile lowers it to 16, where it gains that line and the 1,187 candidate lines
+# lose none, measured 2026-12-28.
+
+[about]
+name = "horace"
+fitted = "set against the default vector of 2026-12-28"
+source = "Odes aeolic base measured from artefacts/gold/gold.jsonl, 2026-12-28; Odes 3.7.22 across the 18 current scans, 2026-12-28"
+
+[price]
+aeolic_sw_cost = 10
+aeolic_ws_cost = 10
+accusative_is_cost = 16

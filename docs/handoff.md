@@ -161,9 +161,10 @@ two lines, so the Epodes keep their 323 of 366. The senarii outside comedy fall 
 itself, drawn from the corpus's shares — 54,614 consonantal to 150 vocalic at the head of a word and
 51,036 to 32,056 inside it for `u`, 16,453 to 515 and 6,190 to 85,771 for `i`, measured 2026-12-12 —
 is the audit's next cell. The failed lengthening fires on two lines, `ālitibus jecur` and `veribus
-jecur` in Seneca's *Phoenissae* and *Thyestes*, where gold makes both `-bus` heavy. The resolution
-ladder is re-fitted on the audited corpora and still takes sixteen; `prices.RESOLUTION_LONG` carries
-the measurements.
+jecur` in Seneca's *Phoenissae* and *Thyestes*, where gold makes both `-bus` heavy. The long-element
+resolution price is six, lowered from sixteen after the 18-scan sweep of 2026-12-28 gained Epodes
+7.1 without loss. The wider senarii fit of 2026-12-12 prefers sixteen, and `prices.RESOLUTION_LONG`
+records both measurements.
 
 **A heavy reading at an anceps pays.** The epode line ends on an anceps, and gold lengthens a final
 syllable by convention, so the gap report no longer shows a difference there: the `vs gold` row

@@ -49,21 +49,35 @@ def _record(extra: str = '') -> dict[str, object]:
     }
 
 
-def test_the_last_weight_alone_does_not_break_agreement() -> None:
-    """The final position is an anceps, so its weight is free."""
-    assert agrees(_word(('om', 'S'), ('ni', 'w')), _word(('om', 'S'), ('ni', 'S')))
+def test_a_free_position_alone_does_not_break_agreement() -> None:
+    """A position the template marks X is free."""
+    ours = _word(('om', 'S'), ('ni', 'w'))
+    gold = _word(('om', 'S'), ('ni', 'S'))
+    assert not agrees(ours, gold)
+    assert agrees(ours, gold, frozenset({1}))
 
 
 def test_a_weight_difference_inside_the_line_is_a_disagreement() -> None:
-    """Nothing before the final position is free."""
+    """Nothing outside *free* is exempt."""
     ours = _word(('dul', 'S'), ('cem', 'w'), ('que', 'S'))
     gold = _word(('dul', 'S'), ('cem', 'S'), ('que', 'S'))
     assert not agrees(ours, gold)
 
 
-def test_the_final_weight_is_free_whatever_the_division_puts_there() -> None:
-    """The anceps allowance follows the position, not the syllable's letters."""
-    assert agrees(_word(('am', 'S'), ('que', 'w')), _word(('am', 'S'), ('quae', 'S')))
+def test_a_free_position_follows_the_position_not_the_letters() -> None:
+    """A free position is free whatever the division puts there."""
+    ours = _word(('am', 'S'), ('que', 'w'))
+    gold = _word(('am', 'S'), ('quae', 'S'))
+    assert not agrees(ours, gold)
+    assert agrees(ours, gold, frozenset({1}))
+
+
+def test_a_named_boundary_final_weight_is_free() -> None:
+    """A position the shape marks X is not compared with gold's conventional heavy."""
+    ours = _word(('am', 'S'), ('que', 'w'), ('rem', 'S'))
+    gold = _word(('am', 'S'), ('quae', 'S'), ('rem', 'S'))
+    assert not agrees(ours, gold)
+    assert agrees(ours, gold, frozenset({1}))
 
 
 def test_a_line_with_an_extra_syllable_does_not_agree() -> None:
@@ -190,7 +204,7 @@ def test_a_hypermetric_extra_matches_the_gold_word_it_follows() -> None:
     gold = _word(('a', 'S'), ('mo', 'w'), ('rem', 'S'))
     assert ours[-1].text == 'rem\u00b7'
     assert not ours[-1].removed
-    assert agrees(ours, gold)
+    assert agrees(ours, gold, frozenset({2}))
 
 
 def test_a_hypermetric_extra_past_a_shorter_gold_line_is_not_a_gap() -> None:
@@ -261,4 +275,4 @@ def test_catullus_64_121_agrees_with_gold() -> None:
     assert line is not None
     cells = ours_cells(record)
     assert not any(cell.removed for cell in cells)
-    assert agrees(cells, gold_cells(line))
+    assert agrees(cells, gold_cells(line), frozenset({len(cells) - 1}))

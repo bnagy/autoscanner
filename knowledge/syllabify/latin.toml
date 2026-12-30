@@ -397,6 +397,12 @@ also = 1
 source = "a plosive plus liquid, whole or divided (Allen pp. 89-90); gold shares cl as 0+2 in 934 of 936 cases, 2026-11-29"
 
 [[cluster]]
+letters = "cm"
+coda = 1
+also = 0
+source = "licensed onset option for the stop-plus-nasal clusters in knowledge/quantity/position.toml, 2026-12-28"
+
+[[cluster]]
 letters = "cn"
 coda = 1
 also = 0
@@ -1405,9 +1411,16 @@ coda = 0
 source = "gold shares tl as 0+2 in 101 of 101 cases, 2026-11-29"
 
 [[cluster]]
+letters = "tm"
+coda = 1
+also = 0
+source = "licensed onset option for the stop-plus-nasal clusters in knowledge/quantity/position.toml, 2026-12-28"
+
+[[cluster]]
 letters = "tn"
 coda = 1
-source = "gold shares tn as 1+1 in 207 of 207 cases, 2026-11-29"
+also = 0
+source = "gold shares tn as 1+1 in 207 of 207 cases, 2026-11-29; onset option licensed in knowledge/quantity/position.toml"
 
 [[cluster]]
 letters = "tq"

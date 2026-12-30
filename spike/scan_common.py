@@ -18,7 +18,7 @@ from reader import slug
 from autoscanner import prices
 from autoscanner.evaluate import strip_macra
 from autoscanner.marks import gold_marks, marks_of
-from autoscanner.model import Line, Weight
+from autoscanner.model import Line, Weight, canonical_title
 from autoscanner.oracles import PedecertoWord, agree, load_pedecerto
 
 __all__ = [
@@ -38,6 +38,7 @@ __all__ = [
     'is_work',
     'load_pedecerto',
     'marks_of',
+    'poem_title',
     'price_table',
     'read_lines',
     'scan_path',
@@ -93,6 +94,31 @@ def book_of(poem: Mapping[str, object]) -> str:
     if not poem.get('subwork') and book == str(poem.get('work') or '') and poem.get('number'):
         return str(poem['number'])
     return book
+
+
+def poem_title(poem: Mapping[str, object]) -> str:
+    """Return the canonical title of a poem record.
+
+    The book number is read from the subwork when the corpus gives one, and otherwise from a
+    numeric suffix on the work name, as ``canonical_title`` states. The register keys a poem by its
+    author and this title, so the two books of Odes or the two sections of Epodes 16 no longer
+    collide.
+
+    Args:
+        poem: The poem record's ``poem`` field.
+
+    Returns:
+        The canonical title, such as ``Odes 1.1`` or ``Epodes 16``.
+    """
+    subwork = str(poem.get('subwork') or '').strip()
+    words = subwork.split()
+    book = words[-1] if words else ''
+    return canonical_title(
+        str(poem.get('work') or ''),
+        book or None,
+        str(poem.get('number') or ''),
+        str(poem.get('title') or ''),
+    )
 
 
 def scan_path(work: str) -> Path:

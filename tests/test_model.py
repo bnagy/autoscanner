@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from autoscanner.corpus.hypotactic import read_document
-from autoscanner.model import Feature, Line, Poem, Provenance, Weight
+from autoscanner.model import Feature, Line, Poem, Provenance, Weight, canonical_title
 
 FIXTURE = Path(__file__).parent / 'fixtures' / 'author.json'
 
@@ -44,3 +44,13 @@ def test_provenance_round_trips() -> None:
     """A provenance record survives a round trip through its mapping form."""
     provenance = read_document(FIXTURE).provenance
     assert Provenance.from_dict(provenance.as_dict()) == provenance
+
+
+def test_canonical_title_uses_work_book_and_poem_number() -> None:
+    """The syntax-danger title names the work, optional book and poem number."""
+    assert canonical_title('Odes', '1', '1') == 'Odes 1.1'
+    assert canonical_title('Odes', '1', '') == 'Odes 1'
+    assert canonical_title('Poems', None, '64') == 'Poems 64'
+    assert canonical_title('Satires 1', None, '1') == 'Satires 1.1'
+    assert canonical_title('Appendix Vergiliana', None, '', 'AETNA') == 'AETNA'
+    assert canonical_title('AETNA', None, '') == 'AETNA'

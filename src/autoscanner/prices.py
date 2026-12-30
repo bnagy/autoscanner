@@ -22,6 +22,14 @@ from __future__ import annotations
 #: letting it compete with a dactyl.
 SPONDAIC_COST = 10
 
+#: The three realisations of the aeolic base, `SS`, `Sw` and `wS`. The default vector leaves all
+#: three free; a profile prices the ones its author avoids. In Horace's Odes, 805 of 806
+#: aeolic-base lines are `SS` in gold, measured 2026-12-28; `knowledge/profile/horace.toml` prices
+#: the two light readings while leaving `SS` free.
+AEOLIC_SS_COST = 0
+AEOLIC_SW_COST = 0
+AEOLIC_WS_COST = 0
+
 #: The hendecasyllable's first choriamb replaced by a molossus, `S w w S` -> `S S S`. Catullus uses
 #: it in fourteen of the 552 hendecasyllables, measured 2026-12-13, and it is rare enough to price:
 #: at four the full eleven-position reading wins 2b.3, where the contracted reading would otherwise
@@ -195,6 +203,24 @@ CORREPTION_COST = 1
 #: 34.6 it makes `magna` `Sw` against the ablative `SS`.
 LEMMA_FINAL_COST = 0.5
 
+#: What a noun `-is` genitive pays to be read as an archaic `-īs` accusative plural, the ending
+#: Horace uses where another author writes `-ēs`, as `vōcīs` at Odes 3.7.22. The lexicon supplies
+#: the accusative plural where Wiktionary lists it, but not for every noun, so the reader offers
+#: this counterpart to a genitive reading. Across the 18 current scans, 1,187 candidate lines,
+#: measured 2026-12-28: at 0-8 the reading breaks three Catullus glycpher lines for the one Odes
+#: line it fixes; at 16, 32 and 64 it fixes Odes 3.7.22 with no loss. The corpus-wide vector prices
+#: it out of use at 1000; `knowledge/profile/horace.toml` lowers it to 16.
+ACCUSATIVE_IS_COST = 1000
+
+#: What a short vowel before a stop-plus-nasal group in the onset pays to be light, as in `cycnus`
+#: or `Procnē`. The heavy by-position reading remains free; a negative amount disables the light
+#: reading. The groups are listed in `knowledge/quantity/position.toml`; each light syllable pays
+#: this amount, so multiple occurrences in a line add. The normal muta-cum-liquida light reading
+#: also costs 0 (`pa|trem`; the split `pat|rem` costs 1). Measured 2026-12-28 across the 18 scans:
+#: charges from 1000 down through 0 all fix Odes 2.4.6 and 4.3.20 with no losses, so 0 is the
+#: lowest non-losing value at or above the normal light-reading cost.
+STOP_NASAL_COST = 0
+
 #: A reading whose lemma is at least 100:1 less frequent than another lemma of the same form in the
 #: corpus parse. Three points is one below the four-point unknown-vowel charge, so it is a strong
 #: penalty without equalling a reading with no lexical support.
@@ -204,19 +230,19 @@ LEMMA_SHARE_COST = 3
 #:
 #: The licence is attested and never marked: Horace resolves one position in 22 of his 366
 #: iambic-strophe lines, measured 2026-12-10 against the gold corpus, and gold tags none of them.
-#: Fitted 2026-12-12 over both iambic corpora, moving this amount and `RESOLUTION_FIRST` together
-#: because the decoder trades one against the other. The Epodes agree with gold on 321 lines at
-#: forty and at twenty-four, and on 323 at twenty, sixteen and twelve; the corpus's senarii outside
-#: comedy agree on 7,955 lines of 10,826 at forty, 8,149 at twenty, 8,417 at twelve and 8,430 at
-#: sixteen, Seneca alone 6,763 of 8,510, 6,949, 7,204 and 7,216. Sixteen is taken, where the senarii
-#: peak and the Epodes sit at the top of their plateau. Lowering the first element alone instead,
-#: this amount left at forty, drops the Epodes to 310.
-RESOLUTION_LONG = 16
+#: Lowered from sixteen to six on 2026-12-28: across the 18 current scans, seven and six both
+#: gain Epodes 7.1 (`ru|i|tis` against the non-standard `rui|tis` reading) with no gold loss.
+#: At seven the two parses tie and the standard reading is taken; six makes it strictly cheaper.
+#: The only other line that moves is Catullus 63.54, between two parses that both disagree with
+#: gold. The 2026-12-12 fit over both iambic corpora had taken sixteen, where the senarii outside
+#: comedy peaked; twelve lost them thirteen lines (8,417 against 8,430), and the Epodes agreed on
+#: 323 at sixteen, twenty and twelve. This value is fitted on the 18 scans, not that wider set.
+RESOLUTION_LONG = 6
 
 #: The same licence at an anceps element, which is the first foot of a metron: Watson's anapaest,
 #: two shorts in the anceps with a long element after them, which the Epodes use four times in 366
-#: lines, once on `laqueō` at 2.35, measured 2026-12-12 on the Epodes. Fitted with
-#: `RESOLUTION_LONG`, whose note carries the ladder.
+#: lines, once on `laqueō` at 2.35, measured 2026-12-12 on the Epodes. Fitted at sixteen with
+#: `RESOLUTION_LONG` on 2026-12-12; the 2026-12-28 sweep moved only the long-element amount.
 RESOLUTION_FIRST = 16
 
 #: A word-initial `i` or `u` read as a vowel where the letter usually stands for a consonant.

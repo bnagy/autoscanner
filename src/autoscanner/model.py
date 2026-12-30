@@ -12,6 +12,42 @@ from enum import StrEnum
 from typing import Any
 
 
+def canonical_title(work: str, book: str | None, number: str, title: str = "") -> str:
+    """Return the standard title of a poem, as the syntax-danger corpus names it.
+
+    The title is the work, then the book number when the work has one, then the poem number
+    separated by a full stop when both are present. A work whose name carries its book number
+    (``Satires 1``) is split into work and book, so the result is ``Satires 1.1``. With no number,
+    a book title or the corpus poem title is used; with none of them, the work alone is returned.
+
+    Args:
+        work: The work's name in the corpus.
+        book: The book number, or None when the work has no book division.
+        number: The poem number within the work or book, or the empty string.
+        title: The corpus poem title, used only when there is no number or book.
+
+    Returns:
+        A canonical title such as ``Odes 1.1``, ``Poems 64`` or ``AETNA``.
+    """
+    work = str(work or "").strip()
+    book_text = str(book or "").strip()
+    number_text = str(number or "").strip()
+    title_text = str(title or "").strip()
+    if not book_text:
+        parts = work.rsplit(" ", 1)
+        if len(parts) == 2 and parts[1].isdigit():
+            work, book_text = parts[0].strip(), parts[1]
+    if number_text:
+        if book_text:
+            return f"{work} {book_text}.{number_text}"
+        return f"{work} {number_text}"
+    if book_text:
+        return f"{work} {book_text}"
+    if title_text:
+        return title_text
+    return work
+
+
 class Weight(StrEnum):
     """How a syllable is scanned."""
 

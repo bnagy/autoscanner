@@ -15,6 +15,7 @@ import sys
 from collections import Counter
 from dataclasses import replace
 from pathlib import Path
+from string import ascii_lowercase
 from typing import Any, TextIO
 
 import audit
@@ -36,6 +37,22 @@ from autoscanner.oracles import PedecertoWord, agree, load_pedecerto
 from autoscanner.orthography import KB_ROOT, OrthographyProfiles, load_profile
 
 
+def _duplicate_title(base: str, index: int) -> str:
+    """Return a title with its duplicate suffix, the first unsuffixed and later ones b, c.
+
+    Args:
+        base: The canonical title before disambiguation.
+        index: The zero-based duplicate index within the author and title.
+
+    Returns:
+        The title with no suffix for the first, then ``b``, ``c`` and so on.
+    """
+    if index == 0:
+        return base
+    suffix = ascii_lowercase[index] if index < len(ascii_lowercase) else str(index)
+    return f'{base}{suffix}'
+
+
 def read_poems(
     artefact: Path,
     author: str,
@@ -44,48 +61,69 @@ def read_poems(
     selected: set[str] | None,
     limit: int,
 ) -> list[tuple[str, list[tuple[str, Line]]]]:
-    """Read one work's poems, grouped by poem number, filtering by poem meter or number.
+    """Read one work's poems, grouped by canonical title, filtering by poem meter or title.
 
     Args:
         artefact: The directory holding ``gold.jsonl``.
         author: The author the work is filed under.
         work: The work as the corpus names it.
         poem_meter: The poem-level meter filter, or None for every poem in the work.
-        selected: Poem numbers to keep, or None for every selected poem.
+        selected: Canonical poem titles to keep, or None for every selected poem.
         limit: The greatest number of lines to return, or 0 for all.
 
     Returns:
-        Each poem's number with its lines in corpus order.
+        Each poem's canonical title with its lines in corpus order. Repeated titles receive
+        ``b``, ``c`` and later suffixes in the order the corpus gives them.
     """
-    order: list[str] = []
-    poems: dict[str, list[tuple[str, Line]]] = {}
-    count = 0
+    groups: dict[
+        tuple[tuple[str, str], ...],
+        tuple[dict[str, object], list[tuple[str, Line]]],
+    ] = {}
     with (artefact / 'gold.jsonl').open(encoding='utf-8') as handle:
         for raw in handle:
             record = json.loads(raw)
             poem = record['poem']
             if not sa.is_work(poem, author, work):
                 continue
-            if poem_meter is not None and str(poem.get('meter') or '') != poem_meter:
-                continue
-            number = str(poem.get('number'))
-            if selected is not None and number not in selected:
-                continue
-            if number not in poems:
-                order.append(number)
-                poems[number] = []
-            poems[number].append((sa.book_of(poem), Line.from_dict(record['line'])))
-            count += 1
-            if limit and count >= limit:
+            identity = tuple(
+                (str(key), '' if value is None else str(value))
+                for key, value in sorted(poem.items())
+            )
+            group = groups.get(identity)
+            if group is None:
+                group = (poem, [])
+                groups[identity] = group
+            group[1].append((sa.book_of(poem), Line.from_dict(record['line'])))
+    seen: Counter[str] = Counter()
+    out: list[tuple[str, list[tuple[str, Line]]]] = []
+    count = 0
+    for poem, poem_lines in groups.values():
+        base = sa.poem_title(poem)
+        duplicate = seen[base]
+        seen[base] += 1
+        title = _duplicate_title(base, duplicate)
+        if poem_meter is not None and str(poem.get('meter') or '') != poem_meter:
+            continue
+        if selected is not None and title not in selected:
+            continue
+        if limit:
+            if count >= limit:
                 break
-    return [(number, poems[number]) for number in order]
+            lines = poem_lines[: limit - count]
+        else:
+            lines = poem_lines
+        count += len(lines)
+        out.append((title, lines))
+        if limit and count >= limit:
+            break
+    return out
 
 
 def measure(
     poems: list[tuple[str, list[tuple[str, Line]]]],
     author: str,
     work: str,
-    register: dict[tuple[str, str, str], poem_shapes.PoemShapes],
+    register: dict[tuple[str, str], poem_shapes.PoemShapes],
     settings: dict[str, object],
     scan_reader: Reader,
     out: Path,
@@ -95,7 +133,7 @@ def measure(
     """Scan every line of each poem in the structure its register entry states.
 
     Args:
-        poems: The selected poems, each with its book-labelled lines.
+        poems: The selected poems, each canonical title with its book-labelled lines.
         author: The author the work is filed under.
         work: The work as the corpus names it.
         register: The loaded poem register.
@@ -116,8 +154,8 @@ def measure(
     boundary = audit.boundary(scan_reader.roles) if not rerank else None
     handle = out.open('w', encoding='utf-8')
     try:
-        for number, lines in poems:
-            plan = poem_shapes.lookup(author, work, number, register)
+        for title, lines in poems:
+            plan = poem_shapes.lookup(author, title, register)
             for index, (book, line) in enumerate(lines):
                 counts['lines'] += 1
                 shape = plan.shape_for(index)
@@ -141,10 +179,10 @@ def measure(
                 counts[f'status:{scan.status}'] += 1
                 ours = marks_of([weight for option in scan.options for weight in option.weights])
                 theirs = sa.gold_marks(line)
-                same = agree(ours, theirs)
+                same = agree(ours, theirs, free=frozenset(scan.free))
                 counts['sequence_agree'] += same
                 counts[f'agree:{shape}'] += same
-                counts['sequence_strict'] += agree(ours, theirs, anceps=False)
+                counts['sequence_strict'] += agree(ours, theirs)
                 counts['sequence_same_length'] += len(ours) == len(theirs)
                 ped = pedecerto.get((book, line.number)) if pedecerto is not None else None
                 record = sa._record(book, line, scan, tokens, ped)
@@ -268,7 +306,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--author', default='Catullus')
     parser.add_argument('--work', default='Poems')
     parser.add_argument('--poem-meter', default=None)
-    parser.add_argument('--poem', default=None, help='comma-separated poem numbers')
+    parser.add_argument(
+        '--poem', default=None, help='comma-separated canonical poem titles'
+    )
     parser.add_argument('--pedecerto', type=Path, default=None)
     parser.add_argument('--onset', action='append', default=[])
     parser.add_argument('--strict-onsets', action='store_true')
@@ -277,8 +317,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--unsupported-long', type=int, default=None)
     parser.add_argument('--caesura-cost', type=int, default=None)
     parser.add_argument('--limit', type=int, default=0)
+    parser.add_argument(
+        '--accusative-is-cost',
+        type=float,
+        default=None,
+        help='override the profile price for noun -is genitives as archaic -is accusative plurals',
+    )
     parser.add_argument('--out', type=Path, default=Path('artefacts/catullus-scan.jsonl'))
-    parser.add_argument('--profile', type=Path, default=None)
+    parser.add_argument(
+        '--profile',
+        type=Path,
+        default=None,
+        help='override the author profile named by the poem register',
+    )
     parser.add_argument('--without', default='')
     args = parser.parse_args(argv)
 
@@ -290,7 +341,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.macron_join is not None:
         prices.MACRON_JOIN_COST = args.macron_join
     sa.STRIP_MACRA = not args.keep_macra
-    meter.build(args.profile or shapes.PROFILE)
+    register = poem_shapes.load_poems()
+    if args.profile is None:
+        args.profile = poem_shapes.author_profile(args.author) or shapes.PROFILE
+    meter.build(args.profile)
     if args.count_penalty is not None:
         prices.COUNT_PENALTY = args.count_penalty
     if args.division_penalty is not None:
@@ -326,6 +380,7 @@ def main(argv: list[str] | None = None) -> int:
         entails=not args.rerank,
         strict_onsets=args.strict_onsets,
         correption=True,
+        accusative_is_charge=args.accusative_is_cost,
     )
     scan_reader, _ = reader.reader(settings)
     if args.onset:
@@ -336,12 +391,11 @@ def main(argv: list[str] | None = None) -> int:
     poems = read_poems(
         args.artefact, args.author, args.work, args.poem_meter, selected, args.limit
     )
-    register = poem_shapes.load_poems()
     chosen = {
-        f'{args.author}/{args.work}/{number}': poem_shapes.lookup(
-            args.author, args.work, number, register
+        f'{args.author}/{title}': poem_shapes.lookup(
+            args.author, title, register
         ).structure
-        for number, _ in poems
+        for title, _ in poems
     }
     profiles = OrthographyProfiles(
         latin=load_profile(KB_ROOT / 'orthography' / 'classical.toml'),

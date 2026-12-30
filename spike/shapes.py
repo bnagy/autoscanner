@@ -38,6 +38,9 @@ NAMED: dict[str, str] = {
     'anceps_heavy_open': 'ANCEPS_HEAVY_OPEN',
     'ionic_minore': 'IONIC_MINORE_COST',
     'syncopated': 'SYNCOPATED_COST',
+    'aeolic_ss': 'AEOLIC_SS_COST',
+    'aeolic_sw': 'AEOLIC_SW_COST',
+    'aeolic_ws': 'AEOLIC_WS_COST',
 }
 
 
@@ -70,13 +73,16 @@ class Variant:
     ``bounds`` are the offsets at which the shape's components end, which is where a foot begins.
     ``breaks`` are the word ends the shape asks for or refuses, as the offset the break falls at, a
     flag saying whether it is wanted, and what missing it costs; a foot at `#caesura` pays the
-    profile's `caesura` amount when the parse has no word end there.
+    profile's `caesura` amount when the parse has no word end there. ``free`` are the offsets of
+    boundary-final anceps positions written `X`, which the scanner reads as either weight and a
+    report leaves out of the oracle comparison.
     """
 
     weights: str
     cost: int
     bounds: tuple[int, ...]
     breaks: tuple[tuple[int, bool, int], ...] = ()
+    free: tuple[int, ...] = ()
 
 
 def load(path: Path) -> dict[str, tuple[tuple[str, int], ...]]:
@@ -209,6 +215,10 @@ def _expand(
                                     for offset, wanted, price in tail.breaks
                                 ),
                             ),
+                            free=(
+                                *head.free,
+                                *(at + offset for offset in tail.free),
+                            ),
                         )
                     )
             partial = grown
@@ -218,6 +228,7 @@ def _expand(
             cost=item.cost + cost,
             bounds=item.bounds,
             breaks=item.breaks,
+            free=item.free,
         )
         for item in partial
     )
@@ -234,12 +245,22 @@ def _piece(
         seen: The names being expanded, for the cycle check.
 
     Returns:
-        The variants, each with a bound ending where the token ends.
+        The variants, each with a bound ending where the token ends and the offsets of any `X`
+        positions the token contains.
     """
-    if token and set(token) <= {'S', 'w', 'x'}:
+    if token and set(token) <= {'S', 'w', 'x', 'X'}:
         out: list[Variant] = []
-        for choice in product(*[('S', 'w') if char == 'x' else (char,) for char in token]):
-            out.append(Variant(weights=''.join(choice), cost=0, bounds=(len(token),)))
+        for choice in product(
+            *[('S', 'w') if char in ('x', 'X') else (char,) for char in token]
+        ):
+            out.append(
+                Variant(
+                    weights=''.join(choice),
+                    cost=0,
+                    bounds=(len(token),),
+                    free=tuple(index for index, char in enumerate(token) if char == 'X'),
+                )
+            )
         return tuple(out)
     if token in table:
         return readings(token, table, seen)

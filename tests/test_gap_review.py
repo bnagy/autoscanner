@@ -23,15 +23,45 @@ GOLD_DIR = ARTEFACTS / 'gold'
 METER = 'iambic_strophe'
 
 
-def test_the_page_lines_are_the_report_blocks() -> None:
-    """The page and the text report show one block from one place."""
+def _iambic_scan(tmp_path: Path) -> Path:
+    """Return a temporary scan holding the Epodes iambic-strophe records."""
     if not SCAN.exists() or not GOLD_DIR.exists():
         pytest.skip('no Epodes scan or gold artefact on this machine')
-    gaps = gap_review.collect_iambic(SCAN, GOLD_DIR, 'Horace', 'Epodes', METER)
+    with SCAN.open(encoding='utf-8') as handle:
+        rows = [json.loads(raw) for raw in handle]
+    iambic = [row for row in rows if row.get('structure') == 'epode_iambic_strophe']
+    path = tmp_path / 'epodes-iambic-scan.jsonl'
+    path.write_text(
+        '\n'.join(json.dumps(row, ensure_ascii=False) for row in iambic) + '\n',
+        encoding='utf-8',
+    )
+    return path
+
+
+def test_the_page_lines_are_the_report_blocks(tmp_path: Path) -> None:
+    """The page and the text report show one block from one place."""
+    scan = _iambic_scan(tmp_path)
+    gaps = gap_review.collect_iambic(scan, GOLD_DIR, 'Horace', 'Epodes', METER)
     assert gaps
     assert all(gap.block.startswith('──') for gap in gaps)
     assert all(gap.kind in ('weight', 'count') for gap in gaps)
     assert len({gap.key for gap in gaps}) == len(gaps)
+
+
+def test_arch2_lines_are_collected_from_the_full_epodes_scan() -> None:
+    """The review tool can load the arch2 gaps from the full Epodes scan."""
+    if not SCAN.exists() or not GOLD_DIR.exists():
+        pytest.skip('no Epodes scan or gold artefact on this machine')
+    gaps = gap_review.collect_elegiac(SCAN, GOLD_DIR, 'Horace', 'Epodes', 'arch2')
+    assert {gap.title for gap in gaps} == {'Epodes 13.8'}
+
+
+def test_arch3_frees_the_hemiepes_final_anceps() -> None:
+    """The elegiambus break does not turn gold's heavy hemiepes end into a gap."""
+    if not SCAN.exists() or not GOLD_DIR.exists():
+        pytest.skip('no Epodes scan or gold artefact on this machine')
+    gaps = gap_review.collect_elegiac(SCAN, GOLD_DIR, 'Horace', 'Epodes', 'arch3')
+    assert {gap.title for gap in gaps} == {'Epodes 11.3'}
 
 
 def test_the_elegiac_page_lines_are_the_report_blocks() -> None:
@@ -60,16 +90,15 @@ def test_the_report_leaves_marked_lines_out(
     tmp_path: Path,
 ) -> None:
     """A gold error is left out always; a grammar-only line returns under --grammar."""
-    if not SCAN.exists() or not GOLD_DIR.exists():
-        pytest.skip('no Epodes scan or gold artefact on this machine')
-    gaps = gap_review.collect_iambic(SCAN, GOLD_DIR, 'Horace', 'Epodes', METER)
+    scan = _iambic_scan(tmp_path)
+    gaps = gap_review.collect_iambic(scan, GOLD_DIR, 'Horace', 'Epodes', METER)
     marks_path = tmp_path / 'marks.json'
     marks = Marks.load(marks_path)
     marks.set(gaps[0].mark_key, GOLD)
     marks.set(gaps[1].mark_key, GRAMMAR)
     out = tmp_path / 'gaps.txt'
     base = [
-        '--scan', str(SCAN), '--artefact', str(GOLD_DIR), '--author', 'Horace',
+        '--scan', str(scan), '--artefact', str(GOLD_DIR), '--author', 'Horace',
         '--work', 'Epodes', '--meter', METER, '--marks', str(marks_path), '--out', str(out),
     ]
     iambic_gaps.main([*base, '--all'])
@@ -85,9 +114,10 @@ def test_the_report_leaves_marked_lines_out(
 def test_the_page_lists_scans_and_opens_another(tmp_path: Path) -> None:
     """The header's picker switches the lines, and a scan's meta names its own driver and work."""
     other = ARTEFACTS / 'catullus-elegy-scan.jsonl'
-    if not SCAN.exists() or not GOLD_DIR.exists() or not other.exists():
-        pytest.skip('no scans or gold artefact on this machine')
-    gaps = gap_review.collect_iambic(SCAN, GOLD_DIR, 'Horace', 'Epodes', METER)
+    scan = _iambic_scan(tmp_path)
+    if not other.exists():
+        pytest.skip('no elegiac scan on this machine')
+    gaps = gap_review.collect_iambic(scan, GOLD_DIR, 'Horace', 'Epodes', METER)
     run = gap_review.Run(driver='iambic', artefact=GOLD_DIR, author='Horace', work='Epodes')
     marks = Marks.load(tmp_path / 'marks.json')
     server = gap_review.ReviewServer(('127.0.0.1', 0), gap_review.Handler)
@@ -156,15 +186,14 @@ def test_the_summary_reports_the_live_marked_count() -> None:
 
 def test_the_server_serves_the_lines_and_records_a_mark(tmp_path: Path) -> None:
     """The page's two endpoints read the lines and write the sidecar."""
-    if not SCAN.exists() or not GOLD_DIR.exists():
-        pytest.skip('no Epodes scan or gold artefact on this machine')
-    gaps = gap_review.collect_iambic(SCAN, GOLD_DIR, 'Horace', 'Epodes', METER)
+    scan = _iambic_scan(tmp_path)
+    gaps = gap_review.collect_iambic(scan, GOLD_DIR, 'Horace', 'Epodes', METER)
     marks = Marks.load(tmp_path / 'marks.json')
     server = gap_review.ReviewServer(('127.0.0.1', 0), gap_review.Handler)
     server.gaps = gaps
     server.summary = gap_review.Summary(Counter({'lines': len(gaps)}), [], 'Epodes')
     server.marks = marks
-    server.source = str(SCAN)
+    server.source = str(scan)
     server.page = gap_review.page_bytes()
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -174,7 +203,7 @@ def test_the_server_serves_the_lines_and_records_a_mark(tmp_path: Path) -> None:
         assert page.status == 200
         assert b'Gap review' in page.read()
         payload = json.loads(urllib.request.urlopen(f'{base}/api/gaps', timeout=5).read())
-        assert payload['source'] == str(SCAN)
+        assert payload['source'] == str(scan)
         assert payload['gaps'][0]['block'] == gaps[0].block
         assert payload['gaps'][0]['mark'] is None
         assert payload['summary'][0] == 'Epodes gap analysis'

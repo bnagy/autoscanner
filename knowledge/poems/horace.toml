@@ -1,10 +1,281 @@
-# Horace, Epodes: the first ten poems are iambic strophes.
+# Horace: poem shapes keyed by canonical poem title.
 
-[work]
-author = "Horace"
-title = "Epodes"
+[author]
+name = "Horace"
+profile = "horace"
 
 [[poem]]
-numbers = ["1-10"]
+titles = [
+  "Epodes 1",
+  "Epodes 2",
+  "Epodes 3",
+  "Epodes 4",
+  "Epodes 5",
+  "Epodes 6",
+  "Epodes 7",
+  "Epodes 8",
+  "Epodes 9",
+  "Epodes 10"
+]
 structure = "epode_iambic_strophe"
 source = "gold labels Epodes 1-10 iambic_strophe and the epode shapes model the strophe"
+
+[[poem]]
+titles = [
+  "Epodes 11"
+]
+structure = "archilochian_third_stanza"
+source = "gold labels Epodes 11 arch3; the lines alternate iambic trimeter and hemiepes + iambic dimeter"
+
+[[poem]]
+titles = [
+  "Odes 1.7",
+  "Odes 1.28",
+  "Epodes 12"
+]
+structure = "alcmanic_stanza"
+source = "gold labels Odes 1.7, Odes 1.28 and Epodes 12 in hexameter + dactylic tetrameter"
+
+[[poem]]
+titles = [
+  "Epodes 13"
+]
+structure = "archilochian_second_stanza"
+source = "gold labels Epodes 13 hexameter and arch2 in alternating lines"
+
+[[poem]]
+titles = [
+  "Epodes 14",
+  "Epodes 16",
+  "Epodes 16b"
+]
+structure = "pythiambic_distich"
+source = "gold labels Epodes 14 and 16 hexameter and Pythiambic lines in alternating lines"
+
+[[poem]]
+titles = [
+  "Epodes 17"
+]
+structure = "iambic_trimeter"
+source = "gold labels all 81 lines of Epodes 17 ia6"
+
+[[poem]]
+titles = [
+  "Odes 1.9",
+  "Odes 1.16",
+  "Odes 1.17",
+  "Odes 1.26",
+  "Odes 1.27",
+  "Odes 1.29",
+  "Odes 1.31",
+  "Odes 1.34",
+  "Odes 1.35",
+  "Odes 1.37",
+  "Odes 2.1",
+  "Odes 2.3",
+  "Odes 2.5",
+  "Odes 2.7",
+  "Odes 2.9",
+  "Odes 2.11",
+  "Odes 2.13",
+  "Odes 2.14",
+  "Odes 2.15",
+  "Odes 2.17",
+  "Odes 2.19",
+  "Odes 2.20",
+  "Odes 3.1",
+  "Odes 3.2",
+  "Odes 3.3",
+  "Odes 3.4",
+  "Odes 3.5",
+  "Odes 3.6",
+  "Odes 3.17",
+  "Odes 3.21",
+  "Odes 3.23",
+  "Odes 3.26",
+  "Odes 3.29",
+  "Odes 4.4",
+  "Odes 4.9",
+  "Odes 4.14",
+  "Odes 4.15"
+]
+structure = "alcaic_stanza"
+source = "gold labels these Odes alcaic; the stanza is two hendecasyllables, an enneasyllable and a decasyllable"
+
+[[poem]]
+titles = [
+  "Odes 1.2",
+  "Odes 1.10",
+  "Odes 1.12",
+  "Odes 1.20",
+  "Odes 1.22",
+  "Odes 1.25",
+  "Odes 1.30",
+  "Odes 1.32",
+  "Odes 1.38",
+  "Odes 2.2",
+  "Odes 2.4",
+  "Odes 2.6",
+  "Odes 2.8",
+  "Odes 2.10",
+  "Odes 2.16",
+  "Odes 3.8",
+  "Odes 3.11",
+  "Odes 3.14",
+  "Odes 3.18",
+  "Odes 3.20",
+  "Odes 3.22",
+  "Odes 3.27",
+  "Odes 4.2",
+  "Odes 4.6",
+  "Odes 4.11",
+  "Odes 4.16"
+]
+structure = "sapphic_adonic_stanza"
+source = "gold labels these Odes sapadon; each stanza is three Sapphic lines and an Adonic"
+
+[[poem]]
+titles = [
+  "Odes 1.1",
+  "Odes 3.30",
+  "Odes 4.8"
+]
+structure = "first_asclepiad"
+source = "gold labels these Odes asc1; every line is the Asclepiad line"
+
+[[poem]]
+titles = [
+  "Odes 1.3",
+  "Odes 1.13",
+  "Odes 1.19",
+  "Odes 1.36",
+  "Odes 3.9",
+  "Odes 3.15",
+  "Odes 3.19",
+  "Odes 3.24",
+  "Odes 3.25",
+  "Odes 3.28",
+  "Odes 4.1",
+  "Odes 4.3"
+]
+structure = "second_asclepiad"
+source = "gold labels these Odes asc2; each stanza is glyconic then Asclepiad"
+
+[[poem]]
+titles = [
+  "Odes 1.6",
+  "Odes 1.15",
+  "Odes 1.24",
+  "Odes 1.33",
+  "Odes 2.12",
+  "Odes 3.10",
+  "Odes 3.16",
+  "Odes 4.5",
+  "Odes 4.12"
+]
+structure = "third_asclepiad"
+source = "gold labels these Odes asc3; each stanza is three Asclepiads then glyconic"
+
+[[poem]]
+titles = [
+  "Odes 1.5",
+  "Odes 1.14",
+  "Odes 1.21",
+  "Odes 1.23",
+  "Odes 3.7",
+  "Odes 3.13",
+  "Odes 4.13"
+]
+structure = "fourth_asclepiad"
+source = "gold labels these Odes asc4; each stanza is Asclepiad, Asclepiad, pherecratean, glyconic"
+
+[[poem]]
+titles = [
+  "Odes 1.11",
+  "Odes 1.18",
+  "Odes 4.10"
+]
+structure = "fifth_asclepiadean"
+source = "gold labels these Odes asc5; every line is the fifth Asclepiadean"
+
+[[poem]]
+titles = [
+  "Odes 4.7"
+]
+structure = "archilochian_first_stanza"
+source = "gold labels Odes 4.7 hexameter and arch1 in alternating lines"
+
+[[poem]]
+titles = [
+  "Odes 1.4"
+]
+structure = "archilochian_fourth_stanza"
+source = "gold labels Odes 1.4 arch4; the stanza is the long Archilochian line and iambic trimeter catalectic"
+
+[[poem]]
+titles = [
+  "Odes 1.8"
+]
+structure = "second_sapphic_stanza"
+source = "gold labels Odes 1.8 sapphic2; the lines alternate short and greater Sapphic"
+
+[[poem]]
+titles = [
+  "Odes 2.18"
+]
+structure = "trochaic_strophe"
+source = "gold labels Odes 2.18 trocstrophe; the stanza is trochaic dimeter and iambic trimeter catalectic"
+
+[[poem]]
+titles = [
+  "Odes 3.12"
+]
+structure = "ionic_minore_stanza"
+source = "gold labels Odes 3.12 ionaminore; two long ionic lines and a short ionic line"
+
+[[poem]]
+titles = [
+  "Sermones 1.1",
+  "Sermones 1.2",
+  "Sermones 1.3",
+  "Sermones 1.4",
+  "Sermones 1.5",
+  "Sermones 1.6",
+  "Sermones 1.7",
+  "Sermones 1.8",
+  "Sermones 1.9",
+  "Sermones 1.10",
+  "Sermones 2.1",
+  "Sermones 2.2",
+  "Sermones 2.3",
+  "Sermones 2.4",
+  "Sermones 2.5",
+  "Sermones 2.6",
+  "Sermones 2.7",
+  "Sermones 2.8",
+  "Epistulae 1.1",
+  "Epistulae 1.2",
+  "Epistulae 1.3",
+  "Epistulae 1.4",
+  "Epistulae 1.5",
+  "Epistulae 1.6",
+  "Epistulae 1.7",
+  "Epistulae 1.8",
+  "Epistulae 1.9",
+  "Epistulae 1.10",
+  "Epistulae 1.11",
+  "Epistulae 1.12",
+  "Epistulae 1.13",
+  "Epistulae 1.14",
+  "Epistulae 1.15",
+  "Epistulae 1.16",
+  "Epistulae 1.17",
+  "Epistulae 1.18",
+  "Epistulae 1.19",
+  "Epistulae 1.20",
+  "Epistulae 2.1",
+  "Epistulae 2.2",
+  "Ars Poetica 1"
+]
+structure = "dactylic_hexameter"
+source = "gold labels every Sermones, Epistulae and Ars Poetica line hexameter"

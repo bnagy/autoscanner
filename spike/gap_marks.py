@@ -5,10 +5,11 @@ syntax the scanner would score it right. The mark is a fix-later task, not a cla
 scan is right, and the report leaves it out unless it is run with the grammar check. A line
 marked `gold-error` is one whose gold is wrong, and every report leaves it out. A line marked
 `unscannable` is one whose text has no legal scansion in its meter; every report leaves it out, and
-the benchmark counts it correct only when the scanner reports `unscannable`. The marks are keyed by
-the scan record's book and line, which is the key the reports use, and live in a JSON sidecar
-beside the scan so a review survives a rerun of the scan or the report. A mark is always the
-reviewer's decision, made through the review page, and is never written by an agent.
+the benchmark counts it correct only when the scanner reports `unscannable`. A line marked
+`WONTFIX` is a residual scanner gap the review accepts rather than leaving out of the reports. The
+marks are keyed by the scan record's book and line, which is the key the reports use, and live in
+a JSON sidecar beside the scan so a review survives a rerun of the scan or the report. A mark is
+always the reviewer's decision, made through the review page, and is never written by an agent.
 """
 
 from __future__ import annotations
@@ -20,14 +21,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 #: The verdicts a reviewer may give a line: the gold is wrong, a syntax oracle would make the scan
-#: right, the scanner itself is at fault, or the text has no legal scansion in its meter.
+#: right, the gap is accepted as WONTFIX, or the text has no legal scansion in its meter.
 GRAMMAR = 'grammar-only'
 GOLD = 'gold-error'
-PROBLEM = 'my-problem'
+WONTFIX = 'WONTFIX'
 UNSCANNABLE = 'unscannable'
 
 #: Every mark the file may hold.
-VALID = frozenset({GRAMMAR, GOLD, PROBLEM, UNSCANNABLE})
+VALID = frozenset({GRAMMAR, GOLD, WONTFIX, UNSCANNABLE})
 
 #: The sidecar's layout version, raised whenever the record shape changes.
 SCHEMA = 1
@@ -141,7 +142,7 @@ class Marks:
         """Return the mark a line carries, or None.
 
         Args:
-            key: The line's key, as :func:`key_of` gives it.
+            key: The line's key, as :func:`line_key` gives it.
 
         Returns:
             The mark, or None when the line is unmarked.
@@ -181,7 +182,7 @@ class Marks:
     def clear_fixed(self, keys: Iterable[str]) -> None:
         """Clear fix-later marks on lines that now match.
 
-        A line that matches is no longer a gap, so a `grammar-only` or `my-problem` mark on it is
+        A line that matches is no longer a gap, so a `grammar-only` or `WONTFIX` mark on it is
         stale. `unscannable` and `gold-error` marks are not cleared by this.
 
         Args:
@@ -189,7 +190,7 @@ class Marks:
         """
         before = len(self.marks)
         for key in keys:
-            if self.marks.get(str(key)) in (GRAMMAR, PROBLEM):
+            if self.marks.get(str(key)) in (GRAMMAR, WONTFIX):
                 self.marks.pop(str(key), None)
         if len(self.marks) != before:
             self.save()
@@ -204,8 +205,7 @@ class Marks:
 
         Returns:
             True for a gold error and an unscannable line, always, and for a grammar-only line
-            unless *grammar* is set. A line marked as the scanner's own problem is never left out,
-            because it is the work.
+            unless *grammar* is set. A WONTFIX line is never left out.
         """
         mark = self.marks.get(key)
         return mark in (GOLD, UNSCANNABLE) or (mark == GRAMMAR and not grammar)

@@ -1,65 +1,195 @@
-# Catullus, Poems: poem-level shape structures.
+# Catullus: poem shapes keyed by canonical poem title.
 
-[work]
-author = "Catullus"
-title = "Poems"
+[author]
+name = "Catullus"
+profile = "catullus"
 
 [[poem]]
-numbers = ["4", "29"]
+titles = [
+  "Poems 4",
+  "Poems 29"
+]
 structure = "pure_iambic_trimeter"
 source = "Ellis describes 4 and 29 as pure iambic trimeter; gold agreement measured 2026-12-21"
 
 [[poem]]
-numbers = ["52"]
+titles = [
+  "Poems 52"
+]
 structure = "iambic_trimeter"
 source = "Catullus 52 has spondaic first and third feet, as gold shows"
 
 [[poem]]
-numbers = ["1", "2", "2b", "3", "5", "6", "7", "9", "10", "12", "13", "14", "14b", "15", "16", "21", "23", "24", "26", "27", "28", "32", "33", "35", "36", "38", "40", "41", "42", "43", "45", "46", "47", "48", "49", "50", "53", "54", "55", "56", "57", "58", "58b"]
+titles = [
+  "Poems 1",
+  "Poems 2",
+  "Poems 2b",
+  "Poems 3",
+  "Poems 5",
+  "Poems 6",
+  "Poems 7",
+  "Poems 9",
+  "Poems 10",
+  "Poems 12",
+  "Poems 13",
+  "Poems 14",
+  "Poems 14b",
+  "Poems 15",
+  "Poems 16",
+  "Poems 21",
+  "Poems 23",
+  "Poems 24",
+  "Poems 26",
+  "Poems 27",
+  "Poems 28",
+  "Poems 32",
+  "Poems 33",
+  "Poems 35",
+  "Poems 36",
+  "Poems 38",
+  "Poems 40",
+  "Poems 41",
+  "Poems 42",
+  "Poems 43",
+  "Poems 45",
+  "Poems 46",
+  "Poems 47",
+  "Poems 48",
+  "Poems 49",
+  "Poems 50",
+  "Poems 53",
+  "Poems 54",
+  "Poems 55",
+  "Poems 56",
+  "Poems 57",
+  "Poems 58",
+  "Poems 58b"
+]
 structure = "hendecasyllables"
 source = "Catullus's Phalaecean hendecasyllables"
 
 [[poem]]
-numbers = ["62", "64"]
+titles = [
+  "Poems 62",
+  "Poems 64"
+]
 structure = "dactylic_hexameter"
 source = "gold labels these poems hexameter"
 
 [[poem]]
-numbers = ["34", "61"]
+titles = [
+  "Poems 34",
+  "Poems 61"
+]
 structure = "glyconic_pherecratean"
 source = "gold labels these poems glycpher; the shape is the glyconic or pherecratean line"
 
 [[poem]]
-numbers = ["11", "51"]
+titles = [
+  "Poems 11",
+  "Poems 51"
+]
 structure = "sapphic_adonic_stanza"
 source = "gold labels these poems sapadon; each stanza is three Sapphic lines and an Adonic"
 
 [[poem]]
-numbers = ["25"]
+titles = [
+  "Poems 25"
+]
 structure = "iambic_tetrameter_catalectic"
 source = "gold labels poem 25 iamtetcata; its 13 lines are iambic tetrameter catalectic"
 
 [[poem]]
-numbers = ["30"]
+titles = [
+  "Poems 30"
+]
 structure = "fifth_asclepiadean"
 source = "gold labels poem 30 asc5; all 12 lines are fifth Asclepiadean"
 
 [[poem]]
-numbers = ["17"]
+titles = [
+  "Poems 17"
+]
 structure = "priapean"
 source = "gold labels poem 17 priapean"
 
 [[poem]]
-numbers = ["8", "22", "31", "37", "39", "44", "59", "60"]
+titles = [
+  "Poems 8",
+  "Poems 22",
+  "Poems 31",
+  "Poems 37",
+  "Poems 39",
+  "Poems 44",
+  "Poems 59",
+  "Poems 60"
+]
 structure = "limping_iambic"
 source = "gold labels these poems scazon"
 
 [[poem]]
-numbers = ["63"]
+titles = [
+  "Poems 63"
+]
 structure = "galliambic"
 source = "gold labels poem 63 galliamb"
 
 [[poem]]
-numbers = ["65-116", "78b", "95b"]
+titles = [
+  "Poems 65",
+  "Poems 66",
+  "Poems 67",
+  "Poems 68",
+  "Poems 69",
+  "Poems 70",
+  "Poems 71",
+  "Poems 72",
+  "Poems 73",
+  "Poems 74",
+  "Poems 75",
+  "Poems 76",
+  "Poems 77",
+  "Poems 78",
+  "Poems 79",
+  "Poems 80",
+  "Poems 81",
+  "Poems 82",
+  "Poems 83",
+  "Poems 84",
+  "Poems 85",
+  "Poems 86",
+  "Poems 87",
+  "Poems 88",
+  "Poems 89",
+  "Poems 90",
+  "Poems 91",
+  "Poems 92",
+  "Poems 93",
+  "Poems 94",
+  "Poems 95",
+  "Poems 96",
+  "Poems 97",
+  "Poems 98",
+  "Poems 99",
+  "Poems 100",
+  "Poems 101",
+  "Poems 102",
+  "Poems 103",
+  "Poems 104",
+  "Poems 105",
+  "Poems 106",
+  "Poems 107",
+  "Poems 108",
+  "Poems 109",
+  "Poems 110",
+  "Poems 111",
+  "Poems 112",
+  "Poems 113",
+  "Poems 114",
+  "Poems 115",
+  "Poems 116",
+  "Poems 78b",
+  "Poems 95b"
+]
 structure = "elegiac_couplets"
 source = "gold labels these poems elegy"

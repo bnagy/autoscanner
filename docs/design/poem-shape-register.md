@@ -63,36 +63,39 @@ A one-line structure names a single line shape, so `glyconic_pherecratean = "gly
 poem-level descriptor for a poem whose every line has the line shape `glycpher`. The names on the
 right are line shapes; the names on the left are poem-level descriptors.
 
-The poem register is `knowledge/poems/catullus.toml` (and one file per work later). It maps poem
-numbers to structures:
+The poem register is `knowledge/poems/catullus.toml` (one file per author). It maps the canonical
+poem title to structures, keyed together with the author. The title follows the syntax-danger
+paper's `canonical_title` generator (`/Users/ben/code/syntax/hypotactic.py`): the work name, the
+optional book number, and the poem number, with a repeated number disambiguated by a trailing `b`,
+`c`, and so on. Thus `Odes 1.1`, `Poems 64` and `Epodes 16b` are titles, and `(Horace, "Odes 1.1")`
+is the register key that separates the first poem of each book:
 
 ```toml
-[work]
-author = "Catullus"
-title = "Poems"
+[author]
+name = "Catullus"
 
 [[poem]]
-numbers = ["4", "29"]
+titles = ["Poems 4", "Poems 29"]
 structure = "pure_iambic_trimeter"
 
 [[poem]]
-numbers = ["52"]
+titles = ["Poems 52"]
 structure = "iambic_trimeter"
 
 [[poem]]
-numbers = ["65-116"]
+titles = ["Poems 65", "Poems 66"]
 structure = "elegiac_couplets"
 
 [[poem]]
-numbers = ["11", "51"]
+titles = ["Poems 11", "Poems 51"]
 structure = "sapphic_adonic_stanza"
 ```
 
 A poem is read as repetitions of its structure: `iambic_strophe` gives `ia3, ia2, ia3, ia2, ...`;
 `sapadon` gives three Sapphic lines and an Adonic, repeated; `elegiac_couplets` gives a hexameter
-and a pentameter; a one-line structure repeats its line shape. The loader expands a `numbers` list
-or range, checks that every structure references defined line shapes and that no poem is listed
-twice, and rejects malformed entries before scanning.
+and a pentameter; a one-line structure repeats its line shape. The loader reads each author's
+`titles` list, checks that every structure references defined line shapes and that no
+`(author, title)` pair is listed twice, and rejects malformed entries before scanning.
 
 Corpus line labels are a third namespace, mapped to line shapes in data, for example
 `glycpher -> glycpher`; a gold label is evidence of what the corpus says, not a Python identifier.
@@ -152,9 +155,11 @@ the work is an error.
 
 ## 7. Test plan
 
-Tests cover the register by lookup: 4 and 29 resolve to `pure_ia3`, 52 to `senarius`, an elegiac
-poem resolves its hexameter and pentameter lines differently, and the Horatian strophe alternates
-`ia3` and `ia2`. A missing key and an out-of-range line index both raise. A rename test copies the
+Tests cover the register by lookup: `Poems 4` and `Poems 29` resolve to `pure_ia3`, `Poems 52` to
+`senarius`, an elegiac poem resolves its hexameter and pentameter lines differently, and the
+Horatian strophe alternates `ia3` and `ia2`. Odes titles with books resolve separately, and a
+repeated Epodes number resolves to its suffix. A missing key and an out-of-range line index both
+raise. A rename test copies the
 structure and poem files to a temporary directory, changes the `glycpher` descriptor to
 `glyconic_pherecratean` in both, and verifies that loading, scanning and record output use the new
 name without touching Python; a static test checks that no Python source names a structure

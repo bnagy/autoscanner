@@ -1,9 +1,9 @@
-"""Read what the corpus says about each syllable's length, and charge a reading that contradicts it.
+"""Read what the corpus says about each vowel slot's length and charge a contradicting reading.
 
-The table counts, for every form and every syllable of it, the occurrences where position cannot be
-the reason a syllable is heavy, so an entry is a statement about the word's own quantity rather than
-about one line's arrangement. It does not need to know which lemma a token is: `tecum` is heavy on
-its first syllable 364 times and light never, whatever the text means by it.
+The table counts, for every form and every vowel slot of it, the occurrences where position cannot
+be the reason a syllable is heavy, so an entry is a statement about the word's own quantity rather
+than about one line's arrangement. It does not need to know which lemma a token is: `tecum` is heavy
+on its first syllable 364 times and light never, whatever the text means by it.
 
 The price is deliberately small. It is there to lose a tie against the ordinary word, not to
 overturn a reading the dictionaries and the meter agree on, and it only applies where a form's
@@ -145,7 +145,7 @@ class QuantitiesError(Exception):
 
 @dataclass(frozen=True, slots=True)
 class QuantityEntry:
-    """What the corpus says about one syllable of one form."""
+    """What the corpus says about one vowel slot of one form."""
 
     form: str
     ordinal: int
@@ -210,6 +210,7 @@ class QuantityEntry:
             The charge, in whole units, which is zero where the record is too thin to act on, and
             zero where the reading states the length the record prefers.
         """
+        # The ordinal is a vowel-slot index, matching the reading-length tuple.
         if self.tokens < ENOUGH or self.share(length) >= self.majority:
             return 0
         return curve.price(self.majority, self.excess)
@@ -237,7 +238,7 @@ class Quantities:
             curve: The curve the charge is drawn from, and the amounts it is drawn with.
 
         Returns:
-            The charge, which is zero when the corpus is silent about the syllable, rests on fewer
+            The charge, which is zero when the corpus is silent about the vowel slot, rests on fewer
             than :data:`ENOUGH` occurrences, lies outside what the curve prices, or agrees with the
             reading.
         """

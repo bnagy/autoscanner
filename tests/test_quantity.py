@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from autoscanner import prices
 from autoscanner.model import Weight
 from autoscanner.orthography import (
     KB_ROOT,
@@ -562,6 +563,43 @@ def test_a_short_vowel_before_gl_is_heavy_by_position(position: PositionRules) -
         evidence='',
     )
     assert weight_options(nucleus, '', 'gl', False, position) == (
+        (Weight.LONG, 0, 'position'),
+    )
+
+
+def test_a_short_vowel_before_a_licensed_stop_plus_nasal_pays_the_additive_price(
+    position: PositionRules, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A stop plus nasal onset offers a light reading at the configured price."""
+    monkeypatch.setattr(prices, 'STOP_NASAL_COST', 7)
+    nucleus = Nucleus(
+        letters='y',
+        places=(0,),
+        ordinals=(0,),
+        kind=NucleusKind.VOWEL,
+        length=Length.SHORT,
+        evidence='',
+    )
+    assert weight_options(nucleus, '', 'cn', False, position) == (
+        (Weight.LONG, 0, 'position'),
+        (Weight.SHORT, 7, 'stop-plus-nasal'),
+    )
+
+
+def test_an_unlicensed_stop_plus_nasal_cluster_makes_position_only(
+    position: PositionRules, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A stop plus nasal pair outside the table gets no light reading."""
+    monkeypatch.setattr(prices, 'STOP_NASAL_COST', 0)
+    nucleus = Nucleus(
+        letters='a',
+        places=(0,),
+        ordinals=(0,),
+        kind=NucleusKind.VOWEL,
+        length=Length.SHORT,
+        evidence='',
+    )
+    assert weight_options(nucleus, '', 'pn', False, position) == (
         (Weight.LONG, 0, 'position'),
     )
 

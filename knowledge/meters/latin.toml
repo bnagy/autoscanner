@@ -3,7 +3,9 @@
 # A shape is an expression over components, whitespace separated: adjacency concatenates, `|`
 # alternates, `name*n` repeats, `name@price` says an alternative is legal but charged, `#` is a
 # word end the meter wants and `~` one it does not, each taking a price written after it as
-# `#caesura` does, and `;` ends a line.
+# `#caesura` does, and `;` ends a line. Weight literals are `S`, `w`, `x` and free `X`; the last is
+# an anceps whose weight the comparison leaves free rather than treating gold's conventional heavy
+# as a disagreement.
 #
 # The hexameter is read by the scanner, and so are the pentameter and the two lines of the iambic
 # strophe. `spike/scan_elegiacs.py` reads the two shapes of a couplet, choosing a line's shape from
@@ -15,9 +17,9 @@ dactyl       = "Sww"
 spondee      = "SS"
 foot         = "dactyl | spondee"
 fifth        = "dactyl | spondee@spondaic"
-close        = "Sx"
+close        = "S X"
 half_open    = "foot foot S"
-half_closed  = "dactyl dactyl x | foot foot x@loose_close"
+half_closed  = "dactyl dactyl X | foot foot X@loose_close"
 hexameter    = "foot*4 fifth close"
 pentameter   = "half_open # half_closed"
 
@@ -31,7 +33,7 @@ pentameter   = "half_open # half_closed"
 # syllables long, but 87 of them are open short vowels that are long only by the line-final
 # licence, measured 2026-12-13, and the hexameter's `close` and the pentameter's end are stated the
 # same way.
-hendecasyllable = "x x S w w S w S w S x"
+hendecasyllable = "x x S w w S w S w S X"
 
 # The hendecasyllable as Catullus writes it. The fourteen lines whose gold scans carry ten weights
 # all have the weights `xxSSSwSwSS`, measured 2026-12-13: the first choriamb `S w w S` replaced by a
@@ -41,7 +43,7 @@ hendecasyllable = "x x S w w S w S w S x"
 # contracted reading was one point cheaper, while the fourteen molossus lines still scan. The
 # seven-weight line 55.11, which is a lacuna, and the twelve-weight line 55.10, which carries an
 # extra syllable, stand outside both shapes.
-hendecasyllable_catullus = "x x S w w S w S w S x | x x S S S w S w S x@molossus"
+hendecasyllable_catullus = "x x S w w S w S w S X | x x S S S w S w S X@molossus"
 
 # The glyconic and pherecratean cola, and the `glycpher` label under which the corpus gives both.
 # `docs/reference/meter-labels.md`: glyconic is `x x -- u u -- u --`, pherecratean is
@@ -49,7 +51,7 @@ hendecasyllable_catullus = "x x S w w S w S w S x | x x S S S w S w S x@molossus
 # The Aeolic base admits any of the three pairs `SS`, `Sw` and `wS`; two shorts are excluded, which
 # the gold corpus's Catullan glycphers show with 228 `Sw`, 22 `SS`, 2 `wS` and no `ww`, measured
 # 2026-12-15. Listing the three pairs is how the shape language states the exclusion.
-aeolic_base   = "SS | Sw | wS"
+aeolic_base   = "SS@aeolic_ss | Sw@aeolic_sw | wS@aeolic_ws"
 glyconic      = "aeolic_base S w w S w S"
 pherecratean  = "aeolic_base S w w S S"
 glycpher      = "glyconic | pherecratean"
@@ -68,8 +70,8 @@ priapean      = "glyconic # pherecratean"
 # preference, not a requirement. The short lines are `SwwSS` in 204 of Horace's Odes and 9 of
 # Catullus, with one `SwwSw`, giving `S w w S x`, measured 2026-12-21. The one empty Catullus
 # record is a lacuna in the corpus.
-sapphic_hendecasyllable = "S w S x S #caesura w w S w S x"
-adonic                  = "S w w S x"
+sapphic_hendecasyllable = "S w S x S #caesura w w S w S X"
+adonic                  = "S w w S X"
 
 # The iambic tetrameter catalectic, labelled `iamtetcata` by the corpus. It is three ordinary
 # iambic metra followed by the catalectic close `x S S`. Catullus 25 has 13 lines, 12 with 15
@@ -187,7 +189,7 @@ watson_first_rest  = "S@anceps_heavy_rest | w | short_pair@resolution_first"
 watson_first_open  = "S@anceps_heavy_open | w | short_pair@resolution_first"
 watson_first_five  = "x | short_pair@resolution_first"
 watson_long  = "S | short_pair@resolution_long"
-watson_close = "S w x"
+watson_close = "S w X"
 epode_metron_first = "watson_first_first watson_long w watson_long"
 epode_metron_open  = "watson_first_open watson_long w watson_long"
 epode_metron_mid   = "watson_first_mid #caesura watson_long w #caesura S"
@@ -195,6 +197,67 @@ epode_metron_rest  = "watson_first_rest watson_close"
 epode_metron_end   = "watson_first_five watson_close"
 epode_ia3    = "epode_metron_first epode_metron_mid epode_metron_rest"
 epode_ia2    = "epode_metron_open epode_metron_end"
+
+# The Alcaic stanza's three line shapes, measured from the 1,268 `alcaic` lines in Horace's Odes,
+# 2026-12-20. The two hendecasyllables vary only in the first position (`S` in 618 lines, `w` in 16);
+# the enneasyllable varies only in the first (`S` in 309, `w` in 8); the decasyllable is fixed in
+# the corpus (`SwwSwwSwSS`, 317 lines). Final positions are anceps, as in the other line shapes.
+alcaic_hendecasyllable = "x S w S S S w w S w X"
+alcaic_enneasyllable   = "x S w S S S w S X"
+alcaic_decasyllable    = "S w w S w w S w S X"
+
+# The Asclepiad line, from `docs/reference/meter-labels.md` (First Asclepiad): an Aeolic base followed
+# by the choriambic and iambic close. All 86 `asc1` lines in Horace's Odes are
+# `SSSwwSSwwSwS`, measured 2026-12-20; the fifteen `asc2`-`asc4` poems reuse the same line and the
+# existing glyconic and pherecratean shapes for their other lines.
+asclepiad = "aeolic_base S w w S S w w S w X"
+
+# The two Pythiambic line shapes used in Horace's Epodes: the first is iambic dimeter (`ia2`) and
+# the second is the pure iambic trimeter (`pure_ia3`). The 20 `1st_pythiambic` and 33
+# `2nd_pythiambic` lines fit those existing shapes, measured 2026-12-20; this shape lets the one
+# poem number carry both short and long Pythiambic lines in the register.
+pythiambic_iambic = "epode_ia2 | pure_ia3"
+
+# The dactylic tetrameter that closes an Alcmanic strophe, measured from the 49 non-hexameter
+# `alcmanic_strophe` lines in Horace (the other 32 are hexameters), 2026-12-20. The first three
+# feet are ordinary dactyls or spondees and the last is the closing `S x`.
+dactylic_tetrameter = "foot*3 S X"
+
+# The dactylic hemiepes and the three Archilochian line forms. `hemiepes` is the `dactyl dactyl X`
+# colon that closes the first Archilochian stanza and opens the third: gold writes the final
+# syllable heavy in all 14 `arch3` lines of Epodes 11, where every line has a word end after the
+# seventh position, measured 2026-12-28 in `artefacts/epodes-scan.jsonl`, while the scanner gives
+# it its natural weight; `X` keeps that colon-final anceps out of the oracle comparison.
+# `archilochian_third` joins the hemiepes to the existing iambic dimeter, with the hemiepes break
+# stated by `#`; `archilochian_second` is the 15-weight second line of Epodes 13 as the nine gold
+# lines give it, varying at the first and fifth positions; and `archilochian_fourth_long` is the
+# first line of Odes 1.4's fourth Archilochian stanza, three ordinary feet followed by the fixed
+# nine-weight close, measured 2026-12-20.
+hemiepes                 = "dactyl dactyl X"
+archilochian_second       = "x S w S x S w S S w w S w w X"
+archilochian_third        = "hemiepes # epode_ia2"
+archilochian_fourth_long  = "foot*3 S w w S w S w S S"
+
+# The iambic trimeter catalectic that closes both the fourth Archilochian stanza and the trochaic
+# strophe. The gold lines give `SSwSSSwSwSS`, `wSwSwSwSwSS`, `SSwSwSwSwSS` and one resolved
+# `SSwwwSSwSwSS` in Odes 1.4 and 2.18; the third position is written as a long element so the
+# resolution is licensed and priced.
+iambic_trimeter_catalectic = "x S w long_element x S w S w S X"
+
+# The short and long lines of the second Sapphic stanza (Odes 1.8), measured from its 16 lines:
+# `SwwSwSS` alternating with `SwSSSwwSSwwSwSS`, 8 each, measured 2026-12-20.
+sapphic_short    = "S w w S w S X"
+greater_sapphic  = "S w S S S w w S S w w S w S X"
+
+# The two lines of Horace's trochaic strophe (Odes 2.18): a trochaic dimeter catalectic and the
+# iambic trimeter catalectic above. The 20 short lines are all `SwSwSwS`, measured 2026-12-20.
+trochaic_dimeter_catalectic = "S w S w S w X"
+
+# The Ionic a minore feet of Odes 3.12: four `wwSS` feet in the long line and two in the short,
+# measured from its 8 long and 4 short lines, 2026-12-20.
+ionic_minore_foot  = "w w S S"
+ionic_minore_long  = "ionic_minore_foot*4"
+ionic_minore_short = "ionic_minore_foot*2"
 
 # The senarius is named for what it is. A shape whose name began `ia` once got a tie-break that
 # preferred the fewer heavy pairs between parses of equal cost; that tie-break was worth 23 lines of

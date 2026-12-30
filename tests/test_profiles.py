@@ -36,6 +36,16 @@ def test_the_catullus_profile_buys_the_soft_position() -> None:
     assert profile.effective() == profile.amounts
 
 
+def test_the_horace_profile_prices_the_light_aeolic_bases_and_accusative_is() -> None:
+    """Horace's profile leaves SS free, prices light bases, and lowers the archaic accusative."""
+    profile = load(Path('knowledge/profile/horace.toml'))
+    assert profile.amounts == {
+        'aeolic_sw_cost': 10,
+        'aeolic_ws_cost': 10,
+        'accusative_is_cost': 16,
+    }
+
+
 def test_the_default_profile_holds_the_amounts_the_code_holds() -> None:
     """The file and the constants say the same thing until a profile moves one."""
     profile = load(PROFILE)
@@ -43,6 +53,7 @@ def test_the_default_profile_holds_the_amounts_the_code_holds() -> None:
         assert getattr(prices, name.upper()) == value
     assert profile.amounts['unknown_vowel_cost'] == 3
     assert profile.amounts['vhv_synizesis_cost'] == 1000
+    assert profile.amounts['accusative_is_cost'] == 1000
 
 
 def test_every_name_a_profile_may_use_is_one_the_price_table_holds() -> None:

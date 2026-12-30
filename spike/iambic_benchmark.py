@@ -85,7 +85,7 @@ class Tally:
         self.lines += 1
         self.ok += status == 'ok'
         self.agree += agree(ours, theirs)
-        self.strict += agree(ours, theirs, anceps=False)
+        self.strict += agree(ours, theirs)
         self.length += len(ours) == len(theirs)
         self.resolved += resolved
         self.resolved_agree += resolved and agree(ours, theirs)

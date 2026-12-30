@@ -27,7 +27,7 @@ SHAPES = Path(__file__).resolve().parent.parent / 'knowledge' / 'meters' / 'lati
 
 #: What each position of a template admits. This is the streaming matcher's table, so a position
 #: takes exactly one syllable and `R` has no entry: a resolved position is written out as two shorts
-#: in the shape file rather than admitted here. `iambic_gaps.SINGLE` and `infer.ACCEPT` state the
+#: in the shape file rather than admitted here. `mismatches.SINGLE` and `infer.ACCEPT` state the
 #: same symbols over a report template and an inferred grouping, where `R` exists because a position
 #: may take two syllables; none of the three can serve as another's table.
 ADMITS: dict[str, tuple[Weight, ...]] = {
@@ -48,17 +48,18 @@ class Template:
     costs: tuple[int, ...]
     boundaries: tuple[tuple[int, ...], ...]
     breaks: tuple[tuple[tuple[int, bool, int], ...], ...]
+    free: tuple[tuple[int, ...], ...]
 
 
 def _build(name: str) -> Template:
-    """Return the readings of one shape, and the five tables a matcher indexes by position.
+    """Return the readings of one shape, and the six tables a matcher indexes by position.
 
     Args:
         name: The shape to expand, as `knowledge/meters/latin.toml` names it.
 
     Returns:
         The readings themselves, their weight sequences, their costs, the offsets at which their
-        feet end, and the word ends each of them asks for.
+        feet end, the word ends each of them asks for, and their boundary-final anceps positions.
     """
     readings_of = readings(name, load(SHAPES))
     return Template(
@@ -67,6 +68,7 @@ def _build(name: str) -> Template:
         costs=tuple(reading.cost for reading in readings_of),
         boundaries=tuple(reading.bounds for reading in readings_of),
         breaks=tuple(reading.breaks for reading in readings_of),
+        free=tuple(reading.free for reading in readings_of),
     )
 
 
@@ -78,6 +80,9 @@ BOUNDARIES: tuple[tuple[int, ...], ...] = ()
 #: The word ends each variant asks for, and every offset any of them names.
 BREAKS: tuple[tuple[tuple[int, bool, int], ...], ...] = ()
 BREAK_OFFSETS: frozenset[int] = frozenset()
+
+#: The positions each variant marks as boundary-final anceps `X`.
+FREE: tuple[tuple[int, ...], ...] = ()
 
 #: The shape the template was built from, and the offsets after the arsis of feet 2, 3 and 4.
 SHAPE: str = ''
@@ -107,7 +112,7 @@ def build(profile: Path | None = None, name: str = 'hexameter') -> None:
             than one line shape rebuilds this module per line and calls again with the shape it
             wants.
     """
-    global READINGS, VARIANTS, VARIANT_COST, BOUNDARIES, BREAKS, BREAK_OFFSETS, START
+    global READINGS, VARIANTS, VARIANT_COST, BOUNDARIES, BREAKS, BREAK_OFFSETS, FREE, START
     global SHAPE, ARSIS_OFFSETS, TRACKED_OFFSETS
     if profile is not None:
         path = Path(profile)
@@ -121,12 +126,13 @@ def build(profile: Path | None = None, name: str = 'hexameter') -> None:
     if name not in _TEMPLATES:
         _TEMPLATES[name] = _build(name)
     expanded = _TEMPLATES[name]
-    READINGS, VARIANTS, VARIANT_COST, BOUNDARIES, BREAKS = (
+    READINGS, VARIANTS, VARIANT_COST, BOUNDARIES, BREAKS, FREE = (
         expanded.readings,
         expanded.variants,
         expanded.costs,
         expanded.boundaries,
         expanded.breaks,
+        expanded.free,
     )
     SHAPE = name
     BREAK_OFFSETS = frozenset(offset for breaks in BREAKS for offset, _, _ in breaks)

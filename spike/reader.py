@@ -38,6 +38,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 import audit
+from accusative_is import AccusativeIsLexicon
 from corrections import CorrectedLexicon, Corrections
 from divisions import Divisions, StatedDivisions
 from finals import Finals, FinalsLexicon
@@ -169,6 +170,8 @@ class ReaderSettings:
     soft_position: int = 0
     #: Whether a final long syllable may be shortened before a following vowel (stichic hexameter).
     correption: bool = False
+    #: What a noun `-is` genitive pays to be read as an archaic `-īs` accusative plural.
+    accusative_is_charge: float = prices.ACCUSATIVE_IS_COST
 
 
 #: The corpus table an artefact name falls back to when the work has no table of its own.
@@ -234,6 +237,7 @@ def settings_for(
     strict_onsets: bool = False,
     soft_position: int = 0,
     correption: bool = False,
+    accusative_is_charge: float | None = None,
 ) -> ReaderSettings:
     """Return the settings every driver hands the shared reader.
 
@@ -270,11 +274,18 @@ def settings_for(
             reader's amount itself.
         correption: Whether a final long syllable may be shortened before a following vowel; the
             stichic hexameter driver enables it and the others leave it off.
+        accusative_is_charge: What a noun `-is` genitive pays to be read as an archaic `-īs`
+            accusative plural, or None to use the price table's current amount.
 
     Returns:
         The settings the shared reader is built from.
     """
     return ReaderSettings(
+        accusative_is_charge=(
+            prices.ACCUSATIVE_IS_COST
+            if accusative_is_charge is None
+            else accusative_is_charge
+        ),
         lexicon=lexicon,
         counts=_table('counts', work, counts, skipped),
         names=_table('names', work, names, skipped),
@@ -352,6 +363,7 @@ def reader(settings: ReaderSettings) -> tuple[Reader, Informed | None]:
             settled,
             Corrections.load(KB_ROOT / 'exceptions.toml'),
         )
+    known = AccusativeIsLexicon(known, settings.accusative_is_charge)
     if settings.finals is not None:
         known = FinalsLexicon(known, Finals.load(settings.finals))
     informed = None
@@ -482,6 +494,82 @@ def _reading_slots(word: NormalisedWord, consonants: frozenset[int] = frozenset(
     ]
 
 
+def _written_consonant(word: NormalisedWord, index: int) -> bool:
+    """Return whether a word's letter is written or shaped as a consonantal `i` or `u`.
+
+    The corpus prints most consonantal `i` and `u` as `j` and `v`, and an initial `i` or `u`
+    before another vowel has the shape of a glide. A medial printed `i` or `u` before a vowel is
+    not called consonantal here: in `justitia` and `tenui` those letters are nuclei.
+
+    Args:
+        word: The normalised word.
+        index: The letter position in the normalised word.
+
+    Returns:
+        True when the letter is printed `j` or `v`, or is a word-initial `i` or `u` before a vowel.
+    """
+    letters = word.normalised
+    if index < len(word.letters) and word.letters[index].source.lower() in ('j', 'v'):
+        return True
+    return (
+        index == 0
+        and len(letters) > 1
+        and letters[0] in ('i', 'u')
+        and letters[1] in VOWELS
+    )
+
+
+def _consonantal_slots(word: NormalisedWord, division: Division) -> frozenset[int]:
+    """Return the reading-slot positions a division makes consonantal.
+
+    A lexicon reading states one slot for every written vowel letter, including `i` and `u` even
+    when the division makes one a consonant. Those slots belong to no nucleus and must be ignored
+    when the reading is tested against the division, but only for letters written or shaped as
+    consonants: a printed medial `i` or `u` before a vowel is a nucleus in its own right.
+
+    Args:
+        word: The normalised word.
+        division: The division whose roles are being read.
+
+    Returns:
+        The positions in the reading's length tuple that the division makes consonantal; empty when
+        the division agrees with the written vowels.
+    """
+    return frozenset(
+        position
+        for position, index in enumerate(_reading_slots(word))
+        if division.roles[index] in ('consonant', 'single')
+        and _written_consonant(word, index)
+    )
+
+
+def _aligned_reading(
+    reading: Evidence, word: NormalisedWord, division: Division
+) -> tuple[tuple[int, Length], ...] | None:
+    """Return a reading's lengths aligned with the remaining vowels of a division.
+
+    Args:
+        reading: One lexicon reading of the form.
+        word: The normalised word.
+        division: The division whose roles select the alignment.
+
+    Returns:
+        One ``(letter_index, length)`` pair per remaining vowel slot, or None when the reading's
+        slot count does not match the word under the division's consonantal slots.
+    """
+    slots = _reading_slots(word)
+    skipped = _consonantal_slots(word, division)
+    kept_slots = [index for position, index in enumerate(slots) if position not in skipped]
+    lengths = reading.lengths
+    if len(lengths) == len(slots):
+        lengths = tuple(
+            length for position, length in enumerate(lengths) if position not in skipped
+        )
+    elif len(lengths) != len(kept_slots):
+        return None
+    return tuple(zip(kept_slots, lengths, strict=True))
+
+
 def _role_waiver(
     word: NormalisedWord,
     division: Division,
@@ -506,11 +594,13 @@ def _role_waiver(
     }
     if not ambiguous:
         return 0
-    vowels = _reading_slots(word)
     known: set[int] = set()
     for reading in hits:
-        for slot, index in enumerate(vowels):
-            if index in ambiguous and reading.lengths[slot] is not Length.UNKNOWN:
+        aligned = _aligned_reading(reading, word, division)
+        if aligned is None:
+            continue
+        for index, length in aligned:
+            if index in ambiguous and length is not Length.UNKNOWN:
                 known.add(index)
     total = 0
     for index in known:
@@ -537,8 +627,8 @@ def _reading_fits(
     Returns:
         True when no stated length falls on a consonant role.
     """
-    slots = _reading_slots(word)
-    if len(slots) != len(reading.lengths):
+    aligned = _aligned_reading(reading, word, division)
+    if aligned is None:
         return False
     ambiguous = {
         index for index, role in enumerate(roles(word)) if role == 'ambiguous'
@@ -547,7 +637,7 @@ def _reading_fits(
         index in ambiguous
         and division.roles[index] in ('consonant', 'single')
         and length is not Length.UNKNOWN
-        for index, length in zip(slots, reading.lengths, strict=True)
+        for index, length in aligned
     )
 
 
@@ -568,11 +658,10 @@ def _reading_matches(
     Returns:
         True when every vowel and consonant of the division agrees with the reading's slots.
     """
-    letters = word.normalised
-    slots = [index for index, letter in enumerate(letters) if letter in VOWELS]
-    if len(slots) != len(reading.lengths):
+    aligned = _aligned_reading(reading, word, division)
+    if aligned is None:
         return False
-    for index, length in zip(slots, reading.lengths, strict=True):
+    for index, length in aligned:
         if division.roles[index] in ('consonant', 'single'):
             if length is not Length.UNKNOWN:
                 return False
