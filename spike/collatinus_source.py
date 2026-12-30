@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
+import shutil
 import subprocess
 import unicodedata
 from collections.abc import Mapping
@@ -37,6 +39,37 @@ POS_NAMES = {
 
 MACRON = '\u0304'
 BREVE = '\u0306'
+
+
+def default_lookup() -> Path | None:
+    """Return the Collatinus lookup executable a scan uses when none was named.
+
+    The ``COLLATINUS_LOOKUP`` environment variable takes precedence, then an executable named
+    `collatinus-lookup` on PATH, then the sibling checkout of the external fork next to this
+    repository. A candidate counts only when it is an executable file. When none is found the
+    default scan runs with the bundled lexicon alone.
+
+    Returns:
+        The executable path, or None when no lookup is available.
+    """
+    candidates: list[Path] = []
+    configured = os.environ.get('COLLATINUS_LOOKUP', '').strip()
+    if configured:
+        candidates.append(Path(configured))
+    on_path = shutil.which('collatinus-lookup')
+    if on_path:
+        candidates.append(Path(on_path))
+    workspace = Path(__file__).resolve().parents[2]
+    candidates.extend(
+        (
+            workspace / 'collatinus-bnagy' / 'bin' / 'collatinus-lookup',
+            workspace / 'collatinus' / 'bin' / 'collatinus-lookup',
+        )
+    )
+    for candidate in candidates:
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return candidate.resolve()
+    return None
 
 
 @dataclass(slots=True)

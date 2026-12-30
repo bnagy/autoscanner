@@ -5,13 +5,17 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
+
 from autoscanner.quantity import Length, Lexicon, Reading
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'spike'))
 
+import reader  # type: ignore[import-not-found]
 from collatinus_source import (  # type: ignore[import-not-found]
     CollatinusLexicon,
     WithCollatinus,
+    default_lookup,
     form_length_options,
     readings_from_lookup,
 )
@@ -115,3 +119,29 @@ def test_the_live_source_streams_and_caches(tmp_path: Path) -> None:
     ]
     lexicon.close()
     assert queries.read_text(encoding='utf-8').splitlines() == ['tempus', 'capaciores']
+
+
+def test_default_lookup_uses_the_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The configured lookup path is the first candidate the default resolution checks."""
+    script = tmp_path / 'collatinus-lookup'
+    script.write_text('#!/bin/sh\n', encoding='utf-8')
+    script.chmod(0o755)
+    monkeypatch.setenv('COLLATINUS_LOOKUP', str(script))
+    assert default_lookup() == script.resolve()
+
+
+def test_settings_for_includes_the_discovered_lookup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The shared settings include a discovered lookup unless the run skips collatinus."""
+    script = tmp_path / 'collatinus-lookup'
+    script.write_text('#!/bin/sh\n', encoding='utf-8')
+    script.chmod(0o755)
+    monkeypatch.setenv('COLLATINUS_LOOKUP', str(script))
+    lexicon = Path('artefacts/lexicon')
+    included = reader.settings_for(lexicon=lexicon, work=None, skipped=set())
+    assert included.collatinus_lookup == script.resolve()
+    omitted = reader.settings_for(lexicon=lexicon, work=None, skipped={'collatinus'})
+    assert omitted.collatinus_lookup is None

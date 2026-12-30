@@ -39,7 +39,7 @@ from pathlib import Path
 
 import audit
 from accusative_is import AccusativeIsLexicon
-from collatinus_source import CollatinusLexicon, WithCollatinus
+from collatinus_source import CollatinusLexicon, WithCollatinus, default_lookup
 from corrections import CorrectedLexicon, Corrections
 from divisions import Divisions, StatedDivisions
 from finals import Finals, FinalsLexicon
@@ -249,6 +249,8 @@ def settings_for(
 
     The chain is the same for every meter: the rules and corrections layers are on, the work's own
     counts and names are read where they exist, and the corpus tables stand in where they do not.
+    The live Collatinus source is included when a lookup executable can be found, unless
+    ``collatinus`` is in *skipped*.
 
     Args:
         lexicon: The lexicon artefact.
@@ -282,12 +284,14 @@ def settings_for(
             stichic hexameter driver enables it and the others leave it off.
         accusative_is_charge: What a noun `-is` genitive pays to be read as an archaic `-īs`
             accusative plural, or None to use the price table's current amount.
-        collatinus_lookup: The external `collatinus-lookup` executable, or None to omit the live
-            Collatinus source.
+        collatinus_lookup: The external `collatinus-lookup` executable, or None to discover the
+            local lookup unless ``collatinus`` is in *skipped*.
 
     Returns:
         The settings the shared reader is built from.
     """
+    if collatinus_lookup is None and 'collatinus' not in skipped:
+        collatinus_lookup = default_lookup()
     return ReaderSettings(
         accusative_is_charge=(
             prices.ACCUSATIVE_IS_COST

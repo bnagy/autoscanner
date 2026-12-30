@@ -286,7 +286,10 @@ def main(argv: list[str] | None = None) -> int:
         '--collatinus-lookup',
         type=Path,
         default=None,
-        help='external collatinus-lookup executable, adding live readings at cost 3',
+        help=(
+            'external collatinus-lookup executable, adding live readings at cost 3; '
+            'discovered by default when present, and left out with --without collatinus'
+        ),
     )
     parser.add_argument('--counts', type=Path, default=None)
     parser.add_argument('--clusters', type=Path, default=None)
@@ -339,7 +342,11 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help='override the author profile named by the poem register',
     )
-    parser.add_argument('--without', default='')
+    parser.add_argument(
+        '--without',
+        default='',
+        help='comma-separated artefacts to skip, including collatinus',
+    )
     args = parser.parse_args(argv)
 
     skipped = {name.strip() for name in args.without.split(',') if name.strip()}
