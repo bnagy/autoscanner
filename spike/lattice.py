@@ -24,7 +24,7 @@ from typing import Literal
 from autoscanner import prices
 from autoscanner.model import Weight
 from autoscanner.orthography import NormalisedWord, OrthographyProfiles, normalise
-from autoscanner.quantity import Lexicon, PositionRules, Syllable, weightings
+from autoscanner.quantity import Lexicon, PositionRules, Syllable, WeightReading, weightings
 from autoscanner.quantity import Reading as Evidence
 from autoscanner.syllabify import WordLattice
 from autoscanner.text import VOWELS
@@ -126,6 +126,7 @@ class Split:
     host: str
     clitic: str
     syllables: int
+    weight_readings: tuple[WeightReading, ...] = ()
 
     @property
     def tag(self) -> str:

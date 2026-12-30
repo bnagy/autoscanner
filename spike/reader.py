@@ -85,7 +85,6 @@ from autoscanner.counts import (
     SCANSIONS_NAME,
     Count,
     Counts,
-    Scansion,
     Scansions,
     cuts_of,
 )
@@ -479,24 +478,6 @@ def _stated_long(letters: str, evidence: Sequence[Evidence]) -> frozenset[int]:
     return frozenset(out)
 
 
-class _NameScansion:
-    """A lexicon that offers a name's attested scansions before its own readings."""
-
-    def __init__(self, inner: object, readings: Sequence[Evidence]) -> None:
-        self.inner = inner
-        self.name_readings = readings
-
-    def readings(self, letters: str) -> tuple[Evidence, ...]:
-        """Return the name's attested readings, then the readings of the lexicon inside.
-
-        Args:
-            letters: The word's normalised letters.
-
-        Returns:
-            The corpus's own scansions first, commonest division first, then whatever the inner
-            source holds, so that a tie on cost keeps the corpus's reading.
-        """
-        return (*self.name_readings, *self.inner.readings(letters))  # type: ignore[attr-defined]
 
 
 def _reading_slots(word: NormalisedWord, consonants: frozenset[int] = frozenset()) -> list[int]:
@@ -848,16 +829,18 @@ class Reader:
         scansion = None
         if self.scansions is not None:
             entry = self.scansions.of(word.normalised)
-            # A capital begins a name; a long form is mined because such words are mostly
-            # Greek-name-derived adjectives, and its length is evidence enough without the capital.
-            if entry is not None and (text[:1].isupper() or len(entry.syllables) >= 5):
+            # The miner records actual name forms; a long lowercase form is an ordinary word,
+            # not a name whose scansion should be applied to it.
+            if entry is not None and text[:1].isupper():
                 scansion = entry
         word_evidence = self.lexicon.readings(word.normalised)
-        weight_evidence: tuple[WeightReading, ...] = (
-            self.weight_source.readings(word.normalised)  # type: ignore[attr-defined]
-            if self.weight_source is not None
-            else ()
-        )
+        weight_evidence_list: list[WeightReading] = []
+        if self.weight_source is not None:
+            weight_evidence_list.extend(
+                self.weight_source.readings(word.normalised)  # type: ignore[attr-defined]
+            )
+        if scansion is not None:
+            weight_evidence_list.extend(scansion.weight_readings(word.normalised))
         evidence = word_evidence
         out: list[Reading] = []
         lattice = divisions(
@@ -925,10 +908,10 @@ class Reader:
         split = None if evidence else self._split(word)
         if split is not None:
             evidence = split.evidence
+            weight_evidence_list.extend(split.weight_readings)
+        weight_evidence = tuple(weight_evidence_list)
         hard: frozenset[int] = frozenset() if split is None else split.consonants
         view = _OneWord(evidence) if evidence else self.lexicon
-        if scansion is not None:
-            view = _NameScansion(view, scansion.readings(word.normalised))
         counted = self.counts.of(word.normalised)
         hosted = None if split is None else self.counts.of(split.host)
         recorded = None
@@ -960,10 +943,6 @@ class Reader:
                 division_view = view
                 if word_evidence:
                     division_view = _OneWord(tuple(fits))
-                    if scansion is not None:
-                        division_view = _NameScansion(
-                            division_view, scansion.readings(word.normalised)
-                        )
                 division_cost = 0 if id(division) in scansion_divisions else max(
                     division.cost - _role_waiver(word, division, fits, self.rules), 0
                 )
@@ -985,23 +964,29 @@ class Reader:
                     for reading in weight_evidence:
                         if len(reading.weights) != len(template.syllables):
                             continue
+                        if reading.cuts is not None and reading.cuts != division.cuts:
+                            continue
                         weighted_syllables = tuple(
-                            replace(
-                                syllable,
-                                nucleus=replace(
-                                    syllable.nucleus,
-                                    length=(
-                                        Length.UNKNOWN
-                                        if syllable.nucleus.kind is NucleusKind.VOWEL
-                                        else syllable.nucleus.length
+                            (
+                                syllable
+                                if stated is Weight.UNKNOWN
+                                else replace(
+                                    syllable,
+                                    nucleus=replace(
+                                        syllable.nucleus,
+                                        length=(
+                                            Length.UNKNOWN
+                                            if syllable.nucleus.kind is NucleusKind.VOWEL
+                                            else syllable.nucleus.length
+                                        ),
+                                        evidence=reading.evidence or 'weight-reading',
                                     ),
-                                    evidence=reading.evidence or 'weight-reading',
-                                ),
-                                weight=weight,
-                                cost=0,
-                                rules=('weight-reading',),
+                                    weight=stated,
+                                    cost=0,
+                                    rules=('weight-reading',),
+                                )
                             )
-                            for syllable, weight in zip(
+                            for syllable, stated in zip(
                                 template.syllables, reading.weights, strict=True
                             )
                         )
@@ -1011,6 +996,7 @@ class Reader:
                                     syllables=weighted_syllables,
                                     cost=rank_of(reading) + reading.cost,
                                     rules=(
+                                        *reading.tags,
                                         f'{reading.lemma}:{reading.pos}',
                                         'weight-reading',
                                     ),
@@ -1114,19 +1100,16 @@ class Reader:
             lexicon_readings = self.lexicon.readings(host)
             # A name's mined scansion is looked up on the host as well as on a whole token:
             # `Trojanoque` is the host `Trojano`, which the scansion states, plus an enclitic
-            # the lattice cannot make the name evidence reach. Read the host's name readings
-            # before its lexicon readings, and keep their rank.
+            # the lattice cannot make the name evidence reach. Its weights cover the host and
+            # leave the clitic's syllables open for the line, as a weight reading does.
             scansion = self.scansions.of(host) if self.scansions is not None else None
-            if scansion is not None and (
-                word.surface[:1].isupper() or len(scansion.syllables) >= 5
-            ):
-                found = (
-                    *self._host_readings(host, scansion, lexicon_readings),
-                    *lexicon_readings,
-                )
-            else:
-                found = lexicon_readings
-            if not found:
+            host_weights = (
+                scansion.weight_readings(host)
+                if scansion is not None and word.surface[:1].isupper()
+                else ()
+            )
+            found = lexicon_readings
+            if not found and not host_weights:
                 continue
             tail = tuple(Length(value) for value in analysis.clitic.lengths)
             hard = frozenset(
@@ -1156,51 +1139,28 @@ class Reader:
                         cost=reading.cost if reading.source == 'names' else 0,
                     )
                 )
-            if out:
+            weight_readings = []
+            for reading in host_weights:
+                cuts = None
+                if reading.cuts is not None and len(tail) == 1:
+                    cuts = (*reading.cuts, len(host))
+                weight_readings.append(
+                    replace(
+                        reading,
+                        weights=(*reading.weights, *(Weight.UNKNOWN for _ in tail)),
+                        cuts=cuts,
+                    )
+                )
+            if out or weight_readings:
                 return Split(
                     evidence=tuple(out),
                     consonants=hard,
                     host=host,
                     clitic=clitic,
                     syllables=len(tail),
+                    weight_readings=tuple(weight_readings),
                 )
         return None
-
-    def _host_readings(
-        self, host: str, scansion: Scansion, lexicon_readings: Sequence[Evidence]
-    ) -> tuple[Evidence, ...]:
-        """Return a host's scansion readings, with its last length the lexicon states.
-
-        The scansion leaves a name's last syllable open because a word-final weight belongs to
-        the line. A host carrying an enclitic is not word-final: `Trojanoque` needs its `nō`
-        heavy before `-que`, and the lexicon states that length. When every lexicon reading of
-        the host agrees on that vowel, the scansion's open length is filled from it; otherwise
-        it stays open for the line, as it would at a word end.
-
-        Args:
-            host: The host's normalised letters.
-            scansion: The mined scansion of the host.
-            lexicon_readings: The host's readings from the lexicon, before the clitic.
-
-        Returns:
-            One reading per attested division, with a unanimous final length supplied.
-        """
-        out: list[Evidence] = []
-        for reading in scansion.readings(host):
-            if reading.lengths and reading.lengths[-1] is Length.UNKNOWN:
-                endings = {
-                    other.lengths[-1]
-                    for other in lexicon_readings
-                    if other.lengths and len(other.lengths) == len(reading.lengths)
-                }
-                if len(endings) == 1:
-                    ending = next(iter(endings))
-                    if ending is not Length.UNKNOWN:
-                        reading = replace(
-                            reading, lengths=(*reading.lengths[:-1], ending)
-                        )
-            out.append(reading)
-        return tuple(out)
 
     def _licensed(self, letters: str) -> dict[str, int]:
         """Return the nuclei this word may coalesce, one per licensed preverb.

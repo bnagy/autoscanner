@@ -11,10 +11,10 @@ import reader  # type: ignore[import-not-found]
 from lattice import Option, token_of  # type: ignore[import-not-found]
 
 from autoscanner import prices
-from autoscanner.counts import Counts, Scansion
+from autoscanner.counts import Counts
 from autoscanner.model import Weight
 from autoscanner.orthography import KB_ROOT, OrthographyProfiles, load_profile
-from autoscanner.quantity import Length, Lexicon, Reading, load_position_rules
+from autoscanner.quantity import Lexicon, load_position_rules
 from autoscanner.syllabify import load_rules
 
 
@@ -77,28 +77,3 @@ def test_an_identical_pair_keeps_the_vhv_price() -> None:
 def test_the_preverb_licence_uses_the_general_synizesis_price() -> None:
     """`praeoptarit` heads with `aeo` at the general amount, not either `h` variant."""
     assert _reader()._licensed('praeoptarit') == {'aeo': prices.SYNIZESIS_COST}
-
-
-def test_a_host_scansion_takes_a_final_length_the_lexicon_states() -> None:
-    """`Trojanoque` needs the host's last `ō`; the lexicon states what the scansion leaves open."""
-    entry = Scansion(
-        key='troiano',
-        variants=((('tro', 'ia', 'no'), 'SS', 1),),
-        tokens=1,
-        share=1.0,
-    )
-    lexicon = (
-        Reading(
-            lemma='Troianus',
-            pos='adj',
-            tags=(),
-            lengths=(Length.SHORT, Length.SHORT, Length.LONG, Length.LONG),
-        ),
-    )
-    readings = _reader()._host_readings('troiano', entry, lexicon)
-    assert readings[0].lengths == (
-        Length.LONG,
-        Length.LONG,
-        Length.LONG,
-        Length.LONG,
-    )

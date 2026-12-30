@@ -295,6 +295,8 @@ class WeightReading:
     provisional: bool = False
     #: What this reading pays beyond its source's rank, for a caller that has a reason.
     cost: float = 0
+    #: The syllable boundaries the source states, or None when it states no division.
+    cuts: tuple[int, ...] | None = None
 
 
 class NucleusKind(StrEnum):

@@ -28,13 +28,12 @@ import unicodedata
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
-from autoscanner.model import Line
+from autoscanner.model import Line, Weight
 from autoscanner.orthography import OrthographyProfiles, normalise
-from autoscanner.quantity import SCANSION_COST, Length, Reading
+from autoscanner.quantity import SCANSION_COST, WeightReading
 from autoscanner.text import VOWELS
 
 
@@ -452,84 +451,56 @@ class Scansion:
         """
         return cuts_of('|'.join(self.syllables), letters)
 
-    def readings(self, letters: str) -> tuple[Reading, ...]:
-        """Return one reading per attested division, the commonest division first.
+    def weight_readings(self, letters: str) -> tuple[WeightReading, ...]:
+        """Return one weight reading per attested division, the commonest division first.
 
         A form the corpus scans two ways is offered both, because the line may need either: `Pelei`
         is `Pē|le|ī` in most of the corpus and `Pē|lei` in the line that needs two syllables, and a
-        standard that could not give way would break the second. Each reading states the lengths
-        of every syllable but its own last, which the word alone cannot settle.
+        standard that could not give way would break the second. Each reading states the weight
+        of every syllable but its own last, which the word alone cannot settle, and carries the
+        division's boundaries so its pattern is not applied to a different division of the same
+        length.
 
         Args:
             letters: The word's normalised letters.
 
         Returns:
-            The readings, in the order the corpus attests them.
+            The weight readings, in the order the corpus attests them.
         """
-        out = []
+        out: list[WeightReading] = []
         for syllables, weights, _ in self.variants:
-            reading = self._reading(letters, syllables, weights)
-            if reading is not None:
-                out.append(reading)
-        return tuple(out)
-
-    def _reading(
-        self, letters: str, syllables: tuple[str, ...], weights: str
-    ) -> Reading | None:
-        """Return one variant's vowel lengths as a lexicon reading.
-
-        Args:
-            letters: The word's normalised letters.
-            syllables: The variant's division.
-            weights: The variant's weights, all but the last syllable.
-
-        Returns:
-            The reading, or None when the division does not describe these letters.
-        """
-        vowels = tuple(
-            index
-            for index, char in enumerate(letters)
-            if char in VOWELS and not (char == 'u' and index and letters[index - 1] == 'q')
-        )
-        lengths = [Length.UNKNOWN] * len(vowels)
-        cuts = cuts_of('|'.join(syllables), letters)
-        if cuts is None:
-            return None
-        spans = list(pairwise((0, *cuts, len(letters))))
-        for index, (start, end) in enumerate(spans[:-1]):
-            if index >= len(weights):
-                break
-            inside = [place for place in vowels if start <= place < end]
-            if not inside:
+            cuts = cuts_of('|'.join(syllables), letters)
+            if cuts is None or len(weights) != len(syllables) - 1:
                 continue
-            mark = weights[index]
-            closed = bool(letters[inside[-1] + 1 : end])
-            if mark == 'w':
-                # A light syllable stays light under either reading of a pair: whether the
-                # first letter heads the syllable or the pair is a nucleus, neither vowel is
-                # long, so both are stated short and the weight does not depend on the role.
-                for place in inside:
-                    lengths[vowels.index(place)] = Length.SHORT
-            elif len(inside) > 1 or not closed:
-                # A heavy open syllable is heavy by its nucleus. State every vowel in the
-                # syllable long, because the same syllable is `ia` when the first letter is a
-                # nucleus and `ja` when it is a glide onset; the weight belongs to the
-                # syllable, not to one of the two possible roles of its first letter.
-                for place in inside:
-                    lengths[vowels.index(place)] = Length.LONG
-        return Reading(
-            lemma=self.key,
-            pos='name',
-            tags=('scansion',),
-            lengths=tuple(lengths),
-            source='names',
-            evidence=self.source,
-            # A scansion the corpus is nearly unanimous about outranks every lexicon reading; one
-            # the corpus itself splits on only ties with the lexicon, because the line may need the
-            # reading the corpus uses less often: Pelei is Pē|lei in the verse that needs two
-            # syllables, and a standard that always won would break it.
-            cost=SCANSION_COST if self.share >= 0.9 else 0,
-        )
+            marks: list[Weight] = []
+            for mark in weights:
+                if mark == 'S':
+                    marks.append(Weight.LONG)
+                elif mark == 'w':
+                    marks.append(Weight.SHORT)
+                else:
+                    marks = []
+                    break
+            if weights and not marks:
+                continue
+            out.append(
+                WeightReading(
+                    lemma=self.key,
+                    pos='name',
+                    tags=('scansion',),
+                    weights=(*marks, Weight.UNKNOWN),
+                    source='names',
+                    evidence=self.source,
+                    # A scansion the corpus is nearly unanimous about outranks every lexicon
+                    # reading; one the corpus itself splits on only ties with the lexicon,
+                    # because the line may need the reading the corpus uses less often: Pelei is
+                    # Pē|lei in the verse that needs two syllables, and a standard that always
+                    # won would break it.
+                    cost=SCANSION_COST if self.share >= 0.9 else 0,
+                    cuts=cuts,
+                )
+            )
+        return tuple(out)
 
 
 @dataclass(frozen=True, slots=True)
