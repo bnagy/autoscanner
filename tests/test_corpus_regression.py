@@ -266,7 +266,7 @@ def test_the_two_epodes_lines_keep_the_cheaper_reading() -> None:
         if word['text'] in ('Veja', 'hejulatio')
     }
     assert readings['Veja'] == (16, 'Sw')
-    assert readings['hejulatio'] == (15, 'SSSww')
+    assert readings['hejulatio'] == (13, 'SwSwS')
 
 
 def test_no_scan_prints_a_consonant_before_a_consonantal_u() -> None:

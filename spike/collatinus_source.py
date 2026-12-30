@@ -212,6 +212,29 @@ def _form_tags(raw: Mapping[str, object]) -> tuple[str, ...]:
     return ()
 
 
+def _reading_key(
+    reading: WeightReading,
+) -> tuple[str, str, tuple[str, ...], tuple[str, ...]]:
+    """Return the canonical order key for a live weight reading.
+
+    The external lookup's analysis order varies from process to process, so readings are sorted by
+    their own identity rather than by the order the process happened to print them in. The weight
+    values sort heavy before light, which keeps the order stable without needing a runtime tie.
+
+    Args:
+        reading: The weight reading to sort.
+
+    Returns:
+        The key: lemma, part of speech, weight values and tags.
+    """
+    return (
+        reading.lemma,
+        reading.pos,
+        tuple(weight.value for weight in reading.weights),
+        reading.tags,
+    )
+
+
 def readings_from_lookup(record: Mapping[str, object]) -> tuple[WeightReading, ...]:
     """Convert one Collatinus lookup record into weight readings.
 
@@ -248,17 +271,18 @@ def readings_from_lookup(record: Mapping[str, object]) -> tuple[WeightReading, .
             for tag in tags:
                 if tag not in known:
                     known.append(tag)
-    return tuple(
+    out = [
         WeightReading(
             lemma=lemma,
             pos=pos,
-            tags=tuple(tags),
+            tags=tuple(sorted(tags)),
             weights=weights,
             source='collatinus',
             evidence='Collatinus lookup',
         )
         for (lemma, pos, weights), tags in grouped.items()
-    )
+    ]
+    return tuple(sorted(out, key=_reading_key))
 
 
 class CollatinusLexicon:

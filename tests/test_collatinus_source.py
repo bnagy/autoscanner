@@ -116,6 +116,29 @@ def test_readings_from_lookup_records_the_nominative_tiebreak() -> None:
     assert readings[0].tags == ('nominative+singular',)
 
 
+def test_lookup_order_is_canonical() -> None:
+    """Two lookup analysis orders yield the same deterministic reading order."""
+    long_form = {
+        'form': 'īnmĕrēntīs',
+        'lemma_key': 'immerens',
+        'pos': 'a',
+        'morpho': 'accusatif masculin pluriel',
+    }
+    short_form = {
+        'form': 'īnmĕrēntĭs',
+        'lemma_key': 'immerens',
+        'pos': 'a',
+        'morpho': 'génitif masculin singulier',
+    }
+    first = readings_from_lookup({'analyses': [long_form, short_form]})
+    second = readings_from_lookup({'analyses': [short_form, long_form]})
+    assert first == second
+    assert [tuple(weight.value for weight in reading.weights) for reading in first] == [
+        ('long', 'short', 'long', 'long'),
+        ('long', 'short', 'long', 'short'),
+    ]
+
+
 def test_the_live_source_streams_and_caches(tmp_path: Path) -> None:
     """The adapter sends a form once, reads one JSON line and caches the answer."""
     queries = tmp_path / 'queries.txt'
