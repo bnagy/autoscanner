@@ -1370,7 +1370,7 @@ def main(argv: list[str] | None = None) -> int:
                     args.limit,
                     kept,
                     args.timeout,
-                    sequestered,
+                    skipped,
                     suffix,
                     unscannable,
                 )

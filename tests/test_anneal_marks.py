@@ -4,11 +4,16 @@ from __future__ import annotations
 
 import json
 import sys
+import types
 from pathlib import Path
+from typing import Any
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'spike'))
 
 import anneal_prices  # type: ignore[import-not-found]
+import gap_marks  # type: ignore[import-not-found]
 
 
 def _write(scan: Path, status: str, weights: str) -> None:
@@ -58,3 +63,53 @@ def test_every_work_has_its_scan_source_and_inputs() -> None:
     assert works == set(anneal_prices.WORK_NEEDS)
     assert works == set(anneal_prices.WORK_SOURCE)
     assert set(anneal_prices.WORK_POEM_METER) <= works
+
+
+def test_batch_evaluation_skips_the_marked_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The batch path uses the same marked-line skips as the initial evaluation."""
+    if not (Path('artefacts/gold/gold.jsonl')).exists():
+        pytest.skip('no gold artefact on this machine')
+    calls: list[dict[str, Any]] = []
+
+    def fake_evaluate(
+        table: dict[str, Any], timeout: float, skip: dict[str, Any], unscannable: dict[str, Any]
+    ) -> dict[str, int]:
+        return dict.fromkeys(table, 1)
+
+    def fake_batch(
+        amounts: list[dict[str, Any]],
+        dials: list[dict[str, float]],
+        root: Path,
+        limit: int,
+        works: list[str],
+        timeout: float,
+        skip: dict[str, Any],
+        suffix: str,
+        unscannable: dict[str, Any],
+    ) -> list[dict[str, int]]:
+        calls.append(skip)
+        return [dict.fromkeys(works, 1) for _ in amounts]
+
+    monkeypatch.setattr(anneal_prices, 'evaluate', fake_evaluate)
+    monkeypatch.setattr(anneal_prices, 'evaluate_batch', fake_batch)
+    monkeypatch.setattr(
+        anneal_prices,
+        'ray',
+        types.SimpleNamespace(init=lambda **kw: None, shutdown=lambda: None),
+    )
+    rc = anneal_prices.main([
+        '--iterations', '1', '--cycles', '1', '--batch', '1',
+        '--out', str(tmp_path), '--works', 'odes',
+        '--marks', 'artefacts/gap-marks.json',
+    ])
+    assert rc == 0
+    assert calls
+
+    works = ['odes']
+    marks = gap_marks.Marks.load(Path('artefacts/gap-marks.json')).marks
+    marked = anneal_prices.marked_lines(works, marks)
+    unscannable = anneal_prices.unscannable_lines(works, marks)
+    sequestered = anneal_prices._impossible_positions('odes', anneal_prices.templates())
+    assert calls[0]['odes'] == (sequestered | marked['odes']) - unscannable['odes']
