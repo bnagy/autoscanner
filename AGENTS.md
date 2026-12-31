@@ -172,6 +172,10 @@ reasoning rather than parallel facts; a closing summary that repeats what was ju
 sentence that announces what is about to be done instead of doing it. A table earns its place only
 where the answer is numbers to compare.
 
+The multiple-selection question tool (`ask_question`) must not be used, because its widget traps
+clicks and interrupts replies. When an instruction is ambiguous, ask the clarifying question in
+ordinary prose and wait for the answer.
+
 ## Conventions
 
 - The study of verse rhythm, and every pattern belonging to it, is spelled **meter** and never
