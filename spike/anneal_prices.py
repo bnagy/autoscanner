@@ -25,11 +25,11 @@ current price table; each work's own profile is then applied over it, so the Cat
 at `knowledge/profile/catullus.toml`'s fitted soft position of sixteen and synizesis amounts of
 four while the Aeneid, Satires and Epodes start at the corpus-wide vector.
 
-The works are every scan this branch has: the Aeneid, the Satires, the Epodes, the Catullan
-hexameter poems 62 and 64, the elegiac poems, the hendecasyllables, the glycpher poems, the
-priapean, the scazons and the galliambic. All read the gold artefact under `artefacts/gold`; a work
-whose inputs are missing is skipped with a warning. `--limit` passes a line cap to every driver
-that accepts one,
+The works are every scan this branch has: the Aeneid, the Satires, Horace's Odes, full Epodes,
+Sermones, Epistulae and Ars Poetica, and Catullus' asc5, elegy, galliamb, glycpher,
+hendecasyllables, hexameter, ia6g, iamtetcata, priapean, sapadon and scazon scans. All read the
+gold artefact under `artefacts/gold`; a work whose inputs are missing is skipped with a warning.
+`--limit` passes a line cap to every driver that accepts one,
 which is the quick way to sample the search; a vector found on a sample must be checked at full
 scale before it is believed, and `--limit 0`, the default, scans everything.
 
@@ -39,8 +39,8 @@ but at the final anceps — a sequence that cannot be scanned at all, such as th
 in a row in a hexameter. A hypermetric line, a line with an unknown weight and a line of another
 meter are never left out, so the exclusion is for the impossible and not for the merely odd; the
 list is written to `sequestered.jsonl`, and `--sequester-only` writes it and stops before any
-scan, so it can be read before it is trusted. The eight lines the current gold set cannot scan
-are therefore always left out; `--no-sequester` puts them back, since a line that looks odd is
+scan, so it can be read before it is trusted. The lines the current gold set cannot scan are
+therefore always left out; `--no-sequester` puts them back, since a line that looks odd is
 often the line worth getting right. Every line carrying a `grammar-only` or `gold-error` review
 mark in `--marks` is also left out of the objective, while a `WONTFIX` line stays in it as a
 target. A line marked `unscannable` stays in the objective too, overriding the sequester, and
@@ -48,19 +48,20 @@ counts as correct only when its scanner reports `unscannable`; `marked.jsonl` an
 `unscannable.jsonl` record the two groups beside the sequester list.
 
 The best vector is written to `best.toml` and `best.dials.json` at every improvement, so an
-interrupted run still leaves its best on disk and `--resume` starts from it; SIGINT and SIGTERM
-both stop the run cleanly. Each iteration scores `--batch` proposals at once, and every scan is a
-Ray task, so `--jobs 0`, the default, puts one scan on every core; the batch's best candidate is
-the one the chain considers, which is the parallel form of a Metropolis proposal. A run can be
-split into `--chains` independent chains, each with its own random stream; at the cycle boundaries,
-and every `--sync` iterations when it is set, each chain is given its neighbour's best state when
-that state beats its own. With a single chain nothing is shared, so the chain continues from where
-it stands rather than restarting from its best.
+interrupted run still leaves its best on disk and `--resume` starts from it, merging in any price
+the current code holds that the old vector lacks; SIGINT and SIGTERM both stop the run cleanly.
+Each iteration scores `--batch` proposals at once, and every scan is a Ray task, so `--jobs 0`, the
+default, puts one scan on every core; the batch's best candidate is the one the chain considers,
+which is the parallel form of a Metropolis proposal. A run can be split into `--chains`
+independent chains, each with its own random stream; at the cycle boundaries, and every `--sync`
+iterations when it is set, each chain is given its neighbour's best state when that state beats
+its own. With a single chain nothing is shared, so the chain continues from where it stands rather
+than restarting from its best.
 
 Run it from the repository root:
 
-    /Users/ben/venv/py314/bin/python spike/anneal_prices.py --hours 8 --batch 6 \\
-        --out artefacts/anneal/run1
+    /Users/ben/venv/py314/bin/python spike/anneal_prices.py --hours 6 --batch 6 \\
+        --out artefacts/anneal/run4
 """
 
 from __future__ import annotations
@@ -107,9 +108,35 @@ WORK_ARGV: dict[str, tuple[str, ...]] = {
         PY, 'spike/scan_poems.py', '--author', 'Juvenal', '--work', 'Satires',
         '--artefact', 'artefacts/gold', '--pedecerto', 'datasets/allpedecertoscans/IVV-satu.xml',
     ),
+    'odes': (
+        PY, 'spike/scan_poems.py', '--author', 'Horace', '--work', 'Odes',
+    ),
     'epodes': (
         PY, 'spike/scan_poems.py', '--author', 'Horace', '--work', 'Epodes',
-        '--poem-meter', 'iambic_strophe',
+    ),
+    'sermones': (
+        PY, 'spike/scan_poems.py', '--author', 'Horace', '--work', 'Sermones',
+    ),
+    'epistulae': (
+        PY, 'spike/scan_poems.py', '--author', 'Horace', '--work', 'Epistulae',
+    ),
+    'ars-poetica': (
+        PY, 'spike/scan_poems.py', '--author', 'Horace', '--work', 'Ars Poetica',
+    ),
+    'catullus-asc5': (
+        PY, 'spike/scan_poems.py', '--author', 'Catullus', '--work', 'Poems',
+    ),
+    'catullus-elegy': (
+        PY, 'spike/scan_poems.py', '--author', 'Catullus', '--work', 'Poems',
+    ),
+    'catullus-galliamb': (
+        PY, 'spike/scan_poems.py', '--author', 'Catullus', '--work', 'Poems',
+    ),
+    'catullus-glycpher': (
+        PY, 'spike/scan_poems.py', '--author', 'Catullus', '--work', 'Poems',
+    ),
+    'catullus-hendecasyllables': (
+        PY, 'spike/scan_poems.py', '--author', 'Catullus', '--work', 'Poems',
     ),
     'catullus-hexameter': (
         PY, 'spike/scan_poems.py', '--author', 'Catullus', '--work', 'Poems',
@@ -117,22 +144,19 @@ WORK_ARGV: dict[str, tuple[str, ...]] = {
         '--pedecerto', 'datasets/allpedecertoscans/CATVLL-carm.xml',
         '--onset', 'squ', '--onset', 'phth', '--onset', 'zm', '--strict-onsets',
     ),
-    'catullus-elegy': (
+    'catullus-ia6g': (
         PY, 'spike/scan_poems.py', '--author', 'Catullus', '--work', 'Poems',
     ),
-    'catullus-hendecasyllables': (
-        PY, 'spike/scan_poems.py', '--author', 'Catullus', '--work', 'Poems',
-    ),
-    'catullus-glycpher': (
+    'catullus-iamtetcata': (
         PY, 'spike/scan_poems.py', '--author', 'Catullus', '--work', 'Poems',
     ),
     'catullus-priapean': (
         PY, 'spike/scan_poems.py', '--author', 'Catullus', '--work', 'Poems',
     ),
-    'catullus-scazon': (
+    'catullus-sapadon': (
         PY, 'spike/scan_poems.py', '--author', 'Catullus', '--work', 'Poems',
     ),
-    'catullus-galliamb': (
+    'catullus-scazon': (
         PY, 'spike/scan_poems.py', '--author', 'Catullus', '--work', 'Poems',
     ),
 }
@@ -149,18 +173,26 @@ WORK_NEEDS: dict[str, tuple[Path, ...]] = {
         Path('artefacts/lemmas-corpus'),
         Path('datasets/allpedecertoscans/IVV-satu.xml'),
     ),
+    'odes': (Path('artefacts/gold'), Path('artefacts/lemmas-corpus')),
     'epodes': (Path('artefacts/gold'), Path('artefacts/lemmas-corpus')),
+    'sermones': (Path('artefacts/gold'), Path('artefacts/lemmas-corpus')),
+    'epistulae': (Path('artefacts/gold'), Path('artefacts/lemmas-corpus')),
+    'ars-poetica': (Path('artefacts/gold'), Path('artefacts/lemmas-corpus')),
+    'catullus-asc5': (Path('artefacts/gold'), Path('artefacts/lemmas-corpus')),
+    'catullus-elegy': (Path('artefacts/gold'), Path('artefacts/lemmas-corpus')),
+    'catullus-galliamb': (Path('artefacts/gold'), Path('artefacts/lemmas-corpus')),
+    'catullus-glycpher': (Path('artefacts/gold'), Path('artefacts/lemmas-corpus')),
+    'catullus-hendecasyllables': (Path('artefacts/gold'), Path('artefacts/lemmas-corpus')),
     'catullus-hexameter': (
         Path('artefacts/gold'),
         Path('artefacts/lemmas-corpus'),
         Path('datasets/allpedecertoscans/CATVLL-carm.xml'),
     ),
-    'catullus-elegy': (Path('artefacts/gold'), Path('artefacts/lemmas-corpus')),
-    'catullus-hendecasyllables': (Path('artefacts/gold'), Path('artefacts/lemmas-corpus')),
-    'catullus-glycpher': (Path('artefacts/gold'), Path('artefacts/lemmas-corpus')),
+    'catullus-ia6g': (Path('artefacts/gold'), Path('artefacts/lemmas-corpus')),
+    'catullus-iamtetcata': (Path('artefacts/gold'), Path('artefacts/lemmas-corpus')),
     'catullus-priapean': (Path('artefacts/gold'), Path('artefacts/lemmas-corpus')),
+    'catullus-sapadon': (Path('artefacts/gold'), Path('artefacts/lemmas-corpus')),
     'catullus-scazon': (Path('artefacts/gold'), Path('artefacts/lemmas-corpus')),
-    'catullus-galliamb': (Path('artefacts/gold'), Path('artefacts/lemmas-corpus')),
 }
 
 
@@ -168,25 +200,37 @@ WORK_NEEDS: dict[str, tuple[Path, ...]] = {
 WORK_SOURCE: dict[str, tuple[Path, str, str]] = {
     'aeneid': (Path('artefacts/gold'), 'Vergil', 'Aeneid'),
     'satires': (Path('artefacts/gold'), 'Juvenal', 'Satires'),
+    'odes': (Path('artefacts/gold'), 'Horace', 'Odes'),
     'epodes': (Path('artefacts/gold'), 'Horace', 'Epodes'),
-    'catullus-hexameter': (Path('artefacts/gold'), 'Catullus', 'Poems'),
+    'sermones': (Path('artefacts/gold'), 'Horace', 'Sermones'),
+    'epistulae': (Path('artefacts/gold'), 'Horace', 'Epistulae'),
+    'ars-poetica': (Path('artefacts/gold'), 'Horace', 'Ars Poetica'),
+    'catullus-asc5': (Path('artefacts/gold'), 'Catullus', 'Poems'),
     'catullus-elegy': (Path('artefacts/gold'), 'Catullus', 'Poems'),
-    'catullus-hendecasyllables': (Path('artefacts/gold'), 'Catullus', 'Poems'),
-    'catullus-glycpher': (Path('artefacts/gold'), 'Catullus', 'Poems'),
-    'catullus-priapean': (Path('artefacts/gold'), 'Catullus', 'Poems'),
-    'catullus-scazon': (Path('artefacts/gold'), 'Catullus', 'Poems'),
     'catullus-galliamb': (Path('artefacts/gold'), 'Catullus', 'Poems'),
+    'catullus-glycpher': (Path('artefacts/gold'), 'Catullus', 'Poems'),
+    'catullus-hendecasyllables': (Path('artefacts/gold'), 'Catullus', 'Poems'),
+    'catullus-hexameter': (Path('artefacts/gold'), 'Catullus', 'Poems'),
+    'catullus-ia6g': (Path('artefacts/gold'), 'Catullus', 'Poems'),
+    'catullus-iamtetcata': (Path('artefacts/gold'), 'Catullus', 'Poems'),
+    'catullus-priapean': (Path('artefacts/gold'), 'Catullus', 'Poems'),
+    'catullus-sapadon': (Path('artefacts/gold'), 'Catullus', 'Poems'),
+    'catullus-scazon': (Path('artefacts/gold'), 'Catullus', 'Poems'),
 }
 
 #: The poem-level meter a work selects, where its driver selects by one.
 WORK_POEM_METER: dict[str, str] = {
-    'catullus-hexameter': 'hexameter',
+    'catullus-asc5': 'asc5',
     'catullus-elegy': 'elegy',
-    'catullus-hendecasyllables': 'hendecasyllables',
-    'catullus-glycpher': 'glycpher',
-    'catullus-priapean': 'priapean',
-    'catullus-scazon': 'scazon',
     'catullus-galliamb': 'galliamb',
+    'catullus-glycpher': 'glycpher',
+    'catullus-hendecasyllables': 'hendecasyllables',
+    'catullus-hexameter': 'hexameter',
+    'catullus-ia6g': 'ia6g',
+    'catullus-iamtetcata': 'iamtetcata',
+    'catullus-priapean': 'priapean',
+    'catullus-sapadon': 'sapadon',
+    'catullus-scazon': 'scazon',
 }
 
 #: The profile each author's works are charged at, on top of the shared search vector. The
@@ -268,21 +312,26 @@ def commands(
     return table
 
 
+#: A line's place in a scan: its zero-based record position, or its old ``(book, line)`` key.
+LineRef = int | tuple[str, str]
+
+
 def agreeing_lines(
     path: Path,
-    skip: frozenset[tuple[str, str]] = frozenset(),
-    unscannable: frozenset[tuple[str, str]] = frozenset(),
+    skip: frozenset[LineRef] = frozenset(),
+    unscannable: frozenset[LineRef] = frozenset(),
 ) -> int:
     """Return how many of a scan's lines are correct, the positions its shape marks X free.
 
     A line marked unscannable is correct only when its record reports ``unscannable``, and is
     never compared with gold's weights: the correct output for that text is that no scansion
-    exists.
+    exists. A skip may name zero-based record positions, which stay unique where a work restarts
+    its line numbers in every poem, or the legacy ``(book, line)`` keys.
 
     Args:
         path: The scan's JSONL.
-        skip: The ``(book, line)`` keys to leave out, which a sequestered line names.
-        unscannable: The ``(book, line)`` keys whose correct output is ``unscannable``.
+        skip: The record positions, or legacy ``(book, line)`` keys, to leave out.
+        unscannable: The record positions, or legacy keys, whose correct output is ``unscannable``.
 
     Returns:
         The count of lines whose weights match the oracle's at every position the shape does not
@@ -290,12 +339,12 @@ def agreeing_lines(
     """
     total = 0
     with path.open(encoding='utf-8') as handle:
-        for raw in handle:
+        for index, raw in enumerate(handle):
             record = json.loads(raw)
             key = (str(record['book']), str(record['line']))
-            if key in skip:
+            if index in skip or key in skip:
                 continue
-            if key in unscannable:
+            if index in unscannable or key in unscannable:
                 total += record.get('status') == 'unscannable'
                 continue
             ours = ''.join(str(word['weights']) for word in record['words'])
@@ -306,7 +355,9 @@ def agreeing_lines(
     return total
 
 
-#: The gold line meter label of every scanned work, and the shapes that meter admits.
+#: The gold line meter label of every scanned work, and the shapes that meter admits. A poem label
+#: can cover several line shapes: the register decides which line gets which, and the sequester only
+#: asks whether any shape of the label admits the gold sequence.
 METER_SHAPES: dict[str, tuple[str, ...]] = {
     'hexameter': ('hexameter',),
     'pentameter': ('pentameter',),
@@ -315,7 +366,27 @@ METER_SHAPES: dict[str, tuple[str, ...]] = {
     'priapean': ('priapean',),
     'scazon': ('scazon',),
     'galliamb': ('galliambic',),
+    'sapadon': ('sapphic_hendecasyllable', 'adonic'),
+    'iamtetcata': ('iambic_tetrameter_catalectic',),
+    'asc5': ('fifth_asclepiadean',),
+    'ia6g': ('pure_ia3', 'senarius'),
     'iambic_strophe': ('epode_ia3', 'epode_ia2'),
+    'alcaic': ('alcaic_hendecasyllable', 'alcaic_enneasyllable', 'alcaic_decasyllable'),
+    'alcmanic_strophe': ('hexameter', 'dactylic_tetrameter'),
+    'arch1': ('hemiepes',),
+    'arch2': ('archilochian_second',),
+    'arch3': ('epode_ia3', 'archilochian_third'),
+    'arch4': ('archilochian_fourth_long', 'iambic_trimeter_catalectic'),
+    'asc1': ('asclepiad',),
+    'asc2': ('glyconic', 'asclepiad'),
+    'asc3': ('asclepiad', 'glyconic'),
+    'asc4': ('asclepiad', 'pherecratean', 'glyconic'),
+    'ionaminore': ('ionic_minore_long', 'ionic_minore_short'),
+    'sapphic2': ('sapphic_short', 'greater_sapphic'),
+    'trocstrophe': ('trochaic_dimeter_catalectic', 'iambic_trimeter_catalectic'),
+    '1st_pythiambic': ('pythiambic_iambic',),
+    '2nd_pythiambic': ('pythiambic_iambic',),
+    'ia6': ('senarius',),
 }
 
 
@@ -363,6 +434,103 @@ def gold_weights(line: dict[str, object]) -> str | None:
     return out or None
 
 
+@dataclass(frozen=True, slots=True)
+class _GoldLine:
+    """One gold line as a scan sees it, with the review key it answers to."""
+
+    book: str
+    line: str
+    mark_key: str
+    meter: str
+    weights: str | None
+
+
+_GOLD: dict[str, tuple[_GoldLine, ...]] | None = None
+
+
+def _poem_label(poem: dict[str, object]) -> str:
+    """Return a poem's label in a citation, with its book when it has one.
+
+    Args:
+        poem: The gold record's ``poem`` field.
+
+    Returns:
+        The number, or ``book.number`` where the poem sits in a book.
+    """
+    number = str(poem.get('number') or '')
+    if str(poem.get('subwork') or '').strip():
+        return f'{sa.book_of(poem)}.{number}'
+    return number
+
+
+def _gold_index() -> dict[str, tuple[_GoldLine, ...]]:
+    """Return every work's gold lines in scan order, with the review key of each.
+
+    Reading the gold file once keeps the marks, unscannable list and sequester pass from each
+    reopening it per work. The order is the corpus order, which is also the order ``read_poems``
+    writes records in.
+
+    Returns:
+        One tuple of gold lines per work name.
+    """
+    global _GOLD
+    if _GOLD is not None:
+        return _GOLD
+    by_work: dict[str, list[_GoldLine]] = {name: [] for name in WORK_SOURCE}
+    artefact = next(iter(WORK_SOURCE.values()))[0] / 'gold.jsonl'
+    with artefact.open(encoding='utf-8') as handle:
+        for raw in handle:
+            record = json.loads(raw)
+            poem = record['poem']
+            line = record['line']
+            meter = str(line.get('meter') or '')
+            weights = gold_weights(line)
+            number = str(line['number'])
+            label = _poem_label(poem)
+            for name, (_, author, title) in WORK_SOURCE.items():
+                if not sa.is_work(poem, author, title):
+                    continue
+                wanted_meter = WORK_POEM_METER.get(name)
+                if wanted_meter and str(poem.get('meter') or '') != wanted_meter:
+                    continue
+                display = gap_marks.WORK_TITLES.get(title, title)
+                by_work[name].append(
+                    _GoldLine(
+                        book=label,
+                        line=number,
+                        mark_key=f'{author}/{display} {label}.{number}',
+                        meter=meter,
+                        weights=weights,
+                    )
+                )
+    _GOLD = {name: tuple(entries) for name, entries in by_work.items()}
+    return _GOLD
+
+
+def _impossible_positions(work: str, admitted: dict[str, tuple[str, ...]]) -> frozenset[int]:
+    """Return the scan-order positions of a work's gold lines no template admits.
+
+    Args:
+        work: The work, as this script names it.
+        admitted: The weight strings each template meter admits.
+
+    Returns:
+        The zero-based record positions whose gold weights are impossible in their meter.
+    """
+    found: set[int] = set()
+    for position, entry in enumerate(_gold_index()[work]):
+        variants = admitted.get(entry.meter)
+        if not variants:
+            continue
+        gold = entry.weights
+        if gold is None or len(gold) not in {len(variant) for variant in variants}:
+            continue
+        if any(len(v) == len(gold) and v[:-1] == gold[:-1] for v in variants):
+            continue
+        found.add(position)
+    return frozenset(found)
+
+
 def impossible_lines(work: str, admitted: dict[str, tuple[str, ...]]) -> list[dict[str, str]]:
     """Return the gold lines of a work whose weights no template of their meter admits.
 
@@ -378,46 +546,31 @@ def impossible_lines(work: str, admitted: dict[str, tuple[str, ...]]) -> list[di
     Returns:
         One entry per impossible line, with its work, book, line number, meter and weights.
     """
-    artefact, author, title = WORK_SOURCE[work]
-    wanted_poem_meter = WORK_POEM_METER.get(work)
+    entries = _gold_index()[work]
     found: list[dict[str, str]] = []
-    with (artefact / 'gold.jsonl').open(encoding='utf-8') as handle:
-        for raw in handle:
-            record = json.loads(raw)
-            poem = record['poem']
-            line = record['line']
-            if not sa.is_work(poem, author, title):
-                continue
-            if wanted_poem_meter and str(poem.get('meter') or '') != wanted_poem_meter:
-                continue
-            meter = str(line.get('meter') or '')
-            variants = admitted.get(meter)
-            if not variants:
-                continue
-            gold = gold_weights(line)
-            if gold is None or len(gold) not in {len(variant) for variant in variants}:
-                continue
-            if any(len(v) == len(gold) and v[:-1] == gold[:-1] for v in variants):
-                continue
-            found.append(
-                {
-                    'work': work,
-                    'book': sa.book_of(poem),
-                    'line': str(line['number']),
-                    'meter': meter,
-                    'gold': gold,
-                }
-            )
+    for position in sorted(_impossible_positions(work, admitted)):
+        entry = entries[position]
+        found.append(
+            {
+                'work': work,
+                'book': entry.book,
+                'line': entry.line,
+                'meter': entry.meter,
+                'gold': entry.weights or '',
+            }
+        )
     return found
 
 
 def _marked_keys(
     works: list[str], marks: dict[str, str], wanted: frozenset[str]
-) -> dict[str, frozenset[tuple[str, str]]]:
-    """Return the lines of each work carrying one of the wanted review marks.
+) -> dict[str, frozenset[int]]:
+    """Return the positions in scan order of each work's wanted review marks.
 
     A work is matched against its own gold lines and poem meter, because the Catullan scans share
-    one title and would otherwise each claim every marked Catullus line.
+    one title and would otherwise each claim every marked Catullus line. Positions are used rather
+    than ``(book, line)`` keys because a work restarting its line numbers in every poem, as the
+    Odes do, would otherwise collide.
 
     Args:
         works: The works this run scores.
@@ -425,33 +578,42 @@ def _marked_keys(
         wanted: The mark values to collect.
 
     Returns:
-        One set of ``(book, line)`` pairs per work.
+        One set of zero-based record positions per work.
     """
-    out: dict[str, frozenset[tuple[str, str]]] = {}
+    index = _gold_index()
+    return {
+        name: frozenset(
+            position
+            for position, entry in enumerate(index[name])
+            if marks.get(entry.mark_key) in wanted
+        )
+        for name in works
+    }
+
+
+def _marked_refs(
+    works: list[str], selected: dict[str, frozenset[int]]
+) -> list[dict[str, str]]:
+    """Return the audit entries for selected record positions, with their citations.
+
+    Args:
+        works: The works the run scores.
+        selected: Record positions by work.
+
+    Returns:
+        One ``work``, ``book`` and ``line`` entry per selected position.
+    """
+    index = _gold_index()
+    out: list[dict[str, str]] = []
     for name in works:
-        artefact, author, title = WORK_SOURCE[name]
-        wanted_meter = WORK_POEM_METER.get(name)
-        display = gap_marks.WORK_TITLES.get(title, title)
-        prefix = f'{author}/{display} '
-        found: set[tuple[str, str]] = set()
-        with (artefact / 'gold.jsonl').open(encoding='utf-8') as handle:
-            for raw in handle:
-                record = json.loads(raw)
-                poem = record['poem']
-                line = record['line']
-                if not sa.is_work(poem, author, title):
-                    continue
-                if wanted_meter and str(poem.get('meter') or '') != wanted_meter:
-                    continue
-                book = sa.book_of(poem)
-                number = str(line['number'])
-                if marks.get(f'{prefix}{book}.{number}') in wanted:
-                    found.add((book, number))
-        out[name] = frozenset(found)
+        entries = index[name]
+        for position in sorted(selected.get(name, frozenset())):
+            entry = entries[position]
+            out.append({'work': name, 'book': entry.book, 'line': entry.line})
     return out
 
 
-def marked_lines(works: list[str], marks: dict[str, str]) -> dict[str, frozenset[tuple[str, str]]]:
+def marked_lines(works: list[str], marks: dict[str, str]) -> dict[str, frozenset[int]]:
     """Return the lines of each work that carry a mark excluded from the objective.
 
     A grammar-only line would only reward a stochastic improvement, and a gold-error line is not
@@ -464,14 +626,12 @@ def marked_lines(works: list[str], marks: dict[str, str]) -> dict[str, frozenset
         marks: The review's marks, keyed by the citation key the review writes.
 
     Returns:
-        One set of ``(book, line)`` pairs per work.
+        One set of zero-based record positions per work.
     """
     return _marked_keys(works, marks, frozenset({gap_marks.GRAMMAR, gap_marks.GOLD}))
 
 
-def unscannable_lines(
-    works: list[str], marks: dict[str, str]
-) -> dict[str, frozenset[tuple[str, str]]]:
+def unscannable_lines(works: list[str], marks: dict[str, str]) -> dict[str, frozenset[int]]:
     """Return the lines of each work whose correct output is ``unscannable``.
 
     Args:
@@ -479,7 +639,7 @@ def unscannable_lines(
         marks: The review's marks, keyed by the citation key the review writes.
 
     Returns:
-        One set of ``(book, line)`` pairs per work.
+        One set of zero-based record positions per work.
     """
     return _marked_keys(works, marks, frozenset({gap_marks.UNSCANNABLE}))
 
@@ -598,8 +758,8 @@ def _scan_remote(
     name: str,
     argv: list[str],
     records: Path,
-    skipped: frozenset[tuple[str, str]],
-    unscannable: frozenset[tuple[str, str]],
+    skipped: frozenset[LineRef],
+    unscannable: frozenset[LineRef],
     timeout: float,
 ) -> int:
     """Run one driver and return the number of its lines that are correct.
@@ -608,8 +768,8 @@ def _scan_remote(
         name: The work's name, used in the error a failed scan raises.
         argv: The driver command, already carrying the profile and dials.
         records: The JSONL file the driver writes.
-        skipped: The ``(book, line)`` keys the sequester leaves out.
-        unscannable: The ``(book, line)`` keys whose correct output is ``unscannable``.
+        skipped: The record positions or legacy keys the sequester leaves out.
+        unscannable: The record positions or legacy keys whose output is ``unscannable``.
         timeout: The seconds the scan may take.
 
     Returns:
@@ -633,16 +793,16 @@ def _scan_remote(
 def evaluate(
     table: dict[str, tuple[list[str], Path]],
     timeout: float,
-    skip: dict[str, frozenset[tuple[str, str]]] | None = None,
-    unscannable: dict[str, frozenset[tuple[str, str]]] | None = None,
+    skip: dict[str, frozenset[LineRef]] | None = None,
+    unscannable: dict[str, frozenset[LineRef]] | None = None,
 ) -> dict[str, int]:
     """Run every work's scan and return the number of correct lines in each.
 
     Args:
         table: One ``(argv, records)`` pair per work.
         timeout: The seconds one scan may take.
-        skip: The ``(book, line)`` keys a sequester leaves out, per work.
-        unscannable: The ``(book, line)`` keys whose correct output is ``unscannable``, per work.
+        skip: The record positions or legacy keys a sequester leaves out, per work.
+        unscannable: The record positions or legacy keys whose output is ``unscannable``, per work.
 
     Returns:
         The correct count per work.
@@ -682,9 +842,9 @@ def evaluate_batch(
     limit: int,
     works: list[str],
     timeout: float,
-    skip: dict[str, frozenset[tuple[str, str]]] | None = None,
+    skip: dict[str, frozenset[LineRef]] | None = None,
     suffix: str = 'toml',
-    unscannable: dict[str, frozenset[tuple[str, str]]] | None = None,
+    unscannable: dict[str, frozenset[LineRef]] | None = None,
 ) -> list[dict[str, int]]:
     """Run every candidate's scans at once and return each candidate's correct counts.
 
@@ -695,9 +855,9 @@ def evaluate_batch(
         limit: A line cap for every driver that accepts one, or 0 for every line.
         works: The works to scan.
         timeout: The seconds one scan may take.
-        skip: The ``(book, line)`` keys a sequester leaves out, per work.
+        skip: The record positions or legacy keys a sequester leaves out, per work.
         suffix: The vector file's suffix, `toml` for integers and `json` for real numbers.
-        unscannable: The ``(book, line)`` keys whose correct output is ``unscannable``, per work.
+        unscannable: The record positions or legacy keys whose output is ``unscannable``, per work.
 
     Returns:
         The correct counts for each candidate, in the order the candidates were given.
@@ -1020,16 +1180,25 @@ def main(argv: list[str] | None = None) -> int:
     best = args.out / f'best.{suffix}'
     best_dials_path = args.out / 'best.dials.json'
     log = args.out / 'search.jsonl'
-    sequestered: dict[str, frozenset[tuple[str, str]]] = {}
+    sequestered: dict[str, frozenset[int]] = {}
     if args.sequester or args.sequester_only:
         admitted = templates()
         entries: list[dict[str, str]] = []
         for name in kept:
-            found = impossible_lines(name, admitted)
-            entries.extend(found)
-            sequestered[name] = frozenset(
-                (entry['book'], entry['line']) for entry in found
-            )
+            positions = _impossible_positions(name, admitted)
+            sequestered[name] = positions
+            index = _gold_index()[name]
+            for position in sorted(positions):
+                entry = index[position]
+                entries.append(
+                    {
+                        'work': name,
+                        'book': entry.book,
+                        'line': entry.line,
+                        'meter': entry.meter,
+                        'gold': entry.weights or '',
+                    }
+                )
         (args.out / 'sequestered.jsonl').write_text(
             ''.join(json.dumps(entry, ensure_ascii=False) + '\n' for entry in entries),
             encoding='utf-8',
@@ -1039,16 +1208,8 @@ def main(argv: list[str] | None = None) -> int:
     marks = gap_marks.Marks.load(args.marks).marks
     marked = marked_lines(kept, marks)
     unscannable = unscannable_lines(kept, marks)
-    marked_entries = [
-        {'work': name, 'book': book, 'line': line}
-        for name, keys in marked.items()
-        for book, line in sorted(keys)
-    ]
-    unscannable_entries = [
-        {'work': name, 'book': book, 'line': line}
-        for name, keys in unscannable.items()
-        for book, line in sorted(keys)
-    ]
+    marked_entries = _marked_refs(kept, marked)
+    unscannable_entries = _marked_refs(kept, unscannable)
     (args.out / 'marked.jsonl').write_text(
         ''.join(json.dumps(entry, ensure_ascii=False) + '\n' for entry in marked_entries),
         encoding='utf-8',
@@ -1074,7 +1235,8 @@ def main(argv: list[str] | None = None) -> int:
     amounts = dict(pristine_amounts)
     dials = dict(pristine_dials)
     if args.resume and best.exists():
-        amounts = read_vector(best)
+        loaded = read_vector(best)
+        amounts.update({name: value for name, value in loaded.items() if name in amounts})
         dials = read_dials(best_dials_path)
         print(f'resuming from {best} and {best_dials_path}', flush=True)
 

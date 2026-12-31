@@ -32,6 +32,9 @@ def test_the_catullus_profile_buys_the_soft_position() -> None:
         'nonidentical_h_synizesis_cost': 4,
         'ionic_minore_cost': 16,
         'syncopated_cost': 16,
+        'aeolic_sw_cost': 1,
+        'aeolic_ss_cost': 3,
+        'aeolic_ws_cost': 4,
     }
     assert profile.effective() == profile.amounts
 

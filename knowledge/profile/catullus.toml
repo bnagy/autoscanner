@@ -23,11 +23,16 @@
 # The ionic a minore opening and the syncopated galliambic clausula are priced out of use in the
 # default vector and discounted here for 63.54 and 63.78, the two lines of poem 63 whose scans
 # take those forms.
+#
+# Catullus' glycpher lines in gold take the Aeolic base `Sw` in 228 of 259 lines, `SS` in 22 and
+# `wS` in 2, measured from `artefacts/gold/gold.jsonl` on 2026-12-31. The three base prices keep
+# `Sw` cheapest and charge the rare realisations; the default leaves all three free and Horace's
+# profile keeps `SS` free for his own `SS`-dominant base.
 
 [about]
 name = "catullus"
-fitted = "set against the default vector of 2026-12-13"
-source = "Catullus 17.19, 63.34, 63.78 and 116.8; Catullus 64.120-121; the corpus's position counts"
+fitted = "set against the default vector of 2026-12-31"
+source = "Catullus 17.19, 63.34, 63.78 and 116.8; Catullus 64.120-121; the corpus's position counts; Catullus glycpher Aeolic base measured from artefacts/gold/gold.jsonl, 2026-12-31"
 
 [price]
 soft_position_cost = 16
@@ -36,3 +41,6 @@ vhv_synizesis_cost = 5
 nonidentical_h_synizesis_cost = 4
 ionic_minore_cost = 16
 syncopated_cost = 16
+aeolic_sw_cost = 1
+aeolic_ss_cost = 3
+aeolic_ws_cost = 4
