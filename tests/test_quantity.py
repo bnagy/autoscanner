@@ -335,6 +335,26 @@ def test_the_last_syllable_is_never_weighted(
         assert weighting.weights[-1] is Weight.UNKNOWN
 
 
+def test_a_stem_fallback_keeps_the_stem_and_leaves_the_ending_open(
+    classical: OrthographyProfile, latin: SyllableRules, position: PositionRules
+) -> None:
+    """A known stem survives when the whole lexical ending cannot fill the line."""
+    word, division = _division('nereium', classical, latin, ('ne', 're', 'i', 'um'))
+    lexicon = Lexicon(
+        {'nereium': (_reading(Length.LONG, Length.LONG, Length.SHORT, Length.SHORT,
+                              lemma='Nereius', pos='adj'),)}
+    )
+    found = weightings(
+        word, division, lexicon, position, stems={'nereius|adj': 'nerei'}
+    )
+    stemmed = [weight for weight in found if 'stem:Nereius:adj' in weight.rules]
+    assert stemmed
+    assert stemmed[0].lengths[:3] == (Length.LONG, Length.LONG, Length.SHORT)
+    assert any(
+        weight.weights[:3] == (Weight.LONG, Weight.LONG, Weight.SHORT) for weight in stemmed
+    )
+
+
 def test_every_weighting_names_what_justified_it(
     classical: OrthographyProfile, latin: SyllableRules, position: PositionRules
 ) -> None:

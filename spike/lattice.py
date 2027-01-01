@@ -15,7 +15,7 @@ lattice decides.
 from __future__ import annotations
 
 import tomllib
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -413,6 +413,7 @@ def _silence_owed(
     lattice: WordLattice,
     view: Lexicon,
     rules: PositionRules,
+    stems: Mapping[str, str] | None = None,
 ) -> int:
     """Return the flat charge the word owes for a vowel its best evidence leaves unsettled.
 
@@ -428,6 +429,7 @@ def _silence_owed(
         lattice: The word's divisions.
         view: The evidence the word answers to.
         rules: The position rules in force.
+        stems: Stem prefixes by lemma and part of speech for fallback readings, or None.
 
     Returns:
         `SILENT_WORD_COST` when the word's best evidence is silent, and zero when it is not.
@@ -435,7 +437,7 @@ def _silence_owed(
     if not lattice.divisions:
         return 0
     widest = lattice.divisions[0]
-    options = weightings(word, widest, view, rules)
+    options = weightings(word, widest, view, rules, stems=stems)
     if not options:
         return 0
     return prices.SILENT_WORD_COST if min(_silence(option.syllables) for option in options) else 0

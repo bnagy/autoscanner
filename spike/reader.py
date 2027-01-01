@@ -331,6 +331,47 @@ def settings_for(
     )
 
 
+def _stems_of(lexicon: Lexicon) -> dict[str, str]:
+    """Return the stem prefix of each Wiktionary lemma and part of speech.
+
+    The stem is the longest common prefix of the forms the Wiktionary inflection table holds for
+    that lemma and part of speech, after alternative-only spellings are left out. Entries with
+    fewer than two forms, no shared prefix, or fewer than two stem vowels contribute no stem;
+    the vowel floor excludes degenerate prefixes such as `rus -> ru` and `unguo -> un`.
+
+    Args:
+        lexicon: The lexicon artefact whose forms are read.
+
+    Returns:
+        Stem prefixes keyed by lowercased lemma and part of speech, joined with ``|``.
+    """
+    groups: dict[str, set[str]] = {}
+    for key, readings in lexicon.entries.items():
+        for reading in readings:
+            if reading.source != 'wiktionary':
+                continue
+            tags = reading.tags
+            if tags == ('alternative',):
+                continue
+            if 'alternative' in tags and key != reading.lemma.lower():
+                continue
+            name = f'{reading.lemma.lower()}|{reading.pos.lower()}'
+            groups.setdefault(name, set()).add(key)
+    out: dict[str, str] = {}
+    for name, forms in groups.items():
+        if len(forms) < 2:
+            continue
+        ordered = sorted(forms)
+        first, last = ordered[0], ordered[-1]
+        end = 0
+        while end < len(first) and end < len(last) and first[end] == last[end]:
+            end += 1
+        stem = first[:end]
+        if sum(1 for char in stem if char in 'aeiouy') >= 2:
+            out[name] = stem
+    return out
+
+
 def reader(settings: ReaderSettings) -> tuple[Reader, Informed | None]:
     """Return the reader a run scans with, and the wrapper that reads the syntax, if any.
 
@@ -351,6 +392,7 @@ def reader(settings: ReaderSettings) -> tuple[Reader, Informed | None]:
     if settings.counts is not None:
         entries.update(Counts.load(settings.counts / COUNTS_NAME).entries)
     base_lexicon = Lexicon.load(settings.lexicon / 'lexicon.jsonl')
+    stems = _stems_of(base_lexicon)
     settled: object = base_lexicon
     weight_source = (
         CollatinusLexicon(settings.collatinus_lookup)
@@ -421,6 +463,7 @@ def reader(settings: ReaderSettings) -> tuple[Reader, Informed | None]:
         ),
         licences=load_licences(KB_ROOT / 'exceptions.toml'),
         weight_source=weight_source,
+        stems=stems,
     )
     return scan_reader, informed
 
@@ -760,6 +803,7 @@ class Reader:
         correption: bool = False,
         licences: Mapping[str, tuple[Licence, ...]] | None = None,
         weight_source: object | None = None,
+        stems: Mapping[str, str] | None = None,
     ) -> None:
         """Store the knowledge a reading is built from.
 
@@ -787,6 +831,7 @@ class Reader:
             correption: Whether a final long syllable may be shortened before a following vowel.
             licences: The licensed alternative scansions read from the exceptions file.
             weight_source: A live source of syllable-weight readings, or None when none is used.
+            stems: Stem prefixes by lemma and part of speech for fallback readings, or None.
         """
         self.profiles = profiles
         self.rules = rules
@@ -806,6 +851,7 @@ class Reader:
         self.soft_position = soft_position
         self.correption = correption
         self.weight_source = weight_source
+        self.stems = dict(stems or {})
         self._index = _LexiconIndex(enclitics.SetIndex(lexicon.entries), lexicon)
         self._cache: dict[str, tuple[Reading, ...]] = {}
 
@@ -925,7 +971,7 @@ class Reader:
             # Every division a name entry holds is one the corpus uses, so none of them is a
             # deviation to be charged: the entry's own readings carry the evidence.
             recorded = cuts_of(counted.division, word.normalised)
-        owed = _silence_owed(word, lattice, view, self.position)
+        owed = _silence_owed(word, lattice, view, self.position, stems=self.stems)
         opens = opens_consonantally(word.normalised) or _spelt_consonant(word)
         variants: list[frozenset[int]] = [hard]
         if opens:
@@ -955,6 +1001,7 @@ class Reader:
                         self.position,
                         consonants=hard,
                         soft_position=self.soft_position,
+                        stems=self.stems,
                     )
                 )
                 entries: list[tuple[Weighting, bool]] = [

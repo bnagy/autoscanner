@@ -906,6 +906,56 @@ def _reading_lengths(
     return lengths, tuple(tags)
 
 
+def _stem_fallback(
+    word: NormalisedWord,
+    vowels: tuple[int, ...],
+    reading: Reading,
+    aligned: tuple[Length, ...],
+    stems: Mapping[str, str],
+    rules: PositionRules,
+) -> tuple[tuple[Length, str, float], ...] | None:
+    """Return a fallback assignment that keeps a known stem's vowel lengths.
+
+    The stem comes from the lemma's inflection table, and only its stated vowel lengths are kept;
+    the ending keeps the rule lengths, so a short ending can still take the weight the line
+    requires. A reading whose stem has no known length is not returned.
+
+    Args:
+        word: The normalised word being weighted.
+        vowels: The word's vowel letter positions.
+        reading: The lexicon reading whose stem is being preserved.
+        aligned: The reading's lengths for *vowels*.
+        stems: Stem prefixes keyed by lowercased lemma and part of speech.
+        rules: The position rules in force.
+
+    Returns:
+        The per-vowel lengths with the stem's stated lengths, and the source's cost on the
+        first preserved vowel, or None when no stem can be preserved.
+    """
+    stem = stems.get(f'{reading.lemma.lower()}|{reading.pos.lower()}')
+    if not stem or not word.normalised.startswith(stem):
+        return None
+    stem_slots = sum(1 for position in vowels if position < len(stem))
+    if stem_slots == 0 or stem_slots >= len(vowels):
+        return None
+    lengths = list(_rule_lengths(word, vowels, rules))
+    source_cost = rank_of(reading) + reading.cost
+    charged = False
+    for ordinal in range(stem_slots):
+        length = aligned[ordinal]
+        if length is Length.UNKNOWN:
+            continue
+        lengths[ordinal] = (
+            length,
+            f'stem:{reading.lemma}:{reading.pos}',
+            source_cost if not charged else 0.0,
+        )
+        charged = True
+    if not charged:
+        return None
+    return tuple(lengths)
+
+
 def _rule_lengths(
     word: NormalisedWord, vowels: tuple[int, ...], rules: PositionRules
 ) -> tuple[tuple[Length, str, float], ...]:
@@ -1030,6 +1080,7 @@ def weightings(
     morphology: Morphology | None = None,
     consonants: frozenset[int] = frozenset(),
     soft_position: int = 0,
+    stems: Mapping[str, str] | None = None,
 ) -> tuple[Weighting, ...]:
     """Return every way of weighting *division*, cheapest first.
 
@@ -1038,7 +1089,8 @@ def weightings(
     Each assignment becomes a weighting, and every syllable's weight follows from its vowel and its
     letters; a two-vowel nucleus is always heavy, while a glide consonant leaves a one-vowel
     nucleus that may be light. The last syllable is left unweighted, since the word alone does not
-    say what onset follows it in the line.
+    say what onset follows it in the line. When *stems* names a stem for a reading, a fallback
+    keeps the stem's stated vowel lengths and leaves the ending to the rules.
 
     Args:
         word: The normalised word.
@@ -1050,6 +1102,8 @@ def weightings(
             a length is stated for.
         soft_position: What a strict shape pays to read through a position one of whose consonants
             is a continuant, or 0 to forbid the reading.
+        stems: Stem prefixes keyed by lowercased lemma and part of speech, or None for no stem
+            fallback.
 
     Returns:
         The weightings, cheapest first; empty when a syllable has no vowel to weight.
@@ -1067,6 +1121,12 @@ def weightings(
         built = _reading_lengths(stated, len(vowels), rank_of(reading) + reading.cost)
         if built is not None:
             candidates.append((built[0], 0, built[1]))
+        if stems is not None:
+            fallback = _stem_fallback(word, vowels, reading, aligned, stems, rules)
+            if fallback is not None:
+                candidates.append(
+                    (fallback, 0, (f'stem:{reading.lemma}:{reading.pos}',))
+                )
     if morphology is not None:
         for reading in morphology.readings(letters):
             aligned = _fitting_lengths(reading, letters, consonants)
