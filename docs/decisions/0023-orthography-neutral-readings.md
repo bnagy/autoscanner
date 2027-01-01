@@ -33,14 +33,19 @@ Epodes 17.50 consequently chose `SwSS` rather than the gold `SwSw`.
 
 ## Consequences
 
-- The full 19-work rescan changes raw agreement from 23,749 to 23,742 and the annealer objective
-  from 23,740 to 23,733. Epodes 17.50 gains `SwSw` (`pac|tu|mej|us`); the eight lost lines are
-  lines whose old parse depended on the printed spelling: five `volvit`/`volvere`/`volvi` lines
-  where `volo` had been read against a consonantal `v`, two Aeneid `Troia` lines where the
-  three-syllable minority reading lost to the consonant division, and Aeneid 7.223 (`ierit`),
-  whose initial `i` before `e` is now read as a consonant.
+- The full 19-work rescan changes raw agreement from 23,749 to 23,746 and the annealer objective
+  from 23,740 to 23,737. Epodes 17.50 gains `SwSw` (`pac|tu|mej|us`), and Ars Poetica 1.124,
+  Odes 1.27 and Sermones 2.70 gain through the initial `i`/`u` readings (`Ixion`/`Io`, `Iapeti`,
+  `uvescit`). Seven lines lost their old parse because it depended on the printed spelling: five
+  `volvit`/`volvere`/`volvi` lines where `volo` had been read against a consonantal `v`, and two
+  Aeneid `Troia` lines where the three-syllable minority reading lost to the consonant division.
+- `_option_sets` keeps options with the same weights but opposite `requires` for a following
+  `i`/`u`; dropping one of them had forced `tempestas ierit` to consonant-initial `je|rit`
+  instead of the known trisyllabic `i|e|rit`, and the same mechanism now lets the trisyllabic
+  option win.
 - `tests/test_orthography_invariance.py` checks that `j`/`i` and `v`/`u` spellings produce the
-  same readings and tokens, that stated lengths reject contradictory consonant roles, and that
-  mined `ius` cuts map to `mej|us`.
-- `tests/test_scansions.py` checks the lattice-cut override; the Aeneid and Satires lock digests
-  and counters in `tests/test_corpus_regression.py` record the rescan.
+  same readings and tokens, that stated lengths reject contradictory consonant roles, that
+  mined `ius` cuts map to `mej|us`, and that tied weights keep both next-word requirements.
+- `tests/test_scansions.py` checks the lattice-cut override; `tests/test_corpus_regression.py`
+  holds Aeneid 7.223 to `i|e|rit`/`wwS` and records the rescan in the Aeneid and Satires lock
+  digests and counters.

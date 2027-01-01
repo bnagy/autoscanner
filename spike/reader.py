@@ -1750,8 +1750,10 @@ def _option_sets(
 
     A word's last syllable is weighted against what follows it, and what follows differs when the
     next word leaves no syllable behind. Both readings are generated whenever they differ, and
-    each option records which one it was built from. *desperate* adds the readings the knowledge
-    base keeps for a line nothing else will scan.
+    each option records which one it was built from and what it requires of the next word's
+    opening `i` or `u`; two options with the same weights but opposite requirements are both kept,
+    because the next word is what decides which requirement can be met. *desperate* adds the
+    readings the knowledge base keeps for a line nothing else will scan.
 
     Args:
         tokens: The line's words.
@@ -1766,7 +1768,7 @@ def _option_sets(
         following = tokens[index + 1] if index + 1 < len(tokens) else None
         prodelidable = following is not None and following.est and token.elidable
         prodelided = index > 0 and token.est and tokens[index - 1].elidable
-        found: dict[tuple[tuple[Weight, ...], str, bool], Option] = {}
+        found: dict[tuple[tuple[Weight, ...], str, bool, str | None], Option] = {}
         for after_silent in (False, True):
             for run, requires in _runs(tokens, index, after_silent):
                 if after_silent and run == _following(tokens, index, False) and not prodelidable:
@@ -1781,7 +1783,7 @@ def _option_sets(
                         if option.elision
                         else ('prodelides' if option.prodelides else '')
                     )
-                    key = (option.weights, marker, option.after_silent)
+                    key = (option.weights, marker, option.after_silent, option.requires)
                     known = found.get(key)
                     if known is None or option.cost < known.cost:
                         found[key] = option

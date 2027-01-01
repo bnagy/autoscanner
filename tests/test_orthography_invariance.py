@@ -14,6 +14,7 @@ import reader  # type: ignore[import-not-found]
 from lattice import token_of  # type: ignore[import-not-found]
 
 from autoscanner.counts import Scansion, Scansions
+from autoscanner.model import Weight
 from autoscanner.orthography import KB_ROOT, OrthographyProfiles, load_profile, normalise
 from autoscanner.quantity import Length, Lexicon, Reading, load_position_rules
 from autoscanner.syllabify import divisions, load_rules
@@ -160,6 +161,29 @@ def test_scansion_cuts_follow_the_intervocalic_i(profiles: OrthographyProfiles) 
         word = normalise(text, profile)
         available = divisions(word, profile, scan_reader.rules).divisions
         assert reader._scansion_cuts(syllables, word, available) == expected
+
+
+def test_same_weight_options_keep_opposite_next_word_requirements(
+    profiles: OrthographyProfiles,
+) -> None:
+    """A following `i`/`u` keeps both consonant and vowel requirements when the weights tie."""
+    lexicon = Lexicon(
+        {
+            'tempestas': (
+                _reading('tempestas', 'noun', (Length.SHORT, Length.SHORT, Length.LONG)),
+            ),
+            'ierit': (_reading('ierit', 'verb', (Length.SHORT, Length.SHORT, Length.SHORT)),),
+        }
+    )
+    scan_reader = _reader(profiles, lexicon)
+    words = [token_of(text, profiles) for text in ('tempestas', 'ierit')]
+    options = reader._option_sets(words, scan_reader)[0]
+    requires = {
+        option.requires
+        for option in options
+        if option.weights == (Weight.LONG, Weight.LONG, Weight.LONG)
+    }
+    assert requires == {'consonant', 'vowel'}
 
 
 def test_name_scansion_readings_use_the_lattice_cuts(

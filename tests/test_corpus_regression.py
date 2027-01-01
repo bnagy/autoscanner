@@ -87,25 +87,25 @@ LOCKED: tuple[Locked, ...] = (
     Locked(
         'aeneid',
         Figures(
-            digest='c02b86eeb055c668d947c242b668a61eede69de715b1a4112d0f7123dda80afa',
+            digest='9fa760b1a5bc5c8246b0510fbae0c8e6a93f4328f36c04778c142b2223a91f61',
             lines=9896,
             status={'ok': 9814, 'hypermetric': 24, 'partial': 58},
-            gold=9866,
+            gold=9867,
             ped_lines=9840,
-            ped_agree=9773,
+            ped_agree=9774,
             cells={
-                'both': 9769,
-                'gold': 110,
+                'both': 9770,
+                'gold': 109,
                 'ped': 4,
                 'error': 12,
                 'quarrel': 1,
-                'forgiven': 13,
+                'forgiven': 12,
             },
             pedecerto={
                 'words': 63183,
-                'agree': 143394,
+                'agree': 143397,
                 'disagree': 25,
-                'count_mismatch': 220,
+                'count_mismatch': 219,
                 'elision_both': 5274,
                 'elision_ours_only': 12,
                 'elision_ped_only': 9,
@@ -115,7 +115,7 @@ LOCKED: tuple[Locked, ...] = (
     Locked(
         'satires',
         Figures(
-            digest='d302d48246c3cc7ce84e324d4226d60ec522d6a219504def0ea69634a13c2f9a',
+            digest='36e4092602f2f28376f3705a101d15f54cf87c49a8b0765304d95006ee2e8e08',
             lines=3878,
             status={'ok': 3876, 'unscannable': 1, 'partial': 1},
             gold=3867,
@@ -269,6 +269,21 @@ def test_the_two_epodes_lines_keep_the_cheaper_reading() -> None:
     }
     assert readings['Veja'] == (3, 'Sw')
     assert readings['hejulatio'] == (13, 'SwSwS')
+
+
+def test_ierit_keeps_its_trisyllable_reading() -> None:
+    """The common word `ierit` is read `i|e|rit`, not forced to consonant-initial `je|rit`."""
+    path = scan_of('aeneid')
+    if not path.exists():
+        pytest.skip(f'no scan at {path}, so there is nothing to hold to the lock')
+    for raw in path.open(encoding='utf-8'):
+        record = json.loads(raw)
+        if str(record.get('book')) == '7' and str(record.get('line')) == '223':
+            word = next(word for word in record['words'] if word['text'] == 'ierit')
+            assert word['syllables'] == 'i|e|rit'
+            assert word['weights'] == 'wwS'
+            return
+    pytest.fail('Aeneid 7.223 is missing from the scan')
 
 
 def test_no_scan_prints_a_consonant_before_a_consonantal_u() -> None:
