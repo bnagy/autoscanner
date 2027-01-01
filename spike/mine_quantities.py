@@ -2,11 +2,12 @@
 
 A syllable's weight is its vowel's length, or position, or both, so only the occurrences where
 position cannot be doing the work say anything about length: a syllable with no coda, followed by a
-single consonant rather than a cluster, is heavy only if its vowel is long. This miner keeps those
-occurrences, counts them per form and per vowel slot of that form, and so records what a word's own
-quantity is without needing to know which lemma any given token belongs to. A syllable with more
-than one written vowel letter is left out, because its weight does not state either letter's
-length.
+single consonant rather than a cluster, is heavy only if its vowel is long. `x` stands for `k` in
+the coda and `s` in the onset of the next syllable, so a syllable before `x` is heavy by position
+whatever its vowel: it is never clean. This miner keeps the clean occurrences, counts them per form
+and per vowel slot of that form, and so records what a word's own quantity is without needing to
+know which lemma any given token belongs to. A syllable with more than one written vowel letter is
+left out, because its weight does not state either letter's length.
 
 The table is evidence about the language, and it is read as a price: a reading that contradicts a
 form's near-unanimous record pays, and one that agrees pays nothing.
@@ -72,11 +73,28 @@ def _slot_of(word: dict[str, object], index: int) -> int | None:
 
 
 
+def _onset_count(text: str) -> int:
+    """Return the consonants that begin a syllable, counting `x` as two.
+
+    `x` stands for `k` in the coda of the syllable before and `s` in the onset of the next, so a
+    syllable followed by `x` is heavy by position even where gold divides the letter into the next
+    syllable.
+
+    Args:
+        text: The syllable as the corpus prints it.
+
+    Returns:
+        The number of consonants that open it, with `x` counting as two.
+    """
+    return sum(2 if char == 'x' else 1 for char in mining.onset_of(mining.letters(text)))
+
+
 def mine(artefact: Path, exclude: tuple[str, str] | None) -> tuple[collections.Counter, int]:
     """Count each syllable's clean occurrences by weight.
 
     An occurrence is clean when the syllable has no coda and what follows it is a single consonant
-    or a vowel, so that its weight is its vowel's length rather than its position in the word.
+    other than `x`, or a vowel, so that its weight is its vowel's length rather than its position
+    in the word.
 
     Args:
         artefact: The directory holding ``gold.jsonl``.
@@ -107,9 +125,9 @@ def mine(artefact: Path, exclude: tuple[str, str] | None) -> tuple[collections.C
                     if mining.coda_count(syllable['text']):
                         continue
                     if ordinal + 1 < len(word['syllables']):
-                        after = mining.onset_count(word['syllables'][ordinal + 1]['text'])
+                        after = _onset_count(word['syllables'][ordinal + 1]['text'])
                     elif following:
-                        after = mining.onset_count(following[0]['text'])
+                        after = _onset_count(following[0]['text'])
                     else:
                         continue
                     if after > 1:
@@ -141,7 +159,10 @@ def write(counts: collections.Counter, tokens: int, out: Path) -> dict[str, obje
                 'ordinal': ordinal,
                 'light': counts[(form, ordinal, 'short')],
                 'heavy': counts[(form, ordinal, 'long')],
-                'source': 'every corpus line, where the coda is empty and one consonant follows',
+                'source': (
+                    'every corpus line, where the coda is empty and one consonant other than x '
+                    'follows'
+                ),
             }
         )
     return mining.write(

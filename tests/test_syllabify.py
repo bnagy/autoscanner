@@ -347,17 +347,21 @@ def test_gold_closes_a_greek_syllable_with_the_digraph(
 def test_a_letter_standing_for_two_consonants_goes_left(
     profile: OrthographyProfile, rules: SyllableRules
 ) -> None:
-    """`x` stands for two consonants, so the letter closes the syllable before it.
+    """`x` stands for k in the coda and s in the next onset, and is never an onset itself.
 
     The first of its two consonants closes the syllable before (Allen p. 45), so `axis` is `ax|is`
-    and the `ax` is heavy by position; the reading that heads the `x`, which the corpus's division
-    tool uses, stays in the lattice at a cost.
+    and the `ax` is heavy by position; gold's division `a|xis` is a spelling convention the
+    orthography does not offer.
     """
     lattice = divisions(normalise('axis', profile), profile, rules)
     readings = [(syllables(lattice.word, d), d.cost) for d in lattice.divisions]
-    assert readings[0] == (('ax', 'is'), 0)
-    assert (('a', 'xis'), 1) in readings
+    assert readings == [(('ax', 'is'), 0)]
     assert spans(lattice.word, lattice.divisions[0]) == ((0, 2), (2, 4))
+    for word in ('anxius', 'finxit', 'duxit', 'exdorsuit'):
+        found = divisions(normalise(word, profile), profile, rules)
+        for division in found.divisions:
+            parts = syllables(found.word, division)
+            assert not any(part.startswith('x') for part in parts[1:]), (word, parts)
     """`u` and `i` before a vowel are open; everything else is settled."""
     assert roles(normalise('siluae', profile)) == (
         'consonant',

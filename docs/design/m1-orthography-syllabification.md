@@ -361,9 +361,11 @@ syllable before it, and the corpus does not: it divides `ma|gnus` 11,809 times a
 in the phonology Allen describes, and the reading that closes the syllable stays in the lattice at
 cost 1 for the quantity module to use. `x` and `z` are the opposite case: they stand for `cs` and
 `dz` (Allen, p. 45), so the syllable before them is closed, and they are divided as the two
-consonants they stand for without the spelling being touched — `lax|is`, `gāz|a`. Gold reads them
-letter-wise and mostly open, 8,940 against 3,331, so this is where the analyser departs from the
-annotation on purpose; §7 records the departure and §10 what it costs.
+consonants they stand for without the spelling being touched — `lax|is`, `gāz|a`. `x` stands for
+`k` in the coda and `s` in the onset of the next syllable, so it stays in the leftmost syllable and
+is never offered as an onset. The `z` onset reading still stays in the lattice at cost 1. Gold
+reads x letter-wise and mostly open, 8,940 against 3,331, so this is where the analyser departs
+from the annotation on purpose; §7 records the departure and §10 what it costs.
 
 **The intervocalic `i`.** A single consonantal `i` written between vowels stands for a double
 consonant, so the syllable before it is closed: `ai|io`, `mai|ior`, `Troi|ia`, `ei|ius`, `hu|ius`
@@ -466,11 +468,13 @@ lattice would have been the wrong unit and M1 would have had to compose across b
 
 **Deferred within the scope of division.** Nothing. `x` and `z` stand for two consonants each,
 `cs` and `dz` (Allen, p. 45), so the syllable before them is closed and they are divided as if the
-two consonants were written: `lax|is`, not `la|xis`, and `gāz|a`. The spelling is not rewritten,
-because phonetic conversion is a stage of its own and division only needs to know how many
-consonants are present. Gold reads these letter-wise, putting `x` with the following syllable 8,940
-times against 3,331, so this is the one place where the analyser knowingly departs from the
-annotation: the corpus reading stays in the lattice at cost 1, and the effect on top-1 is in §10.
+two consonants were written: `lax|is`, not `la|xis`, and `gāz|a`. `x` is never offered as an onset
+in the orthography: its `k` closes the syllable before and its `s` opens the next. The spelling is
+not rewritten, because phonetic conversion is a stage of its own and division only needs to know
+how many consonants are present. Gold reads x letter-wise, putting `x` with the following syllable
+8,940 times against 3,331, so this is the one place where the analyser knowingly departs from the
+annotation: the corpus reading is not offered for x (the gold reading for `z` stays at cost 1), and
+the effect on top-1 is in §10.
 
 ## 8. Failure modes
 

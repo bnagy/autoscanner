@@ -220,10 +220,11 @@ the least:
 3. **Morphology**, for a regular form neither dictionary lists: the lemma is found from the form's
    stem and the ending's paradigm, and the lengths come from the lemma's principal parts.
 4. **Allen's rules**, where a class decides the vowel whatever the word: vowels before `ns` and `nf`
-   are long (p. 65); before `nct` and `nx` long (p. 66); before `x` and `ps` long (p. 67); before
+   are long (p. 65); before `nct` and `nx` long (p. 66); before `ps` long (p. 67); before
    `sc` long (p. 68); Lachmann's law lengthens a participle's stem vowel (p. 68); the vowel before
    `gn` is long (p. 71); before `r` plus a consonant it is long (p. 73); before a word-final `m` it
-   is long (p. 74).
+   is long (p. 74). `x` is not a vowel class: it stands for `k` in the coda and `s` in the onset of
+   the next syllable, so it makes the syllable before it heavy by position.
 5. **Gold, restricted** as below.
 6. **Unknown**, which is a value rather than a failure.
 
@@ -273,7 +274,9 @@ consonants. What follows can add to that count and can never take away from it, 
 consonant can make a syllable heavy, and where the count stays below two the vowel's length decides.
 At a word break the run that follows counts one consonant at most, however many stand at the head of
 the next word, so no word-initial cluster counts for more than a single consonant would
-(`knowledge/quantity/position.toml`, Allen pp. 64–65).
+(`knowledge/quantity/position.toml`, Allen pp. 64–65). `x` is never an onset in the orthography;
+it stands for `k` in the coda and `s` in the onset of the next syllable, so `ax|is` is heavy by
+position and `mine_quantities.py` excludes a syllable before `x` from length evidence.
 
 **Costs.** Cost ranks the evidence and never removes a reading. A length taken from the lexicon
 costs 0, one derived by morphology costs 1, one taken from an Allen rule costs 1, and one inferred
@@ -349,12 +352,12 @@ the count:
   carries no length of its own, and the division decides whether that slot is a nucleus;
 - **morphology**: a regular form absent from the index is derived from its lemma's principal parts,
   and an irregular one is not invented;
-- **Allen's classes**: each of `ns`/`nf`, `nct`/`nx`, `x`/`ps`, `sc`, `gn`, `r` plus consonant, final
-  `-m` lengthens its vowel, and the test names the page;
+- **Allen's classes**: each of `ns`/`nf`, `nct`/`nx`, `ps`, `sc`, `gn`, `r` plus consonant, final
+  `-m` lengthens its vowel, and the test names the page; `x` makes position, not a vowel class;
 - **position**: a coda and the next onset amounting to two consonants make the syllable heavy, a
   coda of one needs a consonant after it to make position, a word break counts one consonant at
-  most, `h` makes no position, `qu` and `gu` count once, `x` and `z` count twice, and a final `-m`
-  closes before a consonant and does not before a vowel;
+  most, `h` makes no position, `qu` and `gu` count once, `x` and `z` count twice, `x` is never an
+  onset in the orthography, and a final `-m` closes before a consonant and does not before a vowel;
 - **the asymmetric stop plus liquid**: a light syllable licenses short in both genres, a heavy one
   licenses long in comedy and nothing in hexameter;
 - **the restricted gold rule**: a line-final syllable yields no evidence, an open non-final one does,

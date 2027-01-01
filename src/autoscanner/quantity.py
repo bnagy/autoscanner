@@ -168,13 +168,13 @@ class PositionRules:
     def opening(self, run: str) -> int:
         """Return how many consonants *run* contributes when it opens a syllable.
 
-        A letter is one consonant however many sounds it stands for. A doubled letter closes the
-        syllable it sits in and heads the next one, but it does not reach back any further than a
-        single consonant would: `a|xis` is light on the corpus's practice in the tokens the lexicon
-        leaves short, where `ax|is` is heavy because `x` stands in the coda of the syllable before
-        it, which is what any coda consonant does and no more. `nemorōsa Zacynthos` is light on `sa`
-        for the same reason, 0 tokens of 12 weighing it heavy before a word-initial `z`. A digraph
-        counts once, since it is one sound written twice, and `h` counts not at all.
+        A doubled letter closes the syllable it sits in and heads the next one, and `x` is never an
+        onset in the orthography, so the syllable it closes is heavy (`ax|is`). If a run does begin
+        with `x`, its `k` is still in the coda of the syllable before it and its `s` opens the next,
+        so the run counts two and that syllable is heavy. A word-initial `z` leaves the syllable
+        before it light: `nemorōsa Zacynthos` is light on `sa`, 0 tokens of 12 weighing it heavy
+        before a word-initial `z`. A digraph counts once, since it is one sound written twice, and
+        `h` counts not at all.
 
         Args:
             run: The consonants that open a syllable, in this word or the next.
@@ -194,7 +194,7 @@ class PositionRules:
             if char == 'h' and not self.h_makes_position:
                 index += 1
                 continue
-            total += 1
+            total += self.doubles.get(char, 1) if char == 'x' else 1
             index += 1
         return total
 
@@ -1008,10 +1008,9 @@ def weight_options(
     consonant after it does not make position and the vowel's length decides, which is what `adhūc`
     shows, since `h` neither closes a syllable nor counts towards position.
 
-    The coda is counted by its sounds and the onset that follows by its letters: a doubled letter
-    closes the syllable it stands in and heads the next one, where it is one consonant and reaches
-    back no further than that. `ax|is` is heavy from the coda `x`, and `a|xis` light, and so is
-    `nemorōsa` on its `a` before the `Z` of `Zacynthos`.
+    The coda is counted by its sounds: `x` stands for `k` in the coda and `s` in the onset of the
+    next syllable, so `ax|is` is heavy, and an `x` run before a vowel counts two as well; a
+    word-initial `z` counts one, so `nemorōsa` is light on its `a` before the `Z` of `Zacynthos`.
 
     *break_after* says that the run which follows begins the next word, and then it is one consonant
     at most however many stand there: no combination at a word-initial position counts for more than

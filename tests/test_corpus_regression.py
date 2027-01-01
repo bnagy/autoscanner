@@ -87,35 +87,35 @@ LOCKED: tuple[Locked, ...] = (
     Locked(
         'aeneid',
         Figures(
-            digest='52e4c202f3f9b2592dc2c21bb142b94bfcdae2b8d61fad00dc276dc1cf27dac7',
+            digest='80567048129d983f7d3739cf8c66c5bfb1ea90bfb0d6871cc5b6bb99c9316f89',
             lines=9896,
             status={'ok': 9814, 'hypermetric': 24, 'partial': 58},
-            gold=9867,
+            gold=9868,
             ped_lines=9840,
-            ped_agree=9774,
+            ped_agree=9775,
             cells={
-                'both': 9770,
+                'both': 9771,
                 'gold': 109,
                 'ped': 4,
-                'error': 12,
+                'error': 11,
                 'quarrel': 1,
                 'forgiven': 12,
             },
             pedecerto={
                 'words': 63183,
-                'agree': 143397,
-                'disagree': 25,
-                'count_mismatch': 219,
-                'elision_both': 5274,
+                'agree': 143400,
+                'disagree': 24,
+                'count_mismatch': 218,
+                'elision_both': 5275,
                 'elision_ours_only': 12,
-                'elision_ped_only': 9,
+                'elision_ped_only': 8,
             },
         ),
     ),
     Locked(
         'satires',
         Figures(
-            digest='1a49f37053ef3a6d9308c8e1431ef3b4549fedf9f1097c470eb13a4aeb9b575e',
+            digest='7cba3695a7277f3b61f79579990e209bfcd014ee424c2e9dd4b7b108754142a2',
             lines=3878,
             status={'ok': 3876, 'unscannable': 1, 'partial': 1},
             gold=3867,
@@ -315,6 +315,23 @@ def test_lingua_uses_the_labovelar_gu_onset() -> None:
         assert word['weights'] == 'Sw'
         return
     pytest.fail('Epistulae 1.1.57 is missing from the scan')
+
+
+def test_ulixei_reads_x_as_a_coda() -> None:
+    """Epodes 17.16 reads `Ulixei` as `u|lix|e|i` with a short initial `u` and `x` closing `lix`."""
+    path = scan_of('epodes')
+    if not path.exists():
+        pytest.skip(f'no scan at {path}, so there is nothing to hold to the lock')
+    for raw in path.open(encoding='utf-8'):
+        record = json.loads(raw)
+        if str(record.get('book')) != '17' or str(record.get('line')) != '16':
+            continue
+        word = next(word for word in record['words'] if word['text'] == 'Ulixei')
+        assert word['syllables'] == 'u|lix|e|i'
+        assert word['weights'] == 'wSwS'
+        assert record['cost'] == 0
+        return
+    pytest.fail('Epodes 17.16 is missing from the scan')
 
 
 def test_no_scan_prints_a_consonant_before_a_consonantal_u() -> None:
