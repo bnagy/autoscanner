@@ -51,13 +51,22 @@ def test_a_syllable_before_x_is_not_clean_length_evidence(tmp_path: Path) -> Non
             [
                 _word('axis', ('a', 'long'), ('xis', 'short')),
                 _word('ulixei', ('U', 'short'), ('li', 'long'), ('xe', 'short'), ('i', 'long')),
+                _word('gaza', ('ga', 'long'), ('za', 'short')),
                 _word('amat', ('a', 'short'), ('mat', 'long')),
             ]
-        )
+        ),
+        _record(
+            [
+                _word('rosa', ('ro', 'long'), ('sa', 'short')),
+                _word('Zacynthus', ('Zac', 'long'), ('yn', 'short'), ('thus', 'long')),
+            ]
+        ),
     ]
     (tmp_path / 'gold.jsonl').write_text('\n'.join(lines) + '\n', encoding='utf-8')
     counts, _tokens = mine_quantities.mine(tmp_path, None)
     assert ('axis', 0, 'long') not in counts
     assert ('ulixei', 1, 'long') not in counts
+    assert ('gaza', 0, 'long') not in counts
     assert ('ulixei', 0, 'short') in counts
     assert ('amat', 0, 'short') in counts
+    assert ('rosa', 1, 'short') in counts

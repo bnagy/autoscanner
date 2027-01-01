@@ -224,7 +224,8 @@ the least:
    `sc` long (p. 68); Lachmann's law lengthens a participle's stem vowel (p. 68); the vowel before
    `gn` is long (p. 71); before `r` plus a consonant it is long (p. 73); before a word-final `m` it
    is long (p. 74). `x` is not a vowel class: it stands for `k` in the coda and `s` in the onset of
-   the next syllable, so it makes the syllable before it heavy by position.
+   the next syllable, so it makes the syllable before it heavy by position; medial `z` likewise is
+   pronounced double and makes position, while word-initial `z` is single (Allen pp. 45-46).
 5. **Gold, restricted** as below.
 6. **Unknown**, which is a value rather than a failure.
 
@@ -274,9 +275,11 @@ consonants. What follows can add to that count and can never take away from it, 
 consonant can make a syllable heavy, and where the count stays below two the vowel's length decides.
 At a word break the run that follows counts one consonant at most, however many stand at the head of
 the next word, so no word-initial cluster counts for more than a single consonant would
-(`knowledge/quantity/position.toml`, Allen pp. 64–65). `x` is never an onset in the orthography;
-it stands for `k` in the coda and `s` in the onset of the next syllable, so `ax|is` is heavy by
-position and `mine_quantities.py` excludes a syllable before `x` from length evidence.
+(`knowledge/quantity/position.toml`, Allen pp. 64–65). `x` and medial `z` are never onsets in the
+orthography; `x` stands for `k` in the coda and `s` in the onset of the next syllable and medial
+`z` is pronounced double, so `ax|is` and `gaz|a` are heavy by position and `mine_quantities.py`
+excludes a syllable before internal `x` or medial `z` from length evidence, while a word-initial
+`z` counts as a single consonant across the word break.
 
 **Costs.** Cost ranks the evidence and never removes a reading. A length taken from the lexicon
 costs 0, one derived by morphology costs 1, one taken from an Allen rule costs 1, and one inferred
@@ -356,8 +359,9 @@ the count:
   `-m` lengthens its vowel, and the test names the page; `x` makes position, not a vowel class;
 - **position**: a coda and the next onset amounting to two consonants make the syllable heavy, a
   coda of one needs a consonant after it to make position, a word break counts one consonant at
-  most, `h` makes no position, `qu` and `gu` count once, `x` and `z` count twice, `x` is never an
-  onset in the orthography, and a final `-m` closes before a consonant and does not before a vowel;
+  most, `h` makes no position, `qu` and `gu` count once, `x` and `z` count twice, `x` and medial
+  `z` are never onsets in the orthography, word-initial `z` is single, and a final `-m` closes
+  before a consonant and does not before a vowel;
 - **the asymmetric stop plus liquid**: a light syllable licenses short in both genres, a heavy one
   licenses long in comedy and nothing in hexameter;
 - **the restricted gold rule**: a line-final syllable yields no evidence, an open non-final one does,

@@ -14,8 +14,10 @@ h_makes_position = false
 
 # `x` stands for `k` in the coda and `s` in the onset of the next syllable, so the syllable it
 # closes is heavy: a coda `x` weighs the syllable it closes heavy, 8,822 tokens of 8,851 before an
-# internal `x`, and is never an onset in the orthography. A word-initial `z` weighs nothing:
-# `nemorōsa Zacynthos` is light on `sa`, 0 tokens of 12.
+# internal `x`, and is never an onset in the orthography. `z` is the voiced fricative [z] (Allen
+# pp. 45-46), pronounced double in intervocalic position and always making position there, so a
+# medial `z` closes the syllable before it and is never a medial onset. A word-initial `z` weighs
+# nothing: `nemorōsa Zacynthos` is light on `sa`, 0 tokens of 12.
 #
 # A word break counts one consonant at most, however many stand at the head of the next word:
 # no combination at a word-initial position counts for more than a single stop would, so

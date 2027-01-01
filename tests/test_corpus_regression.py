@@ -87,7 +87,7 @@ LOCKED: tuple[Locked, ...] = (
     Locked(
         'aeneid',
         Figures(
-            digest='80567048129d983f7d3739cf8c66c5bfb1ea90bfb0d6871cc5b6bb99c9316f89',
+            digest='496ce7fb6259baa852aadd3ede4b7dc57e1b5d0c97eeb8abf1a5df6b63830538',
             lines=9896,
             status={'ok': 9814, 'hypermetric': 24, 'partial': 58},
             gold=9868,
@@ -332,6 +332,22 @@ def test_ulixei_reads_x_as_a_coda() -> None:
         assert record['cost'] == 0
         return
     pytest.fail('Epodes 17.16 is missing from the scan')
+
+
+def test_medial_z_closes_the_syllable() -> None:
+    """Aeneid 7.648 reads `Mezentius` as `mez|en|ti|us`, with medial `z` in the coda."""
+    path = scan_of('aeneid')
+    if not path.exists():
+        pytest.skip(f'no scan at {path}, so there is nothing to hold to the lock')
+    for raw in path.open(encoding='utf-8'):
+        record = json.loads(raw)
+        if str(record.get('book')) != '7' or str(record.get('line')) != '648':
+            continue
+        word = next(word for word in record['words'] if word['text'] == 'Mezentius')
+        assert word['syllables'] == 'mez|en|ti|us'
+        assert word['weights'] == 'SSww'
+        return
+    pytest.fail('Aeneid 7.648 is missing from the scan')
 
 
 def test_no_scan_prints_a_consonant_before_a_consonantal_u() -> None:

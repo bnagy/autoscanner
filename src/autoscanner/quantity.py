@@ -141,7 +141,7 @@ class PositionRules:
 
         A letter that stands for two consonants counts twice, a digraph that stands for one sound
         counts once, and `h` counts not at all. The written `i` of the intervocalic double counts
-        twice, as `x` and `z` do (Allen, Vox Latina, 2nd edn, 2004, pp. 38-39 and p. 45).
+        twice, as `x` and medial `z` do (Allen, Vox Latina, 2nd edn, 2004, pp. 38-39 and pp. 45-46).
 
         Args:
             run: A run of letters, either a coda or the head of the next syllable.
@@ -169,12 +169,13 @@ class PositionRules:
         """Return how many consonants *run* contributes when it opens a syllable.
 
         A doubled letter closes the syllable it sits in and heads the next one, and `x` is never an
-        onset in the orthography, so the syllable it closes is heavy (`ax|is`). If a run does begin
-        with `x`, its `k` is still in the coda of the syllable before it and its `s` opens the next,
-        so the run counts two and that syllable is heavy. A word-initial `z` leaves the syllable
-        before it light: `nemorōsa Zacynthos` is light on `sa`, 0 tokens of 12 weighing it heavy
-        before a word-initial `z`. A digraph counts once, since it is one sound written twice, and
-        `h` counts not at all.
+        onset in the orthography, so the syllable it closes is heavy (`ax|is`). Medial `z` is never
+        an onset either: the syllable it closes is heavy, and a word-initial `z` leaves the syllable
+        before it light (`nemorōsa Zacynthos` is light on `sa`, 0 tokens of 12 weighing it heavy
+        before a word-initial `z`). If a run begins with `x`, its `k` is still in the coda and its
+        `s` opens the next, so the run counts two and that syllable is heavy; a word-initial `z`
+        counts one. A digraph counts once, since it is one sound written twice, and `h` counts not
+        at all.
 
         Args:
             run: The consonants that open a syllable, in this word or the next.
@@ -1009,8 +1010,9 @@ def weight_options(
     shows, since `h` neither closes a syllable nor counts towards position.
 
     The coda is counted by its sounds: `x` stands for `k` in the coda and `s` in the onset of the
-    next syllable, so `ax|is` is heavy, and an `x` run before a vowel counts two as well; a
-    word-initial `z` counts one, so `nemorōsa` is light on its `a` before the `Z` of `Zacynthos`.
+    next syllable, so `ax|is` is heavy, and an `x` run before a vowel counts two as well; medial `z`
+    is pronounced double and is never an onset, while a word-initial `z` counts one, so `nemorōsa`
+    is light on its `a` before the `Z` of `Zacynthos`.
 
     *break_after* says that the run which follows begins the next word, and then it is one consonant
     at most however many stand there: no combination at a word-initial position counts for more than

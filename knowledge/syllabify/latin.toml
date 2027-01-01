@@ -12,12 +12,13 @@
 # the group is one onset (Allen pp. 23ff.); the corpus divides ma-gnus so, 11,809 times
 # against 87, and that reading is kept as the default.
 #
-# x and z stand for two consonants each, cs and dz (Allen p. 45). `x` is never an onset in the
-# orthography: its `k` closes the syllable before it and its `s` opens the next, while the letter
-# stays in the leftmost syllable (`ax|is`). A word-initial `z` weights nothing: `nemorōsa Zacynthos`
-# is light on `sa`, which the corpus weighs heavy in 0 tokens of the 12 it attests before a
-# word-initial `z`. The spelling is not touched: rewriting x to cs is a stage of its own, and
-# division only needs to know how many consonants there are.
+# `x` stands for `cs` (Allen p. 45) and is never an onset in the orthography: its `k` closes the
+# syllable before it and its `s` opens the next, while the letter stays in the leftmost syllable
+# (`ax|is`). `z` is the voiced fricative [z] taken from Greek (Allen p. 45), pronounced double
+# medially, where it always makes position (pp. 45-46), and single initially: a word-initial `z`
+# weights nothing (`nemorōsa Zacynthos` is light on `sa`, which the corpus weighs heavy in 0 tokens
+# of the 12 it attests before a word-initial `z`). Medial `z` is never an onset either; the spelling
+# is not touched, because division only needs to know how many consonants are present.
 # A preverb that ends in a vowel or a diphthong may run its vowel into the vowel that begins the
 # stem, so that the two make one heavy syllable instead of shortening in hiatus. Catullus divides
 # praeōp|tā|rit so at 64.120-121, the Lucretian model being DRN 3.1041. The licence names the
@@ -1540,5 +1541,4 @@ source = "the single intervocalic consonantal i stands for a double consonant; t
 [[cluster]]
 letters = "z"
 coda = 1
-also = 0
-source = "z stands for two consonants in the Greek words that use it (Allen, Vox Latina, 2nd edn, p. 45), so it is placed in the leftmost syllable as x is; gold's division tool heads it in all 149 cases, which is the same spelling convention"
+source = "z is the voiced fricative [z] taken from Greek (Allen, Vox Latina, 2nd edn, p. 45), pronounced double in intervocalic position and always making position there (pp. 45-46); it is placed in the leftmost syllable, and medial z is never an onset. Gold's division tool heads it in all 149 cases, a spelling convention the weights do not follow: 148 of 149 preceding syllables are heavy"

@@ -357,11 +357,17 @@ def test_a_letter_standing_for_two_consonants_goes_left(
     readings = [(syllables(lattice.word, d), d.cost) for d in lattice.divisions]
     assert readings == [(('ax', 'is'), 0)]
     assert spans(lattice.word, lattice.divisions[0]) == ((0, 2), (2, 4))
-    for word in ('anxius', 'finxit', 'duxit', 'exdorsuit'):
+    for word in ('anxius', 'finxit', 'duxit', 'exdorsuit', 'gaza', 'Mezentius', 'Amazon'):
         found = divisions(normalise(word, profile), profile, rules)
+        assert found.divisions, word
         for division in found.divisions:
             parts = syllables(found.word, division)
-            assert not any(part.startswith('x') for part in parts[1:]), (word, parts)
+            assert not any(part.startswith(('x', 'z')) for part in parts[1:]), (word, parts)
+    initial = divisions(normalise('Zacynthus', profile), profile, rules)
+    assert any(
+        syllables(initial.word, division)[0].startswith('z')
+        for division in initial.divisions
+    )
     """`u` and `i` before a vowel are open; everything else is settled."""
     assert roles(normalise('siluae', profile)) == (
         'consonant',

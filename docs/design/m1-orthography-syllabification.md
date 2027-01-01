@@ -359,13 +359,16 @@ entries carry both readings without a strong default.
 syllable before it, and the corpus does not: it divides `ma|gnus` 11,809 times against 87 for
 `mag|nus`, and `mn` likewise. The corpus is followed here, because a nasal plus nasal is one onset
 in the phonology Allen describes, and the reading that closes the syllable stays in the lattice at
-cost 1 for the quantity module to use. `x` and `z` are the opposite case: they stand for `cs` and
-`dz` (Allen, p. 45), so the syllable before them is closed, and they are divided as the two
-consonants they stand for without the spelling being touched — `lax|is`, `gāz|a`. `x` stands for
-`k` in the coda and `s` in the onset of the next syllable, so it stays in the leftmost syllable and
-is never offered as an onset. The `z` onset reading still stays in the lattice at cost 1. Gold
-reads x letter-wise and mostly open, 8,940 against 3,331, so this is where the analyser departs
-from the annotation on purpose; §7 records the departure and §10 what it costs.
+cost 1 for the quantity module to use. `x` and `z` are the opposite case: `x` stands for `cs`
+(Allen, p. 45), and `z` is the voiced fricative [z] taken from Greek, pronounced double in
+intervocalic position and always making position there while remaining single initially (Allen,
+pp. 45-46). The syllable before either is closed and the letter stays in the leftmost syllable
+without the spelling being touched — `lax|is`, `gāz|a`. `x` stands for `k` in the coda and `s` in
+the onset of the next syllable, so it stays in the leftmost syllable and is never offered as an
+onset; medial `z` is never offered as an onset either, while a word-initial `z` remains a single
+onset from the inventory. Gold reads both letter-wise and mostly open, `x` 8,940 against 3,331, so
+this is where the analyser departs from the annotation on purpose; §7 records the departure and §10
+what it costs.
 
 **The intervocalic `i`.** A single consonantal `i` written between vowels stands for a double
 consonant, so the syllable before it is closed: `ai|io`, `mai|ior`, `Troi|ia`, `ei|ius`, `hu|ius`
@@ -466,15 +469,15 @@ about Latin; it produces a lattice with a note and is counted in its own stratum
 This is only safe because the corpus was measured. Had elision changed divisions, the word
 lattice would have been the wrong unit and M1 would have had to compose across boundaries now.
 
-**Deferred within the scope of division.** Nothing. `x` and `z` stand for two consonants each,
-`cs` and `dz` (Allen, p. 45), so the syllable before them is closed and they are divided as if the
-two consonants were written: `lax|is`, not `la|xis`, and `gāz|a`. `x` is never offered as an onset
-in the orthography: its `k` closes the syllable before and its `s` opens the next. The spelling is
-not rewritten, because phonetic conversion is a stage of its own and division only needs to know
-how many consonants are present. Gold reads x letter-wise, putting `x` with the following syllable
-8,940 times against 3,331, so this is the one place where the analyser knowingly departs from the
-annotation: the corpus reading is not offered for x (the gold reading for `z` stays at cost 1), and
-the effect on top-1 is in §10.
+**Deferred within the scope of division.** Nothing. `x` stands for `cs` (Allen, p. 45), and `z` is
+the voiced fricative [z], double in intervocalic position and single initially (Allen, pp. 45-46),
+so the syllable before medial `x` or `z` is closed and they are divided as the two sounds they stand
+for without rewriting the letters: `lax|is`, not `la|xis`, and `gāz|a`, not `gā|za`. `x` and medial
+`z` are never offered as onsets in the orthography; a word-initial `z` remains a single onset. The
+spelling is not rewritten, because phonetic conversion is a stage of its own and division only needs
+to know how many consonants are present. Gold reads both letter-wise, putting `x` with the following
+syllable 8,940 times against 3,331 and `z` in all 149 cases, so this is where the analyser knowingly
+departs from the annotation: neither medial reading is offered, and the effect on top-1 is in §10.
 
 ## 8. Failure modes
 

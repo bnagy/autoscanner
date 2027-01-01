@@ -185,11 +185,12 @@ def test_a_doubled_letter_reaches_no_further_back_than_a_single_one(
 
     A word-initial `z` opens a syllable once and leaves the `a` before it light, which is what the
     corpus does in all twelve tokens it attests where that vowel is short. `x` stands for k in the
-    coda and s in the onset of the next syllable, so it weighs the syllable before it heavy in the
-    coda and, if it appears in a following onset, there too; orthography never offers that onset.
-    The `sp` of `spēs` is two written consonants and the corpus weighs the syllable before it heavy
-    in ten of twenty-five. A word-final consonant still closes the syllable with either, since `n`
-    and the `z` after it are two consonants between them.
+    coda and s in the onset of the next syllable, and medial `z` is pronounced double; both weigh
+    the syllable before them heavy in the coda, and an `x` in a following onset would count two;
+    orthography never offers either a medial onset. The `sp` of `spēs` is two written consonants and
+    the corpus weighs the syllable before it heavy in ten of twenty-five. A word-final consonant
+    still closes the syllable with either, since `n` and the `z` after it are two consonants between
+    them.
     """
     short = Nucleus(
         letters='a',
@@ -212,6 +213,9 @@ def test_a_doubled_letter_reaches_no_further_back_than_a_single_one(
         Weight.LONG
     ]
     assert [weight for weight, _, _ in weight_options(short, 'x', '', False, position)] == [
+        Weight.LONG
+    ]
+    assert [weight for weight, _, _ in weight_options(short, 'z', '', False, position)] == [
         Weight.LONG
     ]
     for onset in ('z', 'x', 'st', 'sp', 'sc', 'str', 'pr'):
