@@ -87,7 +87,7 @@ LOCKED: tuple[Locked, ...] = (
     Locked(
         'aeneid',
         Figures(
-            digest='9fa760b1a5bc5c8246b0510fbae0c8e6a93f4328f36c04778c142b2223a91f61',
+            digest='cc0bc6c602d9b4523aa8a02befb27380555dbc22aa57b0462f70bb23365771f5',
             lines=9896,
             status={'ok': 9814, 'hypermetric': 24, 'partial': 58},
             gold=9867,
@@ -115,7 +115,7 @@ LOCKED: tuple[Locked, ...] = (
     Locked(
         'satires',
         Figures(
-            digest='36e4092602f2f28376f3705a101d15f54cf87c49a8b0765304d95006ee2e8e08',
+            digest='19510ee13e66f669a25871a1573bd5236c93924f79974a07dc27e67ce84ce1e0',
             lines=3878,
             status={'ok': 3876, 'unscannable': 1, 'partial': 1},
             gold=3867,
@@ -284,6 +284,21 @@ def test_ierit_keeps_its_trisyllable_reading() -> None:
             assert word['weights'] == 'wwS'
             return
     pytest.fail('Aeneid 7.223 is missing from the scan')
+
+
+def test_sonaturum_uses_its_derived_future_participle_lengths() -> None:
+    """Sermones 1.4.44 reads `sonaturum` as `wSSS` from the attested `sonātūrus` stem."""
+    path = scan_of('sermones')
+    if not path.exists():
+        pytest.skip(f'no scan at {path}, so there is nothing to hold to the lock')
+    for raw in path.open(encoding='utf-8'):
+        record = json.loads(raw)
+        for word in record['words']:
+            if word['text'].rstrip(',') == 'sonaturum':
+                assert word['syllables'] == 'so|na|tu|rum'
+                assert word['weights'] == 'wSSS'
+                return
+    pytest.fail('sonaturum is missing from the Sermones scan')
 
 
 def test_no_scan_prints_a_consonant_before_a_consonantal_u() -> None:
