@@ -61,7 +61,6 @@ from lattice import (
     _runs,
     _silence,
     _silence_owed,
-    _spelt_consonant,
     _text,
     _texts,
     _vowel_slots,
@@ -543,38 +542,12 @@ def _reading_slots(word: NormalisedWord, consonants: frozenset[int] = frozenset(
     ]
 
 
-def _written_consonant(word: NormalisedWord, index: int) -> bool:
-    """Return whether a word's letter is written or shaped as a consonantal `i` or `u`.
-
-    The corpus prints most consonantal `i` and `u` as `j` and `v`, and an initial `i` or `u`
-    before another vowel has the shape of a glide. A medial printed `i` or `u` before a vowel is
-    not called consonantal here: in `justitia` and `tenui` those letters are nuclei.
-
-    Args:
-        word: The normalised word.
-        index: The letter position in the normalised word.
-
-    Returns:
-        True when the letter is printed `j` or `v`, or is a word-initial `i` or `u` before a vowel.
-    """
-    letters = word.normalised
-    if index < len(word.letters) and word.letters[index].source.lower() in ('j', 'v'):
-        return True
-    return (
-        index == 0
-        and len(letters) > 1
-        and letters[0] in ('i', 'u')
-        and letters[1] in VOWELS
-    )
-
-
 def _consonantal_slots(word: NormalisedWord, division: Division) -> frozenset[int]:
     """Return the reading-slot positions a division makes consonantal.
 
-    A lexicon reading states one slot for every written vowel letter, including `i` and `u` even
-    when the division makes one a consonant. Those slots belong to no nucleus and must be ignored
-    when the reading is tested against the division, but only for letters written or shaped as
-    consonants: a printed medial `i` or `u` before a vowel is a nucleus in its own right.
+    This is used when a lexicon reading has already omitted consonantal slots: its lengths line
+    up with the nuclei the division states. A reading that states one length per vowel letter is
+    aligned directly so that a stated length on a consonant role still rejects the division.
 
     Args:
         word: The normalised word.
@@ -588,14 +561,72 @@ def _consonantal_slots(word: NormalisedWord, division: Division) -> frozenset[in
         position
         for position, index in enumerate(_reading_slots(word))
         if division.roles[index] in ('consonant', 'single')
-        and _written_consonant(word, index)
     )
+
+
+def _scansion_cuts(
+    syllables: tuple[str, ...],
+    word: NormalisedWord,
+    available: Sequence[Division],
+) -> tuple[int, ...] | None:
+    """Return the lattice boundaries that realize a mined name scansion.
+
+    A mined scansion records the corpus's normalized syllable text. A syllable beginning with `i`
+    followed by a vowel can therefore be gold's `jus` or `ius`; the phonotactic lattice decides
+    which, and the consonant reading of an intervocalic `i` closes the previous syllable, so its
+    boundary falls after the `i` rather than before it. A single-letter `i` syllable or a stated
+    vocalic exception keeps the mined boundary.
+
+    Args:
+        syllables: The variant's normalized syllables.
+        word: The normalised name form.
+        available: The divisions the lattice offers for the word.
+
+    Returns:
+        The boundaries of the lattice division for the variant, or None when the syllables do not
+        describe the word.
+    """
+    raw = cuts_of('|'.join(syllables), word.normalised)
+    if raw is None:
+        return None
+    letters = word.normalised
+    pattern = roles(word)
+    shifted = list(raw)
+    shifted_positions: list[int] = []
+    for position, cut in enumerate(raw):
+        if cut <= 0 or cut >= len(letters):
+            continue
+        if letters[cut] != 'i' or pattern[cut] != 'ambiguous':
+            continue
+        if letters[cut - 1] not in VOWELS or cut + 1 >= len(letters):
+            continue
+        if letters[cut + 1] not in VOWELS:
+            continue
+        following = raw[position + 1] if position + 1 < len(raw) else len(letters)
+        if following == cut + 1:
+            continue
+        shifted[position] = cut + 1
+        shifted_positions.append(cut)
+    canonical = tuple(shifted)
+    if canonical != raw and shifted_positions:
+        matches = [division for division in available if division.cuts == canonical]
+        if matches and all(
+            matches[0].roles[index] in ('consonant', 'single') for index in shifted_positions
+        ):
+            return canonical
+    return raw
 
 
 def _aligned_reading(
     reading: Evidence, word: NormalisedWord, division: Division
 ) -> tuple[tuple[int, Length], ...] | None:
-    """Return a reading's lengths aligned with the remaining vowels of a division.
+    """Return a reading's lengths aligned with the word's vowel letters.
+
+    A reading that states one length per vowel letter keeps all its slots, so a stated length on
+    a vowel that the division makes consonantal still rejects that division. The exception is a
+    word-initial `i` or `u` before a vowel, which is phonotactically a glide: the source's slot
+    for it cannot be evidence of a vowel. A reading that already omits consonantal slots is
+    aligned to the division's consonants.
 
     Args:
         reading: One lexicon reading of the form.
@@ -603,18 +634,30 @@ def _aligned_reading(
         division: The division whose roles select the alignment.
 
     Returns:
-        One ``(letter_index, length)`` pair per remaining vowel slot, or None when the reading's
-        slot count does not match the word under the division's consonantal slots.
+        One ``(letter_index, length)`` pair per non-initial-glide vowel letter, or None when the
+        reading's slot count fits neither convention.
     """
     slots = _reading_slots(word)
-    skipped = _consonantal_slots(word, division)
-    kept_slots = [index for position, index in enumerate(slots) if position not in skipped]
+    letters = word.normalised
+    initial_glide = frozenset(
+        position
+        for position, index in enumerate(slots)
+        if index == 0
+        and len(letters) > 1
+        and letters[0] in ('i', 'u')
+        and letters[1] in VOWELS
+        and division.roles[index] in ('consonant', 'single')
+    )
     lengths = reading.lengths
     if len(lengths) == len(slots):
-        lengths = tuple(
-            length for position, length in enumerate(lengths) if position not in skipped
+        return tuple(
+            (index, length)
+            for position, (index, length) in enumerate(zip(slots, lengths, strict=True))
+            if position not in initial_glide
         )
-    elif len(lengths) != len(kept_slots):
+    skipped = _consonantal_slots(word, division) | initial_glide
+    kept_slots = [index for position, index in enumerate(slots) if position not in skipped]
+    if len(lengths) != len(kept_slots):
         return None
     return tuple(zip(kept_slots, lengths, strict=True))
 
@@ -886,8 +929,6 @@ class Reader:
             weight_evidence_list.extend(
                 self.weight_source.readings(word.normalised)  # type: ignore[attr-defined]
             )
-        if scansion is not None:
-            weight_evidence_list.extend(scansion.weight_readings(word.normalised))
         evidence = word_evidence
         out: list[Reading] = []
         lattice = divisions(
@@ -915,19 +956,19 @@ class Reader:
             )
         ]
         scansion_divisions: set[int] = set()
+        scansion_cuts: tuple[tuple[int, ...] | None, ...] = ()
         if scansion is not None:
-            attested: set[tuple[int, ...]] = set()
-            for variant in scansion.variants:
-                cut = cuts_of('|'.join(variant[0]), word.normalised)
-                if cut is not None:
-                    attested.add(cut)
-            # The scansion states the division as well as the weights. A division of the same
-            # span is stated whether the engine reads its first letter as a nucleus (`ia`) or a
-            # glide onset (`ja`), so the role a division gives that letter does not change what
-            # the scansion is worth.
+            scansion_cuts = tuple(
+                _scansion_cuts(tuple(syllables), word, available)
+                for syllables, _, _ in scansion.variants
+            )
+            attested = {cut for cut in scansion_cuts if cut is not None}
+            # The scansion states the division as well as the weights, and `_scansion_cuts` maps
+            # its normalized syllables to the lattice reading of an intervocalic i.
             scansion_divisions = {
                 id(division) for division in available if division.cuts in attested
             }
+            weight_evidence_list.extend(scansion.weight_readings(word.normalised, scansion_cuts))
         for division in available:
             hits = [
                 reading for reading in evidence if _reading_matches(reading, word, division)
@@ -966,13 +1007,13 @@ class Reader:
             # The corpus's scansion states the division, so its boundaries are the ones the
             # corpus uses; a division that moves one pays what a division that moves a
             # lexicon's boundaries pays.
-            recorded = scansion.cuts(word.normalised)
+            recorded = scansion_cuts[0] if scansion_cuts else None
         elif counted is not None and counted.share >= 0.9:
             # Every division a name entry holds is one the corpus uses, so none of them is a
             # deviation to be charged: the entry's own readings carry the evidence.
             recorded = cuts_of(counted.division, word.normalised)
         owed = _silence_owed(word, lattice, view, self.position, stems=self.stems)
-        opens = opens_consonantally(word.normalised) or _spelt_consonant(word)
+        opens = opens_consonantally(word.normalised)
         variants: list[frozenset[int]] = [hard]
         if opens:
             # The letter may be the consonant it usually is, and then it heads the first

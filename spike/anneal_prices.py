@@ -61,7 +61,7 @@ than restarting from its best.
 Run it from the repository root:
 
     /Users/ben/venv/py314/bin/python spike/anneal_prices.py --hours 6 --batch 6 \\
-        --out artefacts/anneal/run6
+        --out artefacts/anneal/run7
 """
 
 from __future__ import annotations

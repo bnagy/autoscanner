@@ -153,13 +153,11 @@ class Token:
 
 
 def opens_consonantally(letters: str) -> bool:
-    """Return whether a word begins with the consonant an `i` or `u` usually is.
+    """Return whether a word begins with the consonant an `i` or `u` before a vowel is.
 
-    A word-initial `u` before a vowel is a consonant whatever the vowel: `uir`, `uae`,
-    `uocibus`, `uulgus`. A word-initial `i` is a consonant before `a`, `o` and `u` — `iam`,
-    `iocus`, `ius` — but before `e` and `i` it is a vowel, which is the shape of the verbs of
-    `eo` and `ire`: `ierit` is *i-e-rit*, `iit` is *i-it*. Consonantal `ie-` is rare enough to
-    be left to the line rather than assumed.
+    The printed `j` and `v` are not evidence here: a word-initial `i` or `u` before a vowel has
+    the phonotactic shape of a glide, so `iam`, `iecur`, `iocus`, `ius`, `uir`, `uae`, `uocibus`
+    and `uulgus` all begin with a consonant whichever spelling the text uses.
 
     Args:
         letters: The word's normalised letters.
@@ -170,29 +168,7 @@ def opens_consonantally(letters: str) -> bool:
     if len(letters) < 2:
         return False
     first, second = letters[0], letters[1]
-    if second not in VOWELS:
-        return False
-    if first == 'u':
-        return True
-    return first == 'i' and second in 'aou'
-
-
-def _spelt_consonant(word: NormalisedWord) -> bool:
-    """Return whether the corpus spells the word's first letter as a consonant.
-
-    The corpus prints `j` for a consonantal `i` and `v` for a consonantal `u` (`jam` 9,591 times
-    against `iam` 31, measured 2026-12-12), so a word so printed begins with a consonant whatever
-    its first letter normalises to. The rules for an `i`-spelled word cannot see this: `jējūnae`
-    normalises to `ieiiunae`, whose first letter before `e` is a vowel by the shape of the verbs of
-    `eo` and `ire`, and that reading offers an elision before a consonant and a syllable too many.
-
-    Args:
-        word: The normalised word, whose letters keep the printed character.
-
-    Returns:
-        True when the first printed letter is `j` or `v`.
-    """
-    return bool(word.letters) and word.letters[0].source.lower() in ('j', 'v')
+    return first in ('i', 'u') and second in VOWELS
 
 
 def onset_of(letters: str, hard: bool = False) -> str:
@@ -205,8 +181,8 @@ def onset_of(letters: str, hard: bool = False) -> str:
 
     Args:
         letters: The word's normalised letters.
-        hard: Whether the corpus spelled the first letter as a consonant, which settles the letter
-            the rules for `i` and `u` would otherwise have to guess at.
+        hard: Whether the caller has settled that the first letter is a consonant, which overrides
+            the rules for `i` and `u`.
 
     Returns:
         The leading consonants, possibly empty, with the ``u`` of ``qu`` counted as one.
@@ -246,7 +222,7 @@ def token_of(text: str, profiles: OrthographyProfiles) -> Token:
     """
     word = normalise(text, profiles.for_text(text))
     letters = word.normalised
-    onset = onset_of(letters, hard=_spelt_consonant(word))
+    onset = onset_of(letters)
     return Token(
         text=text,
         letters=letters,

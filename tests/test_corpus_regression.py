@@ -87,27 +87,27 @@ LOCKED: tuple[Locked, ...] = (
     Locked(
         'aeneid',
         Figures(
-            digest='1ad03f2bd6ce5747b27d7e925cd870cdd2ad866b99c04221a76b84b8677a56b9',
+            digest='c02b86eeb055c668d947c242b668a61eede69de715b1a4112d0f7123dda80afa',
             lines=9896,
             status={'ok': 9814, 'hypermetric': 24, 'partial': 58},
-            gold=9873,
+            gold=9866,
             ped_lines=9840,
-            ped_agree=9780,
+            ped_agree=9773,
             cells={
-                'both': 9776,
-                'gold': 105,
+                'both': 9769,
+                'gold': 110,
                 'ped': 4,
-                'error': 10,
+                'error': 12,
                 'quarrel': 1,
-                'forgiven': 8,
+                'forgiven': 13,
             },
             pedecerto={
                 'words': 63183,
-                'agree': 143370,
+                'agree': 143394,
                 'disagree': 25,
-                'count_mismatch': 227,
+                'count_mismatch': 220,
                 'elision_both': 5274,
-                'elision_ours_only': 19,
+                'elision_ours_only': 12,
                 'elision_ped_only': 9,
             },
         ),
@@ -115,19 +115,19 @@ LOCKED: tuple[Locked, ...] = (
     Locked(
         'satires',
         Figures(
-            digest='886980f8f9524e66de25c2fccc04bc97b607d93f6a9df453aef50d4a6969d663',
+            digest='d302d48246c3cc7ce84e324d4226d60ec522d6a219504def0ea69634a13c2f9a',
             lines=3878,
             status={'ok': 3876, 'unscannable': 1, 'partial': 1},
-            gold=3868,
+            gold=3867,
             ped_lines=3833,
-            ped_agree=3217,
+            ped_agree=3216,
             cells={
-                'both': 3216,
-                'gold': 656,
+                'both': 3215,
+                'gold': 657,
                 'ped': 1,
                 'error': 3,
                 'quarrel': 2,
-                'forgiven': 4,
+                'forgiven': 5,
             },
             pedecerto={
                 'words': 20557,
@@ -249,13 +249,14 @@ def test_the_run_was_charged_the_prices_the_lock_states(locked: Locked) -> None:
 
 
 def test_the_two_epodes_lines_keep_the_cheaper_reading() -> None:
-    """A one-parse search is exact: these lines keep the cheaper printed-`j` reading.
+    """A one-parse search is exact: these lines keep the cheaper reading.
 
-    Epodes 5.29 and 10.17 were the two lines where a scan from before the printed `j` and `v`
-    handling was read beside the current one, and the earlier run's three-syllable `Veja` and
-    six-syllable `hejulatio` looked like a one-parse search missing a cheaper line. The memo key
-    carries the boundary state and the word ends, so one continuation reaches the same future as
-    any other and the cheaper reading is the one chosen; the two lines hold that in the scan.
+    Epodes 5.29 and 10.17 were the two lines where a scan from before the spelling-neutral
+    reading alignment was read beside the current one, and the earlier run's three-syllable
+    `Veja` and six-syllable `hejulatio` looked like a one-parse search missing a cheaper line.
+    The memo key carries the boundary state and the word ends, so one continuation reaches the
+    same future as any other and the cheaper reading is the one chosen; the two lines hold that
+    in the scan.
     """
     path = scan_of('epodes')
     if not path.exists():
@@ -266,7 +267,7 @@ def test_the_two_epodes_lines_keep_the_cheaper_reading() -> None:
         for word in record['words']
         if word['text'] in ('Veja', 'hejulatio')
     }
-    assert readings['Veja'] == (16, 'Sw')
+    assert readings['Veja'] == (3, 'Sw')
     assert readings['hejulatio'] == (13, 'SwSwS')
 
 

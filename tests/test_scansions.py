@@ -84,6 +84,21 @@ def test_the_division_is_read_off_the_entry() -> None:
     assert entry.weight_readings('nereides')[0].cuts == (2, 4, 5)
 
 
+def test_a_lattice_cut_list_overrides_the_mined_boundaries() -> None:
+    """The reader may supply the phonotactic boundaries for the same syllables."""
+    entry = Scansion(
+        key='pactumeius',
+        variants=((('pac', 'tu', 'me', 'ius'), 'SwS', 1),),
+        tokens=1,
+        share=1.0,
+    )
+    reading = entry.weight_readings('pactumeius', cuts=((3, 5, 8),))[0]
+    assert reading.cuts == (3, 5, 8)
+    assert reading.weights == (Weight.LONG, Weight.SHORT, Weight.LONG, Weight.UNKNOWN)
+    with pytest.raises(ValueError, match='cut lists'):
+        entry.weight_readings('pactumeius', cuts=())
+
+
 def test_a_form_with_an_unknown_mark_states_no_weight_reading() -> None:
     """A malformed mark cannot become a weight the corpus did not state."""
     entry = Scansion(

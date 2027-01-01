@@ -26,7 +26,7 @@ import hashlib
 import json
 import unicodedata
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -451,7 +451,11 @@ class Scansion:
         """
         return cuts_of('|'.join(self.syllables), letters)
 
-    def weight_readings(self, letters: str) -> tuple[WeightReading, ...]:
+    def weight_readings(
+        self,
+        letters: str,
+        cuts: Sequence[tuple[int, ...] | None] | None = None,
+    ) -> tuple[WeightReading, ...]:
         """Return one weight reading per attested division, the commonest division first.
 
         A form the corpus scans two ways is offered both, because the line may need either: `Pelei`
@@ -463,14 +467,25 @@ class Scansion:
 
         Args:
             letters: The word's normalised letters.
+            cuts: Optional lattice boundaries, one per variant, for a phonotactic reading of the
+                same syllables; None reads the boundaries off the mined syllables.
 
         Returns:
             The weight readings, in the order the corpus attests them.
+
+        Raises:
+            ValueError: If *cuts* is given and does not have one entry per variant.
         """
+        if cuts is not None and len(cuts) != len(self.variants):
+            raise ValueError(f'{self.key}: {len(cuts)} cut lists for {len(self.variants)} variants')
         out: list[WeightReading] = []
-        for syllables, weights, _ in self.variants:
-            cuts = cuts_of('|'.join(syllables), letters)
-            if cuts is None or len(weights) != len(syllables) - 1:
+        for index, (syllables, weights, _) in enumerate(self.variants):
+            variant_cuts = (
+                cuts[index]
+                if cuts is not None
+                else cuts_of('|'.join(syllables), letters)
+            )
+            if variant_cuts is None or len(weights) != len(syllables) - 1:
                 continue
             marks: list[Weight] = []
             for mark in weights:
@@ -497,7 +512,7 @@ class Scansion:
                     # Pē|lei in the verse that needs two syllables, and a standard that always
                     # won would break it.
                     cost=SCANSION_COST if self.share >= 0.9 else 0,
-                    cuts=cuts,
+                    cuts=variant_cuts,
                 )
             )
         return tuple(out)

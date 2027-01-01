@@ -1,4 +1,4 @@
-"""A word-initial `i` or `u` read as a consonant skips its lexicon slot."""
+"""Word-initial glides skip lexicon slots; medial stated lengths constrain roles."""
 
 from __future__ import annotations
 
@@ -87,8 +87,8 @@ def test_a_consonantal_initial_i_still_matches_the_reading_filter() -> None:
     assert reader._reading_matches(reading, word, division)
 
 
-def test_a_medial_consonantal_i_or_u_slot_is_skipped_too() -> None:
-    """A medial `i` written `j` does not carry a stated reading length."""
+def test_a_medial_consonantal_i_or_u_slot_is_not_ignored() -> None:
+    """A stated vowel length on a medial consonant role rejects that division."""
     profiles = OrthographyProfiles(
         latin=load_profile(KB_ROOT / 'orthography' / 'classical.toml'),
         greek=load_profile(KB_ROOT / 'orthography' / 'greek.toml'),
@@ -107,8 +107,8 @@ def test_a_medial_consonantal_i_or_u_slot_is_skipped_too() -> None:
         tags=('participle+passive+perfect',),
         lengths=(Length.SHORT, Length.SHORT, Length.SHORT, Length.SHORT),
     )
-    assert reader._reading_fits(reading, word, division)
-    assert reader._reading_matches(reading, word, division)
+    assert not reader._reading_fits(reading, word, division)
+    assert not reader._reading_matches(reading, word, division)
 
 
 def test_the_quantity_miner_indexes_vowel_slots_not_syllables() -> None:

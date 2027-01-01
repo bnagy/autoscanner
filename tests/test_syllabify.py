@@ -220,8 +220,8 @@ def test_the_spelling_does_not_change_the_lattice(
 
     The corpus prints `v` for a consonantal `u` and `j` for a consonantal `i`, and a division may
     still read the letter as a nucleus — gold divides `silvae` `si|lu|ae` at Epodes 13.2 — so the
-    lattice offers both readings whatever the spelling, and the printed letter settles only what a
-    word begins with, which is where an elision stands.
+    lattice offers both readings whatever the spelling. The printed letter settles nothing,
+    including what a word begins with.
     """
     other = 'siluae' if spelling == 'silvae' else 'silvae'
     one = divisions(normalise(spelling, profile), profile, rules)
