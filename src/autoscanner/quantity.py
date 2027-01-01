@@ -195,7 +195,10 @@ class PositionRules:
             if char == 'h' and not self.h_makes_position:
                 index += 1
                 continue
-            total += self.doubles.get(char, 1) if char == 'x' else 1
+            if char == 'x':
+                total += self.doubles.get(char, 2)
+            else:
+                total += 1
             index += 1
         return total
 

@@ -91,10 +91,9 @@ def _onset_count(text: str, *, word_initial: bool = False) -> int:
     Returns:
         The number of consonants that open it, with `x` and medial `z` counting as two.
     """
-    onset = mining.onset_of(mining.letters(text))
     if word_initial:
-        return sum(1 for char in onset)
-    return sum(2 if char in 'xz' else 1 for char in onset)
+        return mining.onset_count(text)
+    return sum(2 if char in 'xz' else 1 for char in mining.onset_of(mining.letters(text)))
 
 
 def mine(artefact: Path, exclude: tuple[str, str] | None) -> tuple[collections.Counter, int]:

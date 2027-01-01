@@ -20,7 +20,7 @@ import re
 import sqlite3
 import unicodedata
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -137,6 +137,37 @@ def key_of(text: str) -> str:
     return ''.join({'v': 'u', 'j': 'i'}.get(char, char) for char in plain)
 
 
+def _marked_slots(text: str) -> Iterator[tuple[str, list[str]]]:
+    """Yield each letter that occupies a vowel slot with its combining marks.
+
+    The `u` of `qu` is not a vowel slot and is skipped, exactly as the analyser counts. A printed
+    `v` or `j` is kept because it folds to a vowel letter whose slot carries no evidence of its own.
+
+    Args:
+        text: A form or headword as printed.
+
+    Yields:
+        One ``(letter, combining_marks)`` pair per vowel slot, in order.
+    """
+    decomposed = unicodedata.normalize('NFD', text.lower())
+    previous = ''
+    index = 0
+    while index < len(decomposed):
+        char = decomposed[index]
+        index += 1
+        marks: list[str] = []
+        while index < len(decomposed) and unicodedata.combining(decomposed[index]):
+            marks.append(decomposed[index])
+            index += 1
+        if not char.isalpha():
+            continue
+        if char in 'vj' or (
+            char in 'aeiouy' and not (char == 'u' and previous == 'q')
+        ):
+            yield char, marks
+        previous = char
+
+
 def form_lengths(form: str) -> tuple[str, ...]:
     """Return one length per vowel letter of *form*, as its marks state it.
 
@@ -151,30 +182,17 @@ def form_lengths(form: str) -> tuple[str, ...]:
         ``long``, ``short`` or ``unk`` for each vowel letter, in order.
     """
     out: list[str] = []
-    decomposed = unicodedata.normalize('NFD', form.lower())
-    previous = ''
-    index = 0
-    while index < len(decomposed):
-        char = decomposed[index]
-        index += 1
-        marks: list[str] = []
-        while index < len(decomposed) and unicodedata.combining(decomposed[index]):
-            marks.append(decomposed[index])
-            index += 1
-        if not char.isalpha():
-            continue
+    for char, marks in _marked_slots(form):
         if char in 'vj':
             # A printed consonant folds to a vowel letter, and the slot it leaves carries no
             # evidence of its own: the division decides whether it is a nucleus.
             out.append('unk')
-        elif char in 'aeiouy' and not (char == 'u' and previous == 'q'):
-            if MACRON in marks and BREVE in marks:
-                out.append('unk')
-            elif BREVE in marks:
-                out.append('short')
-            else:
-                out.append('long' if MACRON in marks else 'short')
-        previous = char
+        elif MACRON in marks and BREVE in marks:
+            out.append('unk')
+        elif BREVE in marks:
+            out.append('short')
+        else:
+            out.append('long' if MACRON in marks else 'short')
     return tuple(out)
 
 
@@ -191,28 +209,15 @@ def lewis_short_lengths(headword: str) -> tuple[str, ...]:
         ``long``, ``short`` or ``unk`` for each vowel letter, in order.
     """
     out: list[str] = []
-    decomposed = unicodedata.normalize('NFD', headword.lower())
-    previous = ''
-    index = 0
-    while index < len(decomposed):
-        char = decomposed[index]
-        index += 1
-        marks: list[str] = []
-        while index < len(decomposed) and unicodedata.combining(decomposed[index]):
-            marks.append(decomposed[index])
-            index += 1
-        if not char.isalpha():
-            continue
+    for char, marks in _marked_slots(headword):
         if char in 'vj':
             out.append('unk')
-        elif char in 'aeiouy' and not (char == 'u' and previous == 'q'):
-            if MACRON in marks and BREVE not in marks:
-                out.append('long')
-            elif BREVE in marks and MACRON not in marks:
-                out.append('short')
-            else:
-                out.append('unk')
-        previous = char
+        elif MACRON in marks and BREVE not in marks:
+            out.append('long')
+        elif BREVE in marks and MACRON not in marks:
+            out.append('short')
+        else:
+            out.append('unk')
     return tuple(out)
 
 
