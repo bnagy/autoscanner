@@ -92,7 +92,8 @@ def pair_cost(token: Token, option: Option, nuclei: Nuclei) -> int:
     the pair's weight is charged against the share of the corpus that weighs it the other way. A
     pair with a `v` or `j` in it is not a pair of vowels, because the division that printed one
     read it as a consonant, and a `u` the division read as a consonant is printed `v` by the same
-    rule; the `u` of `qu` keeps its spelling and is skipped by the letter before it.
+    rule; the `u` of `qu` and the `u` of the labiovelar `ngu` keep their spelling and are skipped
+    by the letters before them.
 
     Args:
         token: The word as printed.
@@ -122,8 +123,20 @@ def pair_cost(token: Token, option: Option, nuclei: Nuclei) -> int:
             if pair[0] not in VOWELS or pair[1] not in VOWELS:
                 continue
             absolute = offset + place
-            if pair[0] == 'u' and absolute and letters[absolute - 1] == 'q':
-                continue
+            if pair[0] == 'u' and absolute:
+                before = letters[absolute - 1]
+                if before == 'q':
+                    continue
+                if (
+                    before == 'g'
+                    and absolute >= 2
+                    and letters[absolute - 2] == 'n'
+                    and absolute + 1 < len(letters)
+                    and letters[absolute + 1] in VOWELS
+                ):
+                    # The `u` of the labiovelar `ngu` is the onset's +round feature, not a vowel
+                    # that forms a pair with the nucleus after it.
+                    continue
             final = index == last and place + 2 == len(spelt) and option.elision is None
             if final and 'correption' in option.rules:
                 # A shortened final diphthong is the hiatus licence, not a light reading of the

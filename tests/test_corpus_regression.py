@@ -87,7 +87,7 @@ LOCKED: tuple[Locked, ...] = (
     Locked(
         'aeneid',
         Figures(
-            digest='cc0bc6c602d9b4523aa8a02befb27380555dbc22aa57b0462f70bb23365771f5',
+            digest='52e4c202f3f9b2592dc2c21bb142b94bfcdae2b8d61fad00dc276dc1cf27dac7',
             lines=9896,
             status={'ok': 9814, 'hypermetric': 24, 'partial': 58},
             gold=9867,
@@ -115,7 +115,7 @@ LOCKED: tuple[Locked, ...] = (
     Locked(
         'satires',
         Figures(
-            digest='19510ee13e66f669a25871a1573bd5236c93924f79974a07dc27e67ce84ce1e0',
+            digest='1a49f37053ef3a6d9308c8e1431ef3b4549fedf9f1097c470eb13a4aeb9b575e',
             lines=3878,
             status={'ok': 3876, 'unscannable': 1, 'partial': 1},
             gold=3867,
@@ -299,6 +299,22 @@ def test_sonaturum_uses_its_derived_future_participle_lengths() -> None:
                 assert word['weights'] == 'wSSS'
                 return
     pytest.fail('sonaturum is missing from the Sermones scan')
+
+
+def test_lingua_uses_the_labovelar_gu_onset() -> None:
+    """Epistulae 1.1.57 reads `lingua` as `lin|gua` with a light final `a`, not a `ua` pair."""
+    path = scan_of('epistulae')
+    if not path.exists():
+        pytest.skip(f'no scan at {path}, so there is nothing to hold to the lock')
+    for raw in path.open(encoding='utf-8'):
+        record = json.loads(raw)
+        if str(record.get('book')) != '1' or str(record.get('line')) != '57':
+            continue
+        word = next(word for word in record['words'] if word['text'].rstrip(',') == 'lingua')
+        assert word['syllables'] == 'lin|gua'
+        assert word['weights'] == 'Sw'
+        return
+    pytest.fail('Epistulae 1.1.57 is missing from the scan')
 
 
 def test_no_scan_prints_a_consonant_before_a_consonantal_u() -> None:
