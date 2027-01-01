@@ -97,6 +97,19 @@ def _pair_x(shape: str) -> frozenset[int]:
     return frozenset(int(value) for value in values)
 
 
+@cache
+def _metron_shapes() -> frozenset[str]:
+    """Return the shapes whose gap-report rows draw metron bars.
+
+    Returns:
+        The shape names enabled in the settings' ``metron`` table.
+    """
+    table = _settings().get('metron') or {}
+    if not isinstance(table, dict):
+        return frozenset()
+    return frozenset(str(name) for name, enabled in table.items() if bool(enabled))
+
+
 def gap_path(work: str) -> Path:
     """Return where a report about *work* is written.
 
@@ -229,10 +242,63 @@ def free_positions(shape: str, weights: str) -> frozenset[int]:
     return frozenset(free)
 
 
+def _bars_of(
+    columns: list[tuple[int | None, int | None]],
+    cells: tuple[Cell, ...],
+    metra: tuple[int, ...],
+) -> frozenset[int]:
+    """Return the columns after which the scan says its metra end.
+
+    The scan counts syllables rather than positions, so a metron ending after the fifth syllable
+    ends in the column where the fifth syllable stands; a syllable that is elided takes a column
+    but not a count. Only a line whose scan recorded metra has bars.
+
+    Args:
+        columns: The line's columns, as `_columns` built them.
+        cells: The scanner's cells, which say which columns an elision removed.
+        metra: The syllable count each metron ends after, as the record states it.
+
+    Returns:
+        The column indices after which a metron ends.
+    """
+    out: set[int] = set()
+    pending = iter(metra)
+    target = next(pending, None)
+    seen = 0
+    for index, column in enumerate(columns):
+        mine = column[0]
+        if mine is None or cells[mine].removed:
+            continue
+        seen += 1
+        if target is not None and seen == target:
+            out.add(index)
+            target = next(pending, None)
+    return frozenset(out)
+
+
+def _join(parts: list[str], bars: frozenset[int]) -> str:
+    """Return formatted row parts with a bar after each metron-ending column.
+
+    Args:
+        parts: One formatted cell per column.
+        bars: The column indices after which a metron ends.
+
+    Returns:
+        The joined row, with a trailing bar where the last column ends a metron.
+    """
+    out: list[str] = []
+    for index, part in enumerate(parts):
+        out.append(part)
+        if index in bars:
+            out.append('| ')
+    return ''.join(out).rstrip()
+
+
 def _shape_row(
     columns: list[tuple[int | None, int | None]],
     symbols: tuple[str, ...],
     width: int,
+    bars: frozenset[int] = frozenset(),
 ) -> str:
     """Return the aligned shape row for a line's columns.
 
@@ -240,6 +306,7 @@ def _shape_row(
         columns: The line's columns, as `_columns` built them.
         symbols: One template symbol per cell of the scanner's reading.
         width: The column width for this line.
+        bars: The column indices after which a metron ends.
 
     Returns:
         The row, with a blank where the scanner has no syllable in the column.
@@ -248,7 +315,7 @@ def _shape_row(
     for column in columns:
         index = column[0]
         out.append(f'{(symbols[index] if index is not None else ""):<{width}}')
-    return ''.join(out).rstrip()
+    return _join(out, bars)
 
 
 @dataclass(frozen=True, slots=True)
@@ -288,6 +355,8 @@ class Record:
     evidence: tuple[str, ...] = ()
     meter: str = ''
     shape: str = ''
+    metra: tuple[int, ...] = ()
+    alternatives: tuple[tuple[int, str], ...] = ()
 
 
 def _strip(text: str) -> str:
@@ -578,6 +647,7 @@ def _row(
     cells: tuple[Cell, ...],
     slot: int,
     width: int,
+    bars: frozenset[int] = frozenset(),
 ) -> tuple[str, str]:
     """Return one source's mark row and syllable row.
 
@@ -586,6 +656,7 @@ def _row(
         cells: The source's cells.
         slot: Which entry of each column this source occupies.
         width: The column width for this line.
+        bars: The column indices after which a metron ends.
 
     Returns:
         The row of marks and the row of syllables, with the source's gaps left blank.
@@ -600,7 +671,7 @@ def _row(
             continue
         marks.append(f'{cells[index].mark:<{width}}')
         texts.append(f'{cells[index].text:<{width}}')
-    return ''.join(marks).rstrip(), ''.join(texts).rstrip()
+    return _join(marks, bars), _join(texts, bars)
 
 
 def _column_state(mine: Cell | None, other: Cell | None) -> str:
@@ -635,6 +706,7 @@ def _diff(
     theirs: tuple[Cell, ...],
     slot: int,
     width: int,
+    bars: frozenset[int] = frozenset(),
 ) -> str:
     """Return a row saying where one source's marks differ from another's.
 
@@ -644,6 +716,7 @@ def _diff(
         theirs: The oracle's cells.
         slot: Which entry of each column the oracle occupies.
         width: The column width for this line.
+        bars: The column indices after which a metron ends.
 
     Returns:
         One character per column: ``=`` where they agree, ``!`` where they do not, and ``+`` or
@@ -654,7 +727,7 @@ def _diff(
         mine = ours[column[0]] if column[0] is not None else None
         other = theirs[column[slot]] if column[slot] is not None else None
         out.append(f'{_column_state(mine, other):<{width}}')
-    return ''.join(out).rstrip()
+    return _join(out, bars)
 
 
 def _running_counts(
@@ -1043,6 +1116,134 @@ def evidence_of(
     return tuple(out)
 
 
+def _metra_of(record: dict[str, object]) -> tuple[int, ...]:
+    """Return the syllable counts at which the scan says its metra end.
+
+    Args:
+        record: One line's record from the scanner's JSONL.
+
+    Returns:
+        One count per metron, or nothing when the record states none.
+    """
+    metra = record.get('metra')
+    if not isinstance(metra, list):
+        return ()
+    return tuple(int(end) for end in metra)
+
+
+def _alternatives_of(record: dict[str, object]) -> tuple[tuple[int, str], ...]:
+    """Return the chosen parse and its alternatives, with costs, for the block's footer.
+
+    Args:
+        record: One line's record from the scanner's JSONL.
+
+    Returns:
+        ``(cost, marks)`` pairs when the record kept alternatives, or nothing when it did not.
+    """
+    raw = record.get('alternatives')
+    if not isinstance(raw, list) or not raw:
+        return ()
+    out = [(int(record['cost']), str(record['marks']))]
+    for option in raw:
+        if isinstance(option, dict):
+            out.append((int(option['cost']), str(option['marks'])))
+    return tuple(out)
+
+
+def report_record(
+    record: dict[str, object],
+    line: Line,
+    *,
+    book: str,
+    number: str,
+    profiles: OrthographyProfiles,
+    counts: Counts | None,
+    names: Counts | None,
+    ped: tuple[Cell, ...] | None = None,
+    ped_removed: tuple[str, ...] = (),
+) -> Record:
+    """Return the report's record for one scanned line and its gold line.
+
+    Every gap report builds its block from this record, so the meter appends, and the evidence
+    rows, are the same for hexameter, elegiac and iambic scans.
+
+    Args:
+        record: One line's record from the scanner's JSONL.
+        line: Gold's line for the same verse.
+        book: The work or book the verse belongs to, as the block titles it.
+        number: The line number within the book.
+        profiles: The orthographies words are read in.
+        counts: The counts artefact the run read, or None.
+        names: The names artefact the run read, or None.
+        ped: Pedecerto's cells for a hexameter line, or None.
+        ped_removed: The figure labels pedecerto records apart from its pattern.
+
+    Returns:
+        The record `mismatches.render` lays out.
+    """
+    shape = str(record.get('shape') or shape_of(line.meter))
+    return Record(
+        book=book,
+        number=number,
+        text=' '.join(str(word['text']) for word in record['words']),
+        status=str(record['status']),
+        marks=str(record['marks']),
+        ours=ours_cells(record),
+        gold=gold_cells(line),
+        ped=ped,
+        ped_removed=ped_removed,
+        licences=tuple(record.get('licences') or ()),
+        evidence=evidence_of(record, profiles, counts, names),
+        meter=meter_of(record, line.meter),
+        shape=shape,
+        metra=_metra_of(record),
+        alternatives=_alternatives_of(record),
+    )
+
+
+def report_tables(
+    meta: dict[str, object],
+) -> tuple[OrthographyProfiles, Counts | None, Counts | None]:
+    """Return the orthographies and evidence tables a scan's metadata names.
+
+    Args:
+        meta: A scan's metadata.
+
+    Returns:
+        The orthography profiles, the counts table and the names table, each or None.
+    """
+    sources = meta.get('sources') or {}
+    assert isinstance(sources, dict)
+    counts = _load_counts(_as_path(sources.get('counts')))
+    names = _load_counts(_as_path(sources.get('names')))
+    profiles = OrthographyProfiles(
+        latin=load_profile(KB_ROOT / 'orthography' / 'classical.toml'),
+        greek=load_profile(KB_ROOT / 'orthography' / 'greek.toml'),
+    )
+    return profiles, counts, names
+
+
+def difference_kind(record: dict[str, object], line: Line) -> str:
+    """Return whether a line agrees with gold, differs in count, or differs in weight.
+
+    Args:
+        record: One line's record from the scanner's JSONL.
+        line: Gold's line for the same verse.
+
+    Returns:
+        ``agree``, ``count`` or ``weight``.
+    """
+    ours = ours_cells(record)
+    gold = gold_cells(line)
+    shape = str(record.get('shape') or shape_of(line.meter))
+    weights = ''.join(cell.mark for cell in ours if not cell.removed and cell.mark in ('S', 'w'))
+    if agrees(ours, gold, free_positions(shape, weights)):
+        return 'agree'
+    if _counted(ours) != _counted(gold):
+        return 'count'
+    return 'weight'
+
+
 
 
 def _counted(cells: tuple[Cell, ...]) -> int:
@@ -1116,6 +1317,11 @@ def render(record: Record) -> list[str]:
     )
     out.append(f'  line    {record.text}')
     columns = _columns(record.ours, record.gold)
+    bars = (
+        _bars_of(columns, record.ours, record.metra)
+        if record.metra and record.shape in _metron_shapes()
+        else frozenset()
+    )
     if record.shape:
         weights = ''.join(
             cell.mark for cell in record.ours if not cell.removed and cell.mark in ('S', 'w')
@@ -1125,17 +1331,17 @@ def render(record: Record) -> list[str]:
             next(fitted) if not cell.removed and cell.mark in ('S', 'w') else ' '
             for cell in record.ours
         )
-        out.append(f'  {"shape":<7} {_shape_row(columns, symbols, width)}')
+        out.append(f'  {"shape":<7} {_shape_row(columns, symbols, width, bars)}')
     if record.status == 'unscannable':
         out.append('  note    no parse exists; the cells below are each word\'s cheapest reading')
     for name, cells, slot in (('ours', record.ours, 0), ('gold', record.gold, 1)):
         if not cells:
             out.append(f'  {name:<7} (none)')
             continue
-        marks, texts = _row(columns, cells, slot, width)
+        marks, texts = _row(columns, cells, slot, width, bars)
         out.append(f'  {name:<7} {marks}')
         out.append(f'  {"":<7} {texts}')
-    out.append(f'  {"vs gold":<7} {_diff(columns, record.ours, record.gold, 1, width)}')
+    out.append(f'  {"vs gold":<7} {_diff(columns, record.ours, record.gold, 1, width, bars)}')
     if record.meter:
         out.append(f'  {"meter":<7} {record.meter}')
     out.extend(record.evidence)
@@ -1149,6 +1355,10 @@ def render(record: Record) -> list[str]:
         out.append('  licences ' + '  '.join(record.licences))
     if record.ped_removed:
         out.append('  figure  pedecerto ' + '  '.join(record.ped_removed))
+    if record.alternatives:
+        out.append('our parses:')
+        for rank, (cost, marks) in enumerate(record.alternatives, start=1):
+            out.append(f'   {rank}. cost {cost:3d}  {marks}')
     return out
 
 
@@ -1386,23 +1596,19 @@ def main(argv: list[str] | None = None) -> int:
     blocks = summary(counters, header, args.work)
     for record in chosen:
         key = (str(record['book']), str(record['line']))
-        cells = gold_cells(gold_lines[key])
         ped_here, ped_removed = ped_cells(ped.get(key, ()))
         blocks.extend(
             render(
-                Record(
+                report_record(
+                    record,
+                    gold_lines[key],
                     book=key[0],
                     number=key[1],
-                    text=' '.join(str(word['text']) for word in record['words']),
-                    status=str(record['status']),
-                    marks=str(record['marks']),
-                    ours=ours_cells(record),
-                    gold=cells,
+                    profiles=profiles,
+                    counts=counts,
+                    names=names,
                     ped=ped_here if key in ped else None,
                     ped_removed=ped_removed,
-                    licences=tuple(record.get('licences') or ()),
-                    evidence=evidence_of(record, profiles, counts, names),
-                    shape=str(record.get('shape') or shape_of(gold_lines[key].meter)),
                 )
             )
         )

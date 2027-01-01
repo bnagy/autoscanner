@@ -47,6 +47,7 @@ PRICES: dict[str, int] = {
     'JOIN_COST': 1,
     'LEMMA_SHARE_COST': 3,
     'NONIDENTICAL_H_SYNIZESIS_COST': 4,
+    'SAPPHIC_LIGHT_FOURTH_COST': 0,
     'SOFT_POSITION_COST': 0,
     'SPONDAIC_COST': 10,
     'SYNCOPATED_COST': 1000,
@@ -86,56 +87,56 @@ LOCKED: tuple[Locked, ...] = (
     Locked(
         'aeneid',
         Figures(
-            digest='2e4c2a2b98f45748b01558bafd1e0d7241191e5a6ba838996ff8da6e3561e23b',
+            digest='496ce7fb6259baa852aadd3ede4b7dc57e1b5d0c97eeb8abf1a5df6b63830538',
             lines=9896,
             status={'ok': 9814, 'hypermetric': 24, 'partial': 58},
-            gold=9873,
+            gold=9868,
             ped_lines=9840,
-            ped_agree=9784,
+            ped_agree=9775,
             cells={
-                'both': 9780,
-                'gold': 103,
+                'both': 9771,
+                'gold': 109,
                 'ped': 4,
-                'error': 8,
+                'error': 11,
                 'quarrel': 1,
-                'forgiven': 10,
+                'forgiven': 12,
             },
             pedecerto={
                 'words': 63183,
-                'agree': 143384,
-                'disagree': 18,
-                'count_mismatch': 224,
-                'elision_both': 5276,
-                'elision_ours_only': 19,
-                'elision_ped_only': 7,
+                'agree': 143400,
+                'disagree': 24,
+                'count_mismatch': 218,
+                'elision_both': 5275,
+                'elision_ours_only': 12,
+                'elision_ped_only': 8,
             },
         ),
     ),
     Locked(
         'satires',
         Figures(
-            digest='cadf5d71a338aad159a67adb768f6169c880c1859e7a2c7a28cdb0ebdaff0a25',
+            digest='7cba3695a7277f3b61f79579990e209bfcd014ee424c2e9dd4b7b108754142a2',
             lines=3878,
             status={'ok': 3876, 'unscannable': 1, 'partial': 1},
-            gold=3866,
+            gold=3867,
             ped_lines=3833,
-            ped_agree=3213,
+            ped_agree=3216,
             cells={
-                'both': 3213,
+                'both': 3215,
                 'gold': 657,
-                'ped': 0,
-                'error': 6,
+                'ped': 1,
+                'error': 3,
                 'quarrel': 2,
-                'forgiven': 4,
+                'forgiven': 5,
             },
             pedecerto={
                 'words': 20557,
-                'agree': 46649,
-                'disagree': 26,
-                'count_mismatch': 53,
-                'elision_both': 1122,
-                'elision_ours_only': 7,
-                'elision_ped_only': 5,
+                'agree': 46688,
+                'disagree': 18,
+                'count_mismatch': 41,
+                'elision_both': 1125,
+                'elision_ours_only': 3,
+                'elision_ped_only': 2,
             },
         ),
     ),
@@ -248,13 +249,14 @@ def test_the_run_was_charged_the_prices_the_lock_states(locked: Locked) -> None:
 
 
 def test_the_two_epodes_lines_keep_the_cheaper_reading() -> None:
-    """A one-parse search is exact: these lines keep the cheaper printed-`j` reading.
+    """A one-parse search is exact: these lines keep the cheaper reading.
 
-    Epodes 5.29 and 10.17 were the two lines where a scan from before the printed `j` and `v`
-    handling was read beside the current one, and the earlier run's three-syllable `Veja` and
-    six-syllable `hejulatio` looked like a one-parse search missing a cheaper line. The memo key
-    carries the boundary state and the word ends, so one continuation reaches the same future as
-    any other and the cheaper reading is the one chosen; the two lines hold that in the scan.
+    Epodes 5.29 and 10.17 were the two lines where a scan from before the spelling-neutral
+    reading alignment was read beside the current one, and the earlier run's three-syllable
+    `Veja` and six-syllable `hejulatio` looked like a one-parse search missing a cheaper line.
+    The memo key carries the boundary state and the word ends, so one continuation reaches the
+    same future as any other and the cheaper reading is the one chosen; the two lines hold that
+    in the scan.
     """
     path = scan_of('epodes')
     if not path.exists():
@@ -265,8 +267,87 @@ def test_the_two_epodes_lines_keep_the_cheaper_reading() -> None:
         for word in record['words']
         if word['text'] in ('Veja', 'hejulatio')
     }
-    assert readings['Veja'] == (16, 'Sw')
-    assert readings['hejulatio'] == (15, 'SSSww')
+    assert readings['Veja'] == (3, 'Sw')
+    assert readings['hejulatio'] == (13, 'SwSwS')
+
+
+def test_ierit_keeps_its_trisyllable_reading() -> None:
+    """The common word `ierit` is read `i|e|rit`, not forced to consonant-initial `je|rit`."""
+    path = scan_of('aeneid')
+    if not path.exists():
+        pytest.skip(f'no scan at {path}, so there is nothing to hold to the lock')
+    for raw in path.open(encoding='utf-8'):
+        record = json.loads(raw)
+        if str(record.get('book')) == '7' and str(record.get('line')) == '223':
+            word = next(word for word in record['words'] if word['text'] == 'ierit')
+            assert word['syllables'] == 'i|e|rit'
+            assert word['weights'] == 'wwS'
+            return
+    pytest.fail('Aeneid 7.223 is missing from the scan')
+
+
+def test_sonaturum_uses_its_derived_future_participle_lengths() -> None:
+    """Sermones 1.4.44 reads `sonaturum` as `wSSS` from the attested `sonātūrus` stem."""
+    path = scan_of('sermones')
+    if not path.exists():
+        pytest.skip(f'no scan at {path}, so there is nothing to hold to the lock')
+    for raw in path.open(encoding='utf-8'):
+        record = json.loads(raw)
+        for word in record['words']:
+            if word['text'].rstrip(',') == 'sonaturum':
+                assert word['syllables'] == 'so|na|tu|rum'
+                assert word['weights'] == 'wSSS'
+                return
+    pytest.fail('sonaturum is missing from the Sermones scan')
+
+
+def test_lingua_uses_the_labovelar_gu_onset() -> None:
+    """Epistulae 1.1.57 reads `lingua` as `lin|gua` with a light final `a`, not a `ua` pair."""
+    path = scan_of('epistulae')
+    if not path.exists():
+        pytest.skip(f'no scan at {path}, so there is nothing to hold to the lock')
+    for raw in path.open(encoding='utf-8'):
+        record = json.loads(raw)
+        if str(record.get('book')) != '1' or str(record.get('line')) != '57':
+            continue
+        word = next(word for word in record['words'] if word['text'].rstrip(',') == 'lingua')
+        assert word['syllables'] == 'lin|gua'
+        assert word['weights'] == 'Sw'
+        return
+    pytest.fail('Epistulae 1.1.57 is missing from the scan')
+
+
+def test_ulixei_reads_x_as_a_coda() -> None:
+    """Epodes 17.16 reads `Ulixei` as `u|lix|e|i` with a short initial `u` and `x` closing `lix`."""
+    path = scan_of('epodes')
+    if not path.exists():
+        pytest.skip(f'no scan at {path}, so there is nothing to hold to the lock')
+    for raw in path.open(encoding='utf-8'):
+        record = json.loads(raw)
+        if str(record.get('book')) != '17' or str(record.get('line')) != '16':
+            continue
+        word = next(word for word in record['words'] if word['text'] == 'Ulixei')
+        assert word['syllables'] == 'u|lix|e|i'
+        assert word['weights'] == 'wSwS'
+        assert record['cost'] == 0
+        return
+    pytest.fail('Epodes 17.16 is missing from the scan')
+
+
+def test_medial_z_closes_the_syllable() -> None:
+    """Aeneid 7.648 reads `Mezentius` as `mez|en|ti|us`, with medial `z` in the coda."""
+    path = scan_of('aeneid')
+    if not path.exists():
+        pytest.skip(f'no scan at {path}, so there is nothing to hold to the lock')
+    for raw in path.open(encoding='utf-8'):
+        record = json.loads(raw)
+        if str(record.get('book')) != '7' or str(record.get('line')) != '648':
+            continue
+        word = next(word for word in record['words'] if word['text'] == 'Mezentius')
+        assert word['syllables'] == 'mez|en|ti|us'
+        assert word['weights'] == 'SSww'
+        return
+    pytest.fail('Aeneid 7.648 is missing from the scan')
 
 
 def test_no_scan_prints_a_consonant_before_a_consonantal_u() -> None:

@@ -25,6 +25,7 @@ from autoscanner.quantity import (
     PositionRules,
     QuantityError,
     Reading,
+    WeightReading,
     load_position_rules,
     rank_of,
     structure,
@@ -129,7 +130,7 @@ def test_the_committed_rules_carry_their_citations(position: PositionRules) -> N
         ('anf', Length.LONG),
         ('ancta', Length.LONG),
         ('anxius', Length.LONG),
-        ('axis', Length.LONG),
+        ('axis', None),
         ('ipse', Length.LONG),
         ('ascius', Length.LONG),
         ('agnus', Length.LONG),
@@ -141,7 +142,10 @@ def test_the_committed_rules_carry_their_citations(position: PositionRules) -> N
 def test_each_class_of_allen_lengthens_its_vowel(
     letters: str, expected: Length | None, position: PositionRules
 ) -> None:
-    """A vowel before ns, nf, nct, nx, x, ps, sc, gn, r plus consonant or final m is long."""
+    """A vowel before ns, nf, nct, nx, ps, sc, gn, r plus consonant or final m is long.
+
+    `x` makes position by closing the syllable, not a vowel class of its own.
+    """
     found = position.class_length(letters, 0)
     assert (found[0] if found else None) == expected
 
@@ -165,7 +169,7 @@ def test_the_opening_count_follows_the_letters_written(position: PositionRules) 
     """
     assert position.opening('h') == 0
     assert position.opening('z') == 1
-    assert position.opening('x') == 1
+    assert position.opening('x') == 2
     assert position.opening('s') == 1
     assert position.opening('st') == 2
     assert position.opening('str') == 3
@@ -177,14 +181,16 @@ def test_the_opening_count_follows_the_letters_written(position: PositionRules) 
 def test_a_doubled_letter_reaches_no_further_back_than_a_single_one(
     position: PositionRules,
 ) -> None:
-    """`nemorōsa Zacanthos` leaves `sa` light, and `ax|is` is heavy on the coda alone.
+    """`nemorōsa Zacanthos` leaves `sa` light, and `x` makes the syllable before it heavy.
 
-    A letter's standing for two sounds is a fact about the syllable it closes and the one it heads,
-    never about the syllable before the one it opens: the `z` of `Zacynthos` opens a syllable once
-    and leaves the `a` before it light, which is what the corpus does in all twelve tokens it
-    attests where that vowel is short, while the `sp` of `spēs` is two written consonants and the
-    corpus weighs the syllable before it heavy in ten of twenty-five. A word-final consonant still
-    closes the syllable with either, since `n` and the `z` after it are two consonants between them.
+    A word-initial `z` opens a syllable once and leaves the `a` before it light, which is what the
+    corpus does in all twelve tokens it attests where that vowel is short. `x` stands for k in the
+    coda and s in the onset of the next syllable, and medial `z` is pronounced double; both weigh
+    the syllable before them heavy in the coda, and an `x` in a following onset would count two;
+    orthography never offers either a medial onset. The `sp` of `spēs` is two written consonants and
+    the corpus weighs the syllable before it heavy in ten of twenty-five. A word-final consonant
+    still closes the syllable with either, since `n` and the `z` after it are two consonants between
+    them.
     """
     short = Nucleus(
         letters='a',
@@ -198,7 +204,7 @@ def test_a_doubled_letter_reaches_no_further_back_than_a_single_one(
         Weight.SHORT
     ]
     assert [weight for weight, _, _ in weight_options(short, '', 'x', False, position)] == [
-        Weight.SHORT
+        Weight.LONG
     ]
     assert [weight for weight, _, _ in weight_options(short, '', 'st', False, position)] == [
         Weight.LONG
@@ -207,6 +213,9 @@ def test_a_doubled_letter_reaches_no_further_back_than_a_single_one(
         Weight.LONG
     ]
     assert [weight for weight, _, _ in weight_options(short, 'x', '', False, position)] == [
+        Weight.LONG
+    ]
+    assert [weight for weight, _, _ in weight_options(short, 'z', '', False, position)] == [
         Weight.LONG
     ]
     for onset in ('z', 'x', 'st', 'sp', 'sc', 'str', 'pr'):
@@ -225,7 +234,7 @@ def test_a_doubled_letter_reaches_no_further_back_than_a_single_one(
 def test_a_closed_syllable_is_heavy_on_any_vowel(
     classical: OrthographyProfile, latin: SyllableRules, position: PositionRules
 ) -> None:
-    """`ax|is` is heavy because of the `x`, and the last syllable is left for the lattice."""
+    """`ax|is` is heavy because of the coda `x`, and the last syllable is left for the lattice."""
     word, division = _division('axis', classical, latin, ('ax', 'is'))
     found = weightings(word, division, Lexicon.empty(), position)
     assert found
@@ -334,6 +343,26 @@ def test_the_last_syllable_is_never_weighted(
         assert weighting.weights[-1] is Weight.UNKNOWN
 
 
+def test_a_stem_fallback_keeps_the_stem_and_leaves_the_ending_open(
+    classical: OrthographyProfile, latin: SyllableRules, position: PositionRules
+) -> None:
+    """A known stem survives when the whole lexical ending cannot fill the line."""
+    word, division = _division('nereium', classical, latin, ('ne', 're', 'i', 'um'))
+    lexicon = Lexicon(
+        {'nereium': (_reading(Length.LONG, Length.LONG, Length.SHORT, Length.SHORT,
+                              lemma='Nereius', pos='adj'),)}
+    )
+    found = weightings(
+        word, division, lexicon, position, stems={'nereius|adj': 'nerei'}
+    )
+    stemmed = [weight for weight in found if 'stem:Nereius:adj' in weight.rules]
+    assert stemmed
+    assert stemmed[0].lengths[:3] == (Length.LONG, Length.LONG, Length.SHORT)
+    assert any(
+        weight.weights[:3] == (Weight.LONG, Weight.LONG, Weight.SHORT) for weight in stemmed
+    )
+
+
 def test_every_weighting_names_what_justified_it(
     classical: OrthographyProfile, latin: SyllableRules, position: PositionRules
 ) -> None:
@@ -402,12 +431,12 @@ def test_wiktionary_outranks_lewis_and_short(
 
 
 def test_collatinus_ranks_behind_the_bundled_sources() -> None:
-    """The live source pays three, behind Wiktionary and Lewis & Short."""
-    reading = Reading(
+    """The live weight source pays three, behind Wiktionary and Lewis & Short."""
+    reading = WeightReading(
         lemma='rosa',
         pos='noun',
         tags=(),
-        lengths=(Length.SHORT, Length.SHORT),
+        weights=(Weight.SHORT, Weight.SHORT),
         source='collatinus',
     )
     assert rank_of(reading) == 3

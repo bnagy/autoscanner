@@ -6,6 +6,12 @@
 # modestly: enough to prefer `SS`, not so much as to forbid the other bases when the words require
 # one. The `SS` price stays at the default zero.
 #
+# Position four of the Sapphic hendecasyllable is heavy in every one of Horace's 615 Sapphic
+# Odes lines in gold, measured 2026-12-30; the shared default shape leaves the light fourth free for
+# Catullus 11 and 51, where it occurs in three of thirty lines. The price below prefers the
+# Horatian heavy opening without making the light reading unavailable when nothing else scans; at
+# 10 Odes 4.70 still tied and chose the light fourth, and at 20 every Horace Sapphic line is S.
+#
 # The archaic accusative plural ending `-īs` is Horace's, as `vōcīs` at Odes 3.7.22. Across the 18
 # current scans it is the only line the reading fixes; the default vector prices it out of use at
 # 1000 and this profile lowers it to 16, where it gains that line and the 1,187 candidate lines
@@ -13,10 +19,11 @@
 
 [about]
 name = "horace"
-fitted = "set against the default vector of 2026-12-28"
-source = "Odes aeolic base measured from artefacts/gold/gold.jsonl, 2026-12-28; Odes 3.7.22 across the 18 current scans, 2026-12-28"
+fitted = "set against the default vector of 2026-12-30"
+source = "Odes aeolic base measured from artefacts/gold/gold.jsonl, 2026-12-28; Sapphic fourth measured there, 2026-12-30; Odes 3.7.22 across the 18 current scans, 2026-12-28"
 
 [price]
 aeolic_sw_cost = 10
 aeolic_ws_cost = 10
+sapphic_light_fourth_cost = 20
 accusative_is_cost = 16

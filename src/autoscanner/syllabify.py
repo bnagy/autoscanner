@@ -14,9 +14,13 @@ A digraph that stands for one consonant counts as one consonant for division: ``
 ``ch`` are the aspirated plosives of Greek, single sounds written with two letters (Allen, p. 40).
 A letter that stands for two consonants, ``x`` and ``z``, goes in the leftmost syllable, because the
 first of its two consonants closes the syllable before it (Allen, p. 45): `saxis` is `sax|is`,
-though it sounds `sak|sis`, and the syllable the letter closes is heavy by position. The corpus's
-own divisions head it more often than not, and its weights do not follow: the letter closes a heavy
-syllable in 8,822 of 8,851 cases, so the placement follows the sound and not the division tool.
+though it sounds `sak|sis`, and the syllable the letter closes is heavy by position. `x` is never
+offered as an onset: it stands for `k` in the coda and `s` in the onset of the next syllable, and
+the letter stays in the leftmost syllable. Medial `z`, the voiced fricative [z] pronounced double
+in intervocalic position (Allen, pp. 45-46), is never offered as an onset either; a word-initial
+`z` remains a single onset from the inventory. The corpus's own divisions head both letters more
+often than not, and its weights do not follow: the letter closes a heavy syllable in 8,822 of 8,851
+cases, so the placement follows the sound and not the division tool.
 
 Nothing here reads the character a letter was printed as. The input is a normalised word, which
 has already normalised ``v`` to ``u``, ``j`` to ``i``, and Greek script to Latin letters, so a text

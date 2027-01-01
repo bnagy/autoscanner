@@ -8,7 +8,8 @@ the lengths each reading licenses for each of the word's vowels.
 The artefact is generated, so it is never committed; its manifest is, and it records the digest of
 both the source index and the file written. Lengths are read the way Latin dictionaries print them:
 a macron marks a long vowel, its absence a short one, and a vowel carrying both marks is one
-Wiktionary declines to decide.
+Wiktionary declines to decide. When the index has an attested active future participle in ``-urus``
+without its regular declined rows, the builder fills only the missing keys from that participle.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ import re
 import sqlite3
 import unicodedata
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -36,6 +37,78 @@ BREVE = '\u0306'
 
 #: The Latin headwords of the Perseus Lewis & Short, marks and all.
 ORTH = re.compile(r'<orth[^>]*lang="la"[^>]*>([^<]{1,60})</orth>')
+
+#: Regular first/second-declension endings of an active future participle in -ūrus, with the
+#: vowel lengths Wiktionary's `amātūrus` table states for them. The attested -us form is the
+#: base and is never regenerated; only missing declined keys are filled from it.
+_FUTURE_PARTICIPLE_ENDINGS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        'a',
+        ('short',),
+        (
+            'accusative+neuter+plural',
+            'feminine+nominative+singular',
+            'feminine+singular+vocative',
+            'neuter+nominative+plural',
+            'neuter+plural+vocative',
+        ),
+    ),
+    ('a', ('long',), ('ablative+feminine+singular',)),
+    (
+        'ae',
+        ('short', 'short'),
+        (
+            'dative+feminine+singular',
+            'feminine+genitive+singular',
+            'feminine+nominative+plural',
+            'feminine+plural+vocative',
+        ),
+    ),
+    ('am', ('short',), ('accusative+feminine+singular',)),
+    ('arum', ('long', 'short'), ('feminine+genitive+plural',)),
+    ('as', ('long',), ('accusative+feminine+plural',)),
+    ('e', ('short',), ('masculine+singular+vocative',)),
+    (
+        'i',
+        ('long',),
+        (
+            'genitive+masculine+singular',
+            'genitive+neuter+singular',
+            'masculine+nominative+plural',
+            'masculine+plural+vocative',
+        ),
+    ),
+    (
+        'is',
+        ('long',),
+        (
+            'ablative+feminine+masculine+neuter+plural',
+            'dative+feminine+masculine+neuter+plural',
+        ),
+    ),
+    (
+        'o',
+        ('long',),
+        (
+            'ablative+masculine+singular',
+            'ablative+neuter+singular',
+            'dative+masculine+singular',
+            'dative+neuter+singular',
+        ),
+    ),
+    ('orum', ('long', 'short'), ('genitive+masculine+plural', 'genitive+neuter+plural')),
+    ('os', ('long',), ('accusative+masculine+plural',)),
+    (
+        'um',
+        ('short',),
+        (
+            'accusative+masculine+singular',
+            'accusative+neuter+singular',
+            'neuter+nominative+singular',
+            'neuter+singular+vocative',
+        ),
+    ),
+)
 
 
 def _deaccent(text: str) -> str:
@@ -64,6 +137,37 @@ def key_of(text: str) -> str:
     return ''.join({'v': 'u', 'j': 'i'}.get(char, char) for char in plain)
 
 
+def _marked_slots(text: str) -> Iterator[tuple[str, list[str]]]:
+    """Yield each letter that occupies a vowel slot with its combining marks.
+
+    The `u` of `qu` is not a vowel slot and is skipped, exactly as the analyser counts. A printed
+    `v` or `j` is kept because it folds to a vowel letter whose slot carries no evidence of its own.
+
+    Args:
+        text: A form or headword as printed.
+
+    Yields:
+        One ``(letter, combining_marks)`` pair per vowel slot, in order.
+    """
+    decomposed = unicodedata.normalize('NFD', text.lower())
+    previous = ''
+    index = 0
+    while index < len(decomposed):
+        char = decomposed[index]
+        index += 1
+        marks: list[str] = []
+        while index < len(decomposed) and unicodedata.combining(decomposed[index]):
+            marks.append(decomposed[index])
+            index += 1
+        if not char.isalpha():
+            continue
+        if char in 'vj' or (
+            char in 'aeiouy' and not (char == 'u' and previous == 'q')
+        ):
+            yield char, marks
+        previous = char
+
+
 def form_lengths(form: str) -> tuple[str, ...]:
     """Return one length per vowel letter of *form*, as its marks state it.
 
@@ -78,30 +182,17 @@ def form_lengths(form: str) -> tuple[str, ...]:
         ``long``, ``short`` or ``unk`` for each vowel letter, in order.
     """
     out: list[str] = []
-    decomposed = unicodedata.normalize('NFD', form.lower())
-    previous = ''
-    index = 0
-    while index < len(decomposed):
-        char = decomposed[index]
-        index += 1
-        marks: list[str] = []
-        while index < len(decomposed) and unicodedata.combining(decomposed[index]):
-            marks.append(decomposed[index])
-            index += 1
-        if not char.isalpha():
-            continue
+    for char, marks in _marked_slots(form):
         if char in 'vj':
             # A printed consonant folds to a vowel letter, and the slot it leaves carries no
             # evidence of its own: the division decides whether it is a nucleus.
             out.append('unk')
-        elif char in 'aeiouy' and not (char == 'u' and previous == 'q'):
-            if MACRON in marks and BREVE in marks:
-                out.append('unk')
-            elif BREVE in marks:
-                out.append('short')
-            else:
-                out.append('long' if MACRON in marks else 'short')
-        previous = char
+        elif MACRON in marks and BREVE in marks:
+            out.append('unk')
+        elif BREVE in marks:
+            out.append('short')
+        else:
+            out.append('long' if MACRON in marks else 'short')
     return tuple(out)
 
 
@@ -118,28 +209,15 @@ def lewis_short_lengths(headword: str) -> tuple[str, ...]:
         ``long``, ``short`` or ``unk`` for each vowel letter, in order.
     """
     out: list[str] = []
-    decomposed = unicodedata.normalize('NFD', headword.lower())
-    previous = ''
-    index = 0
-    while index < len(decomposed):
-        char = decomposed[index]
-        index += 1
-        marks: list[str] = []
-        while index < len(decomposed) and unicodedata.combining(decomposed[index]):
-            marks.append(decomposed[index])
-            index += 1
-        if not char.isalpha():
-            continue
+    for char, marks in _marked_slots(headword):
         if char in 'vj':
             out.append('unk')
-        elif char in 'aeiouy' and not (char == 'u' and previous == 'q'):
-            if MACRON in marks and BREVE not in marks:
-                out.append('long')
-            elif BREVE in marks and MACRON not in marks:
-                out.append('short')
-            else:
-                out.append('unk')
-        previous = char
+        elif MACRON in marks and BREVE not in marks:
+            out.append('long')
+        elif BREVE in marks and MACRON not in marks:
+            out.append('short')
+        else:
+            out.append('unk')
     return tuple(out)
 
 
@@ -269,6 +347,75 @@ def _readings_for(connection: sqlite3.Connection, key: str) -> list[dict[str, An
     return out
 
 
+def _future_participle_readings(
+    connection: sqlite3.Connection, existing: frozenset[str]
+) -> dict[str, list[dict[str, Any]]]:
+    """Return missing regular declensions of attested active future participles.
+
+    An active future participle the index states as a conjugation form in ``-urus`` supplies
+    the stem and its vowel lengths. Its regular first/second-declension forms are generated only
+    when their key is absent from *existing*, so the index's own rows are never replaced and a
+    word merely ending in ``-urus`` is not treated as a participle.
+
+    Args:
+        connection: The open Wiktionary index.
+        existing: Every key the index already holds.
+
+    Returns:
+        Reading records for the missing keys, grouped by canonical key.
+    """
+    rows = connection.execute(
+        "SELECT key, form, pos, tags FROM forms "
+        "WHERE source = 'conjugation' AND key LIKE '%urus'"
+    ).fetchall()
+    grouped: dict[str, dict[tuple[str, str, tuple[str, ...]], set[str]]] = defaultdict(
+        lambda: defaultdict(set)
+    )
+    base_forms: dict[str, str] = {}
+    for raw_key, raw_form, raw_pos, raw_tags in rows:
+        key = str(raw_key)
+        form = str(raw_form)
+        tags = set(str(raw_tags or '').split('+'))
+        if not {'active', 'future', 'participle'} <= tags:
+            continue
+        if key_of(form) != key or not key.endswith('urus'):
+            continue
+        lengths = form_lengths(form)
+        stem = key[:-2]
+        if len(lengths) != len(form_lengths(stem)) + 1 or lengths[-1] != 'short':
+            continue
+        base_forms[key] = form
+        stem_lengths = lengths[:-1]
+        for ending, ending_lengths, ending_tags in _FUTURE_PARTICIPLE_ENDINGS:
+            derived_key = stem + ending
+            if derived_key in existing:
+                continue
+            derived_lengths = (*stem_lengths, *ending_lengths)
+            if len(derived_lengths) != len(form_lengths(derived_key)):
+                continue
+            grouped[derived_key][(key, str(raw_pos or ''), derived_lengths)].update(
+                ending_tags
+            )
+    out: dict[str, list[dict[str, Any]]] = {}
+    for derived_key, groups in sorted(grouped.items()):
+        records: list[dict[str, Any]] = []
+        for (lemma, pos, lengths), tags in sorted(groups.items()):
+            records.append(
+                {
+                    'lemma': lemma,
+                    'pos': pos,
+                    'tags': sorted(tags),
+                    'lengths': list(lengths),
+                    'source': 'wiktionary',
+                    'evidence': (
+                        f'derived from Wiktionary future participle {base_forms[lemma]}'
+                    ),
+                }
+            )
+        out[derived_key] = records
+    return out
+
+
 def build_lexicon(
     index: Path,
     out: Path,
@@ -291,21 +438,28 @@ def build_lexicon(
     lexical = _lewis_short_readings(lewis_short) if lewis_short is not None else {}
     connection = sqlite3.connect(f'file:{index}?mode=ro', uri=True)
     try:
+        all_keys = {
+            str(row[0]) for row in connection.execute('SELECT DISTINCT key FROM forms')
+        }
+        derived = _future_participle_readings(connection, frozenset(all_keys))
         if vocabulary is not None:
-            keys = sorted({str(key) for key in vocabulary})
+            wanted = {str(key) for key in vocabulary}
+            keys = sorted(wanted)
+            derived = {key: readings for key, readings in derived.items() if key in wanted}
         else:
             # Every key either source knows: the index's forms and the dictionary's headwords.
-            keys = sorted(
-                {str(row[0]) for row in connection.execute('SELECT DISTINCT key FROM forms')}
-                | set(lexical)
-            )
+            keys = sorted(all_keys | set(lexical) | set(derived))
         entries = 0
         readings = 0
         with destination.open('w', encoding='utf-8') as handle:
             for key in keys:
                 if not key:
                     continue
-                found = lexical.get(key, []) + _readings_for(connection, key)
+                found = (
+                    lexical.get(key, [])
+                    + _readings_for(connection, key)
+                    + derived.get(key, [])
+                )
                 if not found:
                     continue
                 entries += 1

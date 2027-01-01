@@ -245,6 +245,35 @@ def test_a_syllable_outside_the_template_is_shown_and_counted() -> None:
     assert 'syllables ours 3, gold 3' in block[1]
 
 
+def test_iambic_rows_draw_metron_bars_and_put_extra_parses_below() -> None:
+    """Iambic shapes keep the common layout, with metron bars and the extra parses below."""
+    cells = _word(
+        ('a', 'S'), ('b', 'S'), ('c', 'w'), ('d', 'S'),
+        ('e', 'S'), ('f', 'S'), ('g', 'w'), ('h', 'S'),
+    )
+    block = render(
+        Record(
+            book='Epodes',
+            number='1',
+            text='a b c d e f g h',
+            status='ok',
+            marks='',
+            ours=cells,
+            gold=cells,
+            shape='epode_ia2',
+            metra=(4, 8),
+            alternatives=((2, 'SSwSSSwS|'), (5, 'SSwSSSwS|')),
+        )
+    )
+    shape = next(line for line in block if line.startswith('  shape'))
+    assert shape.count('|') == 2
+    assert block[-3:] == [
+        'our parses:',
+        '   1. cost   2  SSwSSSwS|',
+        '   2. cost   5  SSwSSSwS|',
+    ]
+
+
 def test_catullus_64_121_agrees_with_gold() -> None:
     """The `prae-` licence gives the verse gold has: `praeop|tā|rit`, with no syllable outside."""
     scan = Path('artefacts/catullus-hexameter-scan.jsonl')

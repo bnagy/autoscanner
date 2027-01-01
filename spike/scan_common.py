@@ -202,6 +202,7 @@ PRICE_NAMES: tuple[str, ...] = (
     'HYPERMETRIC_OTHER_COST',
     'FRAGMENT_COST',
     'LEMMA_SHARE_COST',
+    'SAPPHIC_LIGHT_FOURTH_COST',
 )
 
 

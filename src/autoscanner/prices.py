@@ -30,6 +30,12 @@ AEOLIC_SS_COST = 0
 AEOLIC_SW_COST = 0
 AEOLIC_WS_COST = 0
 
+#: The light reading of position four in the Sapphic hendecasyllable. Gold has S there in all 615
+#: Sapphic Odes lines in Horace, while Catullus 11 and 51 have three light fourths in thirty,
+#: measured 2026-12-30; the default leaves it free and `horace.toml` prices it, measured against the
+#: Odes scan.
+SAPPHIC_LIGHT_FOURTH_COST = 0
+
 #: The hendecasyllable's first choriamb replaced by a molossus, `S w w S` -> `S S S`. Catullus uses
 #: it in fourteen of the 552 hendecasyllables, measured 2026-12-13, and it is rare enough to price:
 #: at four the full eleven-position reading wins 2b.3, where the contracted reading would otherwise

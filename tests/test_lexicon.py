@@ -141,6 +141,42 @@ def test_form_of_pages_do_not_supply_lexicon_support(tmp_path: Path) -> None:
     assert lexicon.readings('desissem') == ()
 
 
+def test_missing_future_participle_declensions_are_derived(tmp_path: Path) -> None:
+    """Declined forms missing from the index are generated from an attested -urus participle."""
+    connection = sqlite3.connect(tmp_path / 'index.sqlite')
+    connection.execute(
+        'CREATE TABLE forms (key TEXT, form TEXT, lemma TEXT, pos TEXT, tags TEXT, source TEXT)'
+    )
+    connection.executemany(
+        'INSERT INTO forms VALUES (?, ?, ?, ?, ?, ?)',
+        [
+            ('sonaturus', 'sonātūrus', 'sono', 'verb', 'active+future+participle', 'conjugation'),
+            ('turus', 'tūrus', 'turus', 'noun', 'nominative+singular', 'conjugation'),
+        ],
+    )
+    connection.commit()
+    connection.close()
+    out = tmp_path / 'lexicon'
+    manifest = build_lexicon(tmp_path / 'index.sqlite', out)
+    lexicon = Lexicon.load(out / LEXICON_NAME)
+    assert manifest.entries > 1
+    neuter = lexicon.readings('sonaturum')
+    assert any(
+        reading.lemma == 'sonaturus'
+        and reading.pos == 'verb'
+        and reading.lengths == (Length.SHORT, Length.LONG, Length.LONG, Length.SHORT)
+        and 'neuter+nominative+singular' in reading.tags
+        for reading in neuter
+    )
+    assert any(
+        reading.lengths == (Length.SHORT, Length.LONG, Length.LONG, Length.LONG)
+        and 'ablative+feminine+singular' in reading.tags
+        for reading in lexicon.readings('sonatura')
+    )
+    assert lexicon.readings('sonaturorum')
+    assert lexicon.readings('turum') == ()
+
+
 def test_the_parser_takes_one_headword_per_entry(tmp_path: Path) -> None:
     """An entry's main headword is read, and a variant inside it is not a second entry."""
     index = _index(tmp_path / 'index.sqlite')

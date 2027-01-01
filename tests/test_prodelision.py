@@ -17,6 +17,7 @@ from lattice import (  # type: ignore[import-not-found]
 )
 
 from autoscanner.counts import Counts
+from autoscanner.model import Weight
 from autoscanner.orthography import KB_ROOT, OrthographyProfiles, load_profile
 from autoscanner.quantity import Length, Lexicon, Reading, load_position_rules
 from autoscanner.syllabify import load_rules
@@ -59,6 +60,43 @@ def test_prodelision_is_the_only_elision_offered_before_est() -> None:
         option.elision is not None and option.elision.kind is Elision.STANDARD
         for option in options[0]
     )
+
+
+
+
+def test_prodelision_closes_the_host_syllable_with_the_s_tail() -> None:
+    """`data est` leaves the host's final syllable heavy by the `st` it absorbs."""
+    scan_reader = _reader()
+    tokens = [token_of('data', scan_reader.profiles), token_of('est', scan_reader.profiles)]
+    options = reader._option_sets(tokens, scan_reader)
+    host = next(option for option in options[0] if option.prodelides)
+    assert host.weights[-1] is Weight.LONG
+
+
+def test_a_prodeliding_host_keeps_its_opening_role() -> None:
+    """A prodelision does not turn the host's initial `v` into a vowel for its predecessor."""
+    scan_reader = _reader()
+    tokens = [token_of('vena', scan_reader.profiles), token_of('est', scan_reader.profiles)]
+    options = reader._option_sets(tokens, scan_reader)
+    host = next(option for option in options[0] if option.prodelides)
+    plain = next(option for option in options[0] if option.weights and not option.prodelides)
+    assert host.starts is not None
+    assert host.starts == plain.starts
+
+
+def test_a_silent_est_requires_a_prodeliding_host() -> None:
+    """An `est` that loses its `e` cannot follow a host that did not absorb `st`."""
+    scan_reader = _reader()
+    tokens = [token_of('data', scan_reader.profiles), token_of('est', scan_reader.profiles)]
+    options = reader._option_sets(tokens, scan_reader)
+    plain = next(option for option in options[0] if option.weights and not option.prodelides)
+    silent = next(
+        option
+        for option in options[1]
+        if option.silent and option.elision is not None
+        and option.elision.kind is Elision.PRODELISION
+    )
+    assert not _fits(silent, _pending_for(plain))
 
 
 def test_a_prodeliding_host_pairs_only_with_the_silent_est() -> None:

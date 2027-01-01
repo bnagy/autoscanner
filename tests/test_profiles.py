@@ -32,16 +32,20 @@ def test_the_catullus_profile_buys_the_soft_position() -> None:
         'nonidentical_h_synizesis_cost': 4,
         'ionic_minore_cost': 16,
         'syncopated_cost': 16,
+        'aeolic_sw_cost': 1,
+        'aeolic_ss_cost': 3,
+        'aeolic_ws_cost': 4,
     }
     assert profile.effective() == profile.amounts
 
 
 def test_the_horace_profile_prices_the_light_aeolic_bases_and_accusative_is() -> None:
-    """Horace's profile leaves SS free, prices light bases, and lowers the archaic accusative."""
+    """Horace's profile prices light bases, the light Sapphic fourth, and the archaic accusative."""
     profile = load(Path('knowledge/profile/horace.toml'))
     assert profile.amounts == {
         'aeolic_sw_cost': 10,
         'aeolic_ws_cost': 10,
+        'sapphic_light_fourth_cost': 20,
         'accusative_is_cost': 16,
     }
 

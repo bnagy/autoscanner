@@ -1,16 +1,18 @@
-"""A live Collatinus source for the reader's lexicon.
+"""A live Collatinus weight-reading source.
 
-Collatinus is an external GPL program, built and installed outside this repository. This
-module reaches it only through its command-line tool, one lookup process per reader, and
-converts the marked forms into this project's `Reading` records. Nothing from Collatinus is
-copied or cached on disk; the bundled lexicon stays in place and Collatinus joins it as a
-priced supplementary source.
+Collatinus is an external GPL program, built and installed outside this repository. Its marked
+forms state syllable quantities, including heavy syllables made by position and the lengthening
+of a final vowel before an enclitic; they are not native vowel lengths. This module reaches the
+tool through its command-line client, one process per reader, and converts the marked forms into
+`WeightReading` patterns rather than into the length readings the bundled lexicon holds.
 """
 
 from __future__ import annotations
 
 import contextlib
 import json
+import os
+import shutil
 import subprocess
 import unicodedata
 from collections.abc import Mapping
@@ -19,7 +21,8 @@ from itertools import product
 from pathlib import Path
 
 from autoscanner.corpus.lexicon import key_of
-from autoscanner.quantity import Length, Lexicon, Reading
+from autoscanner.model import Weight
+from autoscanner.quantity import WeightReading
 
 #: The pairs this project's classical orthography reads as a diphthong.
 DIPHTHONGS = frozenset({'ae', 'au', 'oe', 'eu', 'ei'})
@@ -39,11 +42,41 @@ MACRON = '\u0304'
 BREVE = '\u0306'
 
 
+def default_lookup() -> Path | None:
+    """Return the Collatinus lookup executable a scan uses when none was named.
+
+    The ``COLLATINUS_LOOKUP`` environment variable takes precedence, then an executable named
+    `collatinus-lookup` on PATH, then the sibling checkout of the external fork next to this
+    repository. A candidate counts only when it is an executable file. When none is found the
+    default scan runs with the bundled lexicon alone.
+
+    Returns:
+        The executable path, or None when no lookup is available.
+    """
+    candidates: list[Path] = []
+    configured = os.environ.get('COLLATINUS_LOOKUP', '').strip()
+    if configured:
+        candidates.append(Path(configured))
+    on_path = shutil.which('collatinus-lookup')
+    if on_path:
+        candidates.append(Path(on_path))
+    workspace = Path(__file__).resolve().parents[2]
+    candidates.extend(
+        (
+            workspace / 'collatinus-bnagy' / 'bin' / 'collatinus-lookup',
+            workspace / 'collatinus' / 'bin' / 'collatinus-lookup',
+        )
+    )
+    for candidate in candidates:
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return candidate.resolve()
+    return None
+
+
 @dataclass(slots=True)
 class _Slot:
     """One vowel slot of a marked Collatinus form."""
 
-    length: Length
     mark: str
     letter: str
     position: int
@@ -52,19 +85,17 @@ class _Slot:
 def _form_slots(form: str) -> list[_Slot]:
     """Return one slot per vowel letter of a Collatinus-marked form.
 
-    Collatinus writes a macron on a long vowel, a breve on a short one, both on a vowel it
-    leaves undecided, and `ў` for consonantal `y`. A diphthong carries the macron on its first
-    letter and no mark on its second; this project stores both slots as short because the
-    diphthong's weight is supplied by the pair, not by either vowel's length. The `u` of `qu`
-    is not a vowel slot, matching `autoscanner.corpus.lexicon.form_lengths`.
+    Collatinus writes a macron on a heavy syllable and a breve on a light one, both on a
+    syllable it leaves undecided, and its Cyrillic short-u glyph for a short y. The `u` of `qu`
+    and a consonantal `v` or `j` are not vowel slots, matching the project's vowel slots.
 
     Args:
         form: A form as Collatinus prints it, with its quantity marks.
 
     Returns:
-        The slots, in spelling order, with common vowels marked but not yet expanded.
+        The slots, in spelling order.
     """
-    text = unicodedata.normalize('NFD', form.lower().replace('ў', 'y'))
+    text = unicodedata.normalize('NFD', form.lower())
     slots: list[_Slot] = []
     previous = ''
     base = 0
@@ -76,60 +107,85 @@ def _form_slots(form: str) -> list[_Slot]:
         while index < len(text) and unicodedata.combining(text[index]):
             marks.append(text[index])
             index += 1
+        if char == 'ў':
+            position = base
+            base += 1
+            slots.append(_Slot('short', 'y', position))
+            previous = char
+            continue
         if not char.isalpha():
             continue
         position = base
         base += 1
+        if char == '\u0443':
+            # The decomposed Cyrillic short-u glyph Collatinus uses for a short y.
+            char = 'y'
         if char == 'u' and previous == 'q':
             previous = char
             continue
         if char in 'vj':
-            slots.append(_Slot(Length.UNKNOWN, 'vj', char, position))
-        elif char in 'aeiouy':
+            previous = char
+            continue
+        if char in 'aeiouy':
             if MACRON in marks and BREVE in marks:
-                slots.append(_Slot(Length.UNKNOWN, 'common', char, position))
+                mark = 'common'
             elif MACRON in marks:
-                slots.append(_Slot(Length.LONG, 'long', char, position))
+                mark = 'long'
             elif BREVE in marks:
-                slots.append(_Slot(Length.SHORT, 'short', char, position))
+                mark = 'short'
             else:
-                slots.append(_Slot(Length.SHORT, 'none', char, position))
+                mark = 'none'
+            slots.append(_Slot(mark, char, position))
         previous = char
-    for position, slot in enumerate(slots):
-        if slot.mark != 'long' or position + 1 >= len(slots):
-            continue
-        after = slots[position + 1]
-        if after.mark != 'none' or after.position != slot.position + 1:
-            continue
-        if slot.letter + after.letter not in DIPHTHONGS:
-            continue
-        slot.length = Length.SHORT
-        after.length = Length.SHORT
     return slots
 
 
-def form_length_options(form: str) -> tuple[tuple[Length, ...], ...]:
-    """Return every length tuple a Collatinus-marked form licenses.
+def form_weight_options(form: str) -> tuple[tuple[Weight, ...], ...]:
+    """Return every syllable-weight tuple a Collatinus-marked form licenses.
 
-    A vowel carrying both a macron and a breve is common: Collatinus licenses either length,
-    so the form yields one reading for each combination of the common vowels' short and long
-    values. Consonantal `v` or `j` slots stay unknown, because the division decides whether
-    they are nuclei at all.
+    Collatinus marks syllable quantity, not native vowel length: a macron on the first vowel of
+    a closed syllable says the syllable is heavy, whether or not the vowel is long by nature. A
+    diphthong carries one macron on its first vowel and no mark on its second; it is one heavy
+    syllable. A vowel marked with both a macron and a breve licenses either weight. A form with
+    an unmarked single vowel states no weight for it and yields no pattern.
 
     Args:
         form: A form as Collatinus prints it, with its quantity marks.
 
     Returns:
-        The distinct length tuples, short value first for each common vowel.
+        The distinct weight tuples, the common syllables short first.
     """
-    choices: list[tuple[Length, ...]] = []
-    for slot in _form_slots(form):
-        if slot.mark == 'common':
-            choices.append((Length.SHORT, Length.LONG))
+    slots = _form_slots(form)
+    marks: list[str] = []
+    index = 0
+    while index < len(slots):
+        slot = slots[index]
+        if (
+            slot.mark in ('long', 'common')
+            and index + 1 < len(slots)
+            and slots[index + 1].mark == 'none'
+            and slots[index + 1].position == slot.position + 1
+            and slot.letter + slots[index + 1].letter in DIPHTHONGS
+        ):
+            marks.append(slot.mark)
+            index += 2
+            continue
+        marks.append(slot.mark)
+        index += 1
+    if not marks or 'none' in marks:
+        return ()
+    choices: list[tuple[Weight, ...]] = []
+    for mark in marks:
+        if mark == 'common':
+            choices.append((Weight.SHORT, Weight.LONG))
+        elif mark == 'long':
+            choices.append((Weight.LONG,))
+        elif mark == 'short':
+            choices.append((Weight.SHORT,))
         else:
-            choices.append((slot.length,))
-    out: list[tuple[Length, ...]] = []
-    seen: set[tuple[Length, ...]] = set()
+            return ()
+    out: list[tuple[Weight, ...]] = []
+    seen: set[tuple[Weight, ...]] = set()
     for combination in product(*choices):
         if combination not in seen:
             seen.add(combination)
@@ -137,58 +193,103 @@ def form_length_options(form: str) -> tuple[tuple[Length, ...], ...]:
     return tuple(out)
 
 
-def readings_from_lookup(record: Mapping[str, object]) -> tuple[Reading, ...]:
-    """Convert one Collatinus lookup record into lexicon readings.
+def _form_tags(raw: Mapping[str, object]) -> tuple[str, ...]:
+    """Return the morphology tags a Collatinus analysis states for a tiebreak.
 
-    Analyses that share a lemma, part of speech and length pattern collapse to one reading,
-    because this project's lexicon records readings rather than inflectional tags. A vowel
-    whose mark is stacked as common yields one reading for each licensed length, so the scan
-    chooses the weight under this project's own division. A record with no analyses is a miss
-    and yields no readings.
+    Collatinus prints its morphology in French. The nominative singular is the unmarked form and
+    breaks an equal-cost final-weight tie in its favour, so it is recorded in the same tag shape
+    the bundled lexicon uses.
+
+    Args:
+        raw: One analysis object from a lookup record.
+
+    Returns:
+        The tags this analysis contributes.
+    """
+    morpho = str(raw.get('morpho', '')).strip().lower()
+    if morpho.startswith('nominatif') and 'singulier' in morpho:
+        return ('nominative+singular',)
+    return ()
+
+
+def _reading_key(
+    reading: WeightReading,
+) -> tuple[str, str, tuple[str, ...], tuple[str, ...]]:
+    """Return the canonical order key for a live weight reading.
+
+    The external lookup's analysis order varies from process to process, so readings are sorted by
+    their own identity rather than by the order the process happened to print them in. The weight
+    values sort heavy before light, which keeps the order stable without needing a runtime tie.
+
+    Args:
+        reading: The weight reading to sort.
+
+    Returns:
+        The key: lemma, part of speech, weight values and tags.
+    """
+    return (
+        reading.lemma,
+        reading.pos,
+        tuple(weight.value for weight in reading.weights),
+        reading.tags,
+    )
+
+
+def readings_from_lookup(record: Mapping[str, object]) -> tuple[WeightReading, ...]:
+    """Convert one Collatinus lookup record into weight readings.
+
+    Analyses that share a lemma, part of speech and weight pattern collapse to one reading, because
+    this project's lexicon records readings rather than inflectional tags; the tags a collapsed
+    reading needs for ties are merged. A record with no analyses is a miss and yields no readings.
 
     Args:
         record: One JSON object emitted by `collatinus-lookup`.
 
     Returns:
-        The readings, in the order their keys first appear.
+        The weight readings, in the order their keys first appear.
     """
     analyses = record.get('analyses')
     if not isinstance(analyses, list):
         return ()
-    grouped: dict[tuple[str, str, tuple[Length, ...]], Reading] = {}
+    grouped: dict[tuple[str, str, tuple[Weight, ...]], list[str]] = {}
     for raw in analyses:
         if not isinstance(raw, Mapping):
             continue
         form = str(raw.get('form', ''))
-        lengths_options = form_length_options(form)
-        if not lengths_options:
+        weights_options = form_weight_options(form)
+        if not weights_options:
             continue
         lemma = key_of(str(raw.get('lemma_key') or raw.get('lemma') or ''))
         if not lemma:
             continue
         code = str(raw.get('pos', ''))
         pos = POS_NAMES.get(code, code)
-        for lengths in lengths_options:
-            grouped.setdefault(
-                (lemma, pos, lengths),
-                Reading(
-                    lemma=lemma,
-                    pos=pos,
-                    tags=(),
-                    lengths=lengths,
-                    source='collatinus',
-                    evidence='Collatinus lookup',
-                ),
-            )
-    return tuple(grouped.values())
+        tags = _form_tags(raw)
+        for weights in weights_options:
+            key = (lemma, pos, weights)
+            known = grouped.setdefault(key, [])
+            for tag in tags:
+                if tag not in known:
+                    known.append(tag)
+    out = [
+        WeightReading(
+            lemma=lemma,
+            pos=pos,
+            tags=tuple(sorted(tags)),
+            weights=weights,
+            source='collatinus',
+            evidence='Collatinus lookup',
+        )
+        for (lemma, pos, weights), tags in grouped.items()
+    ]
+    return tuple(sorted(out, key=_reading_key))
 
 
 class CollatinusLexicon:
-    """A lexicon that asks a live `collatinus-lookup` process for each form.
+    """A live source of syllable-weight readings from `collatinus-lookup`.
 
-    The subprocess is started on the first lookup and kept for the object's lifetime. Its
-    entries mapping is empty because the live source is not enumerable; the reader's clitic
-    index falls back to calling `readings`, so it still sees the forms as they are asked for.
+    The subprocess is started on the first lookup and kept for the object's lifetime. Its entries
+    mapping is empty because the live source is not enumerable.
     """
 
     def __init__(
@@ -206,10 +307,10 @@ class CollatinusLexicon:
         self.executable = executable
         self.data = data
         self._process: subprocess.Popen[str] | None = None
-        self._cache: dict[str, tuple[Reading, ...]] = {}
+        self._cache: dict[str, tuple[WeightReading, ...]] = {}
 
     @property
-    def entries(self) -> Mapping[str, tuple[Reading, ...]]:
+    def entries(self) -> Mapping[str, tuple[WeightReading, ...]]:
         """Return an empty mapping, since the live source cannot be enumerated.
 
         Returns:
@@ -243,14 +344,14 @@ class CollatinusLexicon:
             raise RuntimeError(f'cannot start {self.executable}: {error}') from error
         return self._process
 
-    def readings(self, key: str) -> tuple[Reading, ...]:
-        """Return the readings the live lookup states for *key*.
+    def readings(self, key: str) -> tuple[WeightReading, ...]:
+        """Return the weight readings the live lookup states for *key*.
 
         Args:
             key: The canonical key of a word.
 
         Returns:
-            The converted readings, cached for the life of the process.
+            The converted weight readings, cached for the life of the process.
 
         Raises:
             RuntimeError: If the lookup process exits without answering.
@@ -293,37 +394,3 @@ class CollatinusLexicon:
         except subprocess.TimeoutExpired:
             process.kill()
             process.wait()
-
-
-class WithCollatinus:
-    """A lexicon that adds live Collatinus readings beside the bundled lexicon."""
-
-    def __init__(self, inner: Lexicon, collatinus: CollatinusLexicon) -> None:
-        """Store the bundled lexicon and the live Collatinus source.
-
-        Args:
-            inner: The bundled lexicon.
-            collatinus: The live source whose readings are added beside the bundled readings.
-        """
-        self.inner = inner
-        self.collatinus = collatinus
-
-    @property
-    def entries(self) -> Mapping[str, tuple[Reading, ...]]:
-        """Return the bundled lexicon's entries, for the reader's form index.
-
-        Returns:
-            The inner entries, unchanged.
-        """
-        return self.inner.entries
-
-    def readings(self, key: str) -> tuple[Reading, ...]:
-        """Return the bundled readings followed by the live Collatinus readings.
-
-        Args:
-            key: The canonical key of a word.
-
-        Returns:
-            All readings for the word; the source rank on each reading decides its cost.
-        """
-        return (*self.inner.readings(key), *self.collatinus.readings(key))

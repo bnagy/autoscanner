@@ -8,13 +8,11 @@ oracle for no reason the letters can explain.
 
 A name is a form the syntax cache tags PROPN, or whose lemma the cache capitalises: the corpus
 prints a name-derived adjective such as `Androgeōnēae` with a capital too, and the tagger calls it
-an adjective. A form of five syllables or more is mined whatever the cache says, because such words
-are mostly Greek-name-derived adjectives and the long ones have few homographs to confuse them with.
-The cache is the LatinPipe EvaLatin24 output kept by the syntax-danger-paper project; its CoNLL-U
-text carries the tags, so a capitalised word that is also a common noun is not mistaken for a name
-and a name the edition lowercases is not missed. A capitalised token is mined only when the form is
-in the set, and a long one is mined whether it is capitalised or not; the reader applies a
-capitalised form's scansion whenever the word meets it, and a long form's wherever it is long.
+an adjective. The cache is the LatinPipe EvaLatin24 output kept by the syntax-danger-paper project;
+its CoNLL-U text carries the tags, so a capitalised word that is also a common noun is not
+mistaken for a name. A token is mined only when its form is in the set and the token is
+capitalised; a long lowercase form is an ordinary word, not a name, and is never mined merely for
+its length.
 
 The last syllable is left out on purpose. Its weight is not a fact about the name: it depends on
 the word that follows and on whether the line ends there, and the position rules and the anceps
@@ -120,7 +118,7 @@ def mine(artefact: Path, names: frozenset[str]) -> tuple[dict[str, Counter], Cou
                     if any(syllable['weight'] not in ('long', 'short') for syllable in syllables):
                         continue
                     named = key in names and text[:1].isupper()
-                    if not named and len(syllables) < 5:
+                    if not named:
                         continue
                     division = tuple(folded(str(syllable['text'])) for syllable in syllables)
                     if not all(division) or ''.join(division) != key:

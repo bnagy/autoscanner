@@ -62,15 +62,16 @@ glycpher      = "glyconic | pherecratean"
 # between the cola is stated as a required break.
 priapean      = "glyconic # pherecratean"
 
-# The Sapphic hendecasyllable and the Adonic colon. Gold gives `SwSSSwwSwSS` for 613 of the 820
-# `sapadon` lines in Horace's Odes and 26 of the 40 lines in Catullus 11 and 51; the remaining
-# Sapphic lines vary only at position four or the final position, giving `S w S x S w w S w S x`.
-# A word end after position 5 is customary: 566 of 615 Horace lines and 18 of 30 Catullus lines,
-# 584 of 645 combined, above the 75% threshold, measured 2026-12-21; the caesura is a priced
-# preference, not a requirement. The short lines are `SwwSS` in 204 of Horace's Odes and 9 of
-# Catullus, with one `SwwSw`, giving `S w w S x`, measured 2026-12-21. The one empty Catullus
-# record is a lacuna in the corpus.
-sapphic_hendecasyllable = "S w S x S #caesura w w S w S X"
+# The Sapphic hendecasyllable and the Adonic colon. In Horace's Odes gold gives `SwSSSwwSwSS` in
+# 613 of 615 Sapphic lines and `SwSSSwwSwSw` in the other two; position four is S in all 615,
+# measured 2026-12-30. Catullus 11 and 51 have three light fourths in 30 Sapphic lines, so the
+# shared shape offers the light fourth at `sapphic_light_fourth`; `horace.toml` prices it and the
+# default leaves it free. A word end after position 5 is customary: 566 of 615 Horace lines and
+# 18 of 30 Catullus lines, 584 of 645 combined, above the 75% threshold, measured 2026-12-21; the
+# caesura is a priced preference, not a requirement. The short lines are `SwwSS` in 204 of
+# Horace's Odes and 9 of Catullus, with one `SwwSw`, giving `S w w S x`, measured 2026-12-21. The
+# one empty Catullus record is a lacuna in the corpus.
+sapphic_hendecasyllable = "S w S S S #caesura w w S w S X | S w S w S #caesura w w S w S X@sapphic_light_fourth"
 adonic                  = "S w w S X"
 
 # The iambic tetrameter catalectic, labelled `iamtetcata` by the corpus. It is three ordinary

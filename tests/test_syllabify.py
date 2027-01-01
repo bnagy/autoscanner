@@ -220,8 +220,8 @@ def test_the_spelling_does_not_change_the_lattice(
 
     The corpus prints `v` for a consonantal `u` and `j` for a consonantal `i`, and a division may
     still read the letter as a nucleus — gold divides `silvae` `si|lu|ae` at Epodes 13.2 — so the
-    lattice offers both readings whatever the spelling, and the printed letter settles only what a
-    word begins with, which is where an elision stands.
+    lattice offers both readings whatever the spelling. The printed letter settles nothing,
+    including what a word begins with.
     """
     other = 'siluae' if spelling == 'silvae' else 'silvae'
     one = divisions(normalise(spelling, profile), profile, rules)
@@ -347,17 +347,27 @@ def test_gold_closes_a_greek_syllable_with_the_digraph(
 def test_a_letter_standing_for_two_consonants_goes_left(
     profile: OrthographyProfile, rules: SyllableRules
 ) -> None:
-    """`x` stands for two consonants, so the letter closes the syllable before it.
+    """`x` stands for k in the coda and s in the next onset, and is never an onset itself.
 
     The first of its two consonants closes the syllable before (Allen p. 45), so `axis` is `ax|is`
-    and the `ax` is heavy by position; the reading that heads the `x`, which the corpus's division
-    tool uses, stays in the lattice at a cost.
+    and the `ax` is heavy by position; gold's division `a|xis` is a spelling convention the
+    orthography does not offer.
     """
     lattice = divisions(normalise('axis', profile), profile, rules)
     readings = [(syllables(lattice.word, d), d.cost) for d in lattice.divisions]
-    assert readings[0] == (('ax', 'is'), 0)
-    assert (('a', 'xis'), 1) in readings
+    assert readings == [(('ax', 'is'), 0)]
     assert spans(lattice.word, lattice.divisions[0]) == ((0, 2), (2, 4))
+    for word in ('anxius', 'finxit', 'duxit', 'exdorsuit', 'gaza', 'Mezentius', 'Amazon'):
+        found = divisions(normalise(word, profile), profile, rules)
+        assert found.divisions, word
+        for division in found.divisions:
+            parts = syllables(found.word, division)
+            assert not any(part.startswith(('x', 'z')) for part in parts[1:]), (word, parts)
+    initial = divisions(normalise('Zacynthus', profile), profile, rules)
+    assert any(
+        syllables(initial.word, division)[0].startswith('z')
+        for division in initial.divisions
+    )
     """`u` and `i` before a vowel are open; everything else is settled."""
     assert roles(normalise('siluae', profile)) == (
         'consonant',

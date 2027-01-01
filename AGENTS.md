@@ -68,6 +68,10 @@ prints each block of similar lines and the places it repeats. The report is a st
 rather than a gate, because two functions can be parallel without being one function; each block is
 either shared or left with the reason it stands.
 
+Agents never merge a pull request, enable auto-merge for one, or push directly to `main`. Merging a
+branch back into `main`, whether through a pull request or by direct push, is the project lead's
+alone; an agent may open or update a pull request and leaves it unmerged for the project lead.
+
 Contact with the maintainers and data providers is the project lead's to raise. Do not propose
 reaching out to them, and do not draft correspondence to them.
 
@@ -167,6 +171,10 @@ Four habits to leave out of a reply: a heading before each point; a list whose i
 reasoning rather than parallel facts; a closing summary that repeats what was just said; and a
 sentence that announces what is about to be done instead of doing it. A table earns its place only
 where the answer is numbers to compare.
+
+The multiple-selection question tool (`ask_question`) must not be used, because its widget traps
+clicks and interrupts replies. When an instruction is ambiguous, ask the clarifying question in
+ordinary prose and wait for the answer.
 
 ## Conventions
 

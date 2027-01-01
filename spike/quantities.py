@@ -44,11 +44,13 @@ ENOUGH = 5
 
 #: The minority share a record may carry and still be priced, for the ramp.
 #:
-#: The ladder, measured 2026-12-11 at a scale of six: the Epodes score 339 lines agreeing with gold
-#: at a gate of 0.15, 340 at 0.2, and 341 at 0.25 and above; the Aeneid scores 9,835 tolerantly at
-#: 0.15 and at 0.25, and 9,833 at 0.35. A quarter is where both corpora stop improving and where the
-#: statement means something: three occurrences in four agree, which is a record worth acting on.
-GATE = 0.25
+#: The 2026-12-11 ladder at a scale of six chose 0.25: the Epodes scored 339 lines agreeing with
+#: gold at 0.15, 340 at 0.2 and 341 at 0.25 and above, and the Aeneid 9,835 tolerantly at 0.15 and
+#: 0.25 and 9,833 at 0.35. The 2026-12-31 18-scan annealer run4
+#: (`artefacts/anneal/run4/search.jsonl`) preferred 0.139, which requires a record to hold 86.1%
+#: before the ramp charges and gained four lines across the Aeneid, Catullus elegy and Catullus
+#: hexameter; the default is rounded to 0.14.
+GATE = 0.14
 
 #: What a reading pays for contradicting a unanimous record.
 #:

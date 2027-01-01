@@ -50,3 +50,14 @@ priapean = "xxSwwSwSxxSwwSS"
 scazon = [0, 4]
 senarius = [0, 4, 8]
 iambic_tetrameter_catalectic = [0, 4, 8, 12]
+
+# Shapes whose scan boundaries are metra, so the gap report draws a bar after each one.
+[metron]
+ia2 = true
+ia3 = true
+epode_ia2 = true
+epode_ia3 = true
+pure_ia3 = true
+senarius = true
+iambic_tetrameter_catalectic = true
+pythiambic_iambic = true

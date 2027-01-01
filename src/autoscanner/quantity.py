@@ -141,7 +141,7 @@ class PositionRules:
 
         A letter that stands for two consonants counts twice, a digraph that stands for one sound
         counts once, and `h` counts not at all. The written `i` of the intervocalic double counts
-        twice, as `x` and `z` do (Allen, Vox Latina, 2nd edn, 2004, pp. 38-39 and p. 45).
+        twice, as `x` and medial `z` do (Allen, Vox Latina, 2nd edn, 2004, pp. 38-39 and pp. 45-46).
 
         Args:
             run: A run of letters, either a coda or the head of the next syllable.
@@ -168,13 +168,14 @@ class PositionRules:
     def opening(self, run: str) -> int:
         """Return how many consonants *run* contributes when it opens a syllable.
 
-        A letter is one consonant however many sounds it stands for. A doubled letter closes the
-        syllable it sits in and heads the next one, but it does not reach back any further than a
-        single consonant would: `a|xis` is light on the corpus's practice in the tokens the lexicon
-        leaves short, where `ax|is` is heavy because `x` stands in the coda of the syllable before
-        it, which is what any coda consonant does and no more. `nemorōsa Zacynthos` is light on `sa`
-        for the same reason, 0 tokens of 12 weighing it heavy before a word-initial `z`. A digraph
-        counts once, since it is one sound written twice, and `h` counts not at all.
+        A doubled letter closes the syllable it sits in and heads the next one, and `x` is never an
+        onset in the orthography, so the syllable it closes is heavy (`ax|is`). Medial `z` is never
+        an onset either: the syllable it closes is heavy, and a word-initial `z` leaves the syllable
+        before it light (`nemorōsa Zacynthos` is light on `sa`, 0 tokens of 12 weighing it heavy
+        before a word-initial `z`). If a run begins with `x`, its `k` is still in the coda and its
+        `s` opens the next, so the run counts two and that syllable is heavy; a word-initial `z`
+        counts one. A digraph counts once, since it is one sound written twice, and `h` counts not
+        at all.
 
         Args:
             run: The consonants that open a syllable, in this word or the next.
@@ -194,7 +195,10 @@ class PositionRules:
             if char == 'h' and not self.h_makes_position:
                 index += 1
                 continue
-            total += 1
+            if char == 'x':
+                total += self.doubles.get(char, 2)
+            else:
+                total += 1
             index += 1
         return total
 
@@ -280,6 +284,23 @@ class Reading:
     provisional: bool = False
     #: What this reading pays beyond its source's rank, for a caller that has a reason.
     cost: float = 0
+
+
+@dataclass(frozen=True, slots=True)
+class WeightReading:
+    """One source's stated syllable weights for a form, after its own prosodic rules."""
+
+    lemma: str
+    pos: str
+    tags: tuple[str, ...]
+    weights: tuple[Weight, ...]
+    source: str = ''
+    evidence: str = ''
+    provisional: bool = False
+    #: What this reading pays beyond its source's rank, for a caller that has a reason.
+    cost: float = 0
+    #: The syllable boundaries the source states, or None when it states no division.
+    cuts: tuple[int, ...] | None = None
 
 
 class NucleusKind(StrEnum):
@@ -841,17 +862,17 @@ def _stop_plus_nasal(onset: str, licensed: frozenset[str]) -> bool:
     return f'{consonants[0]}{consonants[1]}' in licensed
 
 
-def rank_of(reading: Reading) -> int:
+def rank_of(reading: Reading | WeightReading) -> int:
     """Return the rank of the source that licenses *reading*.
 
     A lower number outranks a higher one, and the rank is also what the reading costs, so that a
     better source is always the cheaper candidate. Wiktionary outranks Lewis & Short because it
     indexes inflected forms, and the dictionary is a gap-filler: its headwords are lemmas, and it is
-    silent on the forms Wiktionary knows (ADR 0005). Live Collatinus readings rank behind both at
-    3, because they supplement the bundled sources without displacing them (ADR 0015).
+    silent on the forms Wiktionary knows (ADR 0005). Live Collatinus weight readings rank behind
+    both at 3, because they supplement the bundled sources without displacing them (ADR 0015).
 
     Args:
-        reading: The reading in question.
+        reading: The length or weight reading in question.
 
     Returns:
         The rank: Wiktionary 0, Lewis & Short 1, Collatinus 3, and 0 for other evidence.
@@ -887,6 +908,56 @@ def _reading_lengths(
     ):
         tags.append('form:nominative-singular')
     return lengths, tuple(tags)
+
+
+def _stem_fallback(
+    word: NormalisedWord,
+    vowels: tuple[int, ...],
+    reading: Reading,
+    aligned: tuple[Length, ...],
+    stems: Mapping[str, str],
+    rules: PositionRules,
+) -> tuple[tuple[Length, str, float], ...] | None:
+    """Return a fallback assignment that keeps a known stem's vowel lengths.
+
+    The stem comes from the lemma's inflection table, and only its stated vowel lengths are kept;
+    the ending keeps the rule lengths, so a short ending can still take the weight the line
+    requires. A reading whose stem has no known length is not returned.
+
+    Args:
+        word: The normalised word being weighted.
+        vowels: The word's vowel letter positions.
+        reading: The lexicon reading whose stem is being preserved.
+        aligned: The reading's lengths for *vowels*.
+        stems: Stem prefixes keyed by lowercased lemma and part of speech.
+        rules: The position rules in force.
+
+    Returns:
+        The per-vowel lengths with the stem's stated lengths, and the source's cost on the
+        first preserved vowel, or None when no stem can be preserved.
+    """
+    stem = stems.get(f'{reading.lemma.lower()}|{reading.pos.lower()}')
+    if not stem or not word.normalised.startswith(stem):
+        return None
+    stem_slots = sum(1 for position in vowels if position < len(stem))
+    if stem_slots == 0 or stem_slots >= len(vowels):
+        return None
+    lengths = list(_rule_lengths(word, vowels, rules))
+    source_cost = rank_of(reading) + reading.cost
+    charged = False
+    for ordinal in range(stem_slots):
+        length = aligned[ordinal]
+        if length is Length.UNKNOWN:
+            continue
+        lengths[ordinal] = (
+            length,
+            f'stem:{reading.lemma}:{reading.pos}',
+            source_cost if not charged else 0.0,
+        )
+        charged = True
+    if not charged:
+        return None
+    return tuple(lengths)
 
 
 def _rule_lengths(
@@ -941,10 +1012,10 @@ def weight_options(
     consonant after it does not make position and the vowel's length decides, which is what `adhūc`
     shows, since `h` neither closes a syllable nor counts towards position.
 
-    The coda is counted by its sounds and the onset that follows by its letters: a doubled letter
-    closes the syllable it stands in and heads the next one, where it is one consonant and reaches
-    back no further than that. `ax|is` is heavy from the coda `x`, and `a|xis` light, and so is
-    `nemorōsa` on its `a` before the `Z` of `Zacynthos`.
+    The coda is counted by its sounds: `x` stands for `k` in the coda and `s` in the onset of the
+    next syllable, so `ax|is` is heavy, and an `x` run before a vowel counts two as well; medial `z`
+    is pronounced double and is never an onset, while a word-initial `z` counts one, so `nemorōsa`
+    is light on its `a` before the `Z` of `Zacynthos`.
 
     *break_after* says that the run which follows begins the next word, and then it is one consonant
     at most however many stand there: no combination at a word-initial position counts for more than
@@ -1013,6 +1084,7 @@ def weightings(
     morphology: Morphology | None = None,
     consonants: frozenset[int] = frozenset(),
     soft_position: int = 0,
+    stems: Mapping[str, str] | None = None,
 ) -> tuple[Weighting, ...]:
     """Return every way of weighting *division*, cheapest first.
 
@@ -1021,7 +1093,8 @@ def weightings(
     Each assignment becomes a weighting, and every syllable's weight follows from its vowel and its
     letters; a two-vowel nucleus is always heavy, while a glide consonant leaves a one-vowel
     nucleus that may be light. The last syllable is left unweighted, since the word alone does not
-    say what onset follows it in the line.
+    say what onset follows it in the line. When *stems* names a stem for a reading, a fallback
+    keeps the stem's stated vowel lengths and leaves the ending to the rules.
 
     Args:
         word: The normalised word.
@@ -1033,6 +1106,8 @@ def weightings(
             a length is stated for.
         soft_position: What a strict shape pays to read through a position one of whose consonants
             is a continuant, or 0 to forbid the reading.
+        stems: Stem prefixes keyed by lowercased lemma and part of speech, or None for no stem
+            fallback.
 
     Returns:
         The weightings, cheapest first; empty when a syllable has no vowel to weight.
@@ -1050,6 +1125,12 @@ def weightings(
         built = _reading_lengths(stated, len(vowels), rank_of(reading) + reading.cost)
         if built is not None:
             candidates.append((built[0], 0, built[1]))
+        if stems is not None:
+            fallback = _stem_fallback(word, vowels, reading, aligned, stems, rules)
+            if fallback is not None:
+                candidates.append(
+                    (fallback, 0, (f'stem:{reading.lemma}:{reading.pos}',))
+                )
     if morphology is not None:
         for reading in morphology.readings(letters):
             aligned = _fitting_lengths(reading, letters, consonants)

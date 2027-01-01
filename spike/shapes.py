@@ -41,6 +41,7 @@ NAMED: dict[str, str] = {
     'aeolic_ss': 'AEOLIC_SS_COST',
     'aeolic_sw': 'AEOLIC_SW_COST',
     'aeolic_ws': 'AEOLIC_WS_COST',
+    'sapphic_light_fourth': 'SAPPHIC_LIGHT_FOURTH_COST',
 }
 
 

@@ -12,10 +12,12 @@ source = "Allen pp. 64-65 (open and closed syllables), p. 89 (division)"
 # h is not a consonant for position: it neither closes a syllable nor makes one heavy.
 h_makes_position = false
 
-# A letter that stands for two consonants counts as two when it closes a syllable, and as one when
-# it begins one: a coda `x` weighs the syllable it closes heavy, 8,822 tokens of 8,851 before an
-# internal `x`, while an onset `x` reaches back no further than a single consonant would, so
-# `a|xis` is light and `nemorōsa Zacynthos` is light on `sa`, 0 tokens of 12.
+# `x` stands for `k` in the coda and `s` in the onset of the next syllable, so the syllable it
+# closes is heavy: a coda `x` weighs the syllable it closes heavy, 8,822 tokens of 8,851 before an
+# internal `x`, and is never an onset in the orthography. `z` is the voiced fricative [z] (Allen
+# pp. 45-46), pronounced double in intervocalic position and always making position there, so a
+# medial `z` closes the syllable before it and is never a medial onset. A word-initial `z` weighs
+# nothing: `nemorōsa Zacynthos` is light on `sa`, 0 tokens of 12.
 #
 # A word break counts one consonant at most, however many stand at the head of the next word:
 # no combination at a word-initial position counts for more than a single stop would, so
@@ -78,11 +80,6 @@ source = "the vowel before nct is long (Allen p. 66)"
 before = "nx"
 length = "long"
 source = "the vowel before nx is long (Allen p. 66)"
-
-[[lengthening]]
-before = "x"
-length = "long"
-source = "the vowel before x is long, since x stands for cs (Allen pp. 45, 67)"
 
 [[lengthening]]
 before = "ps"
